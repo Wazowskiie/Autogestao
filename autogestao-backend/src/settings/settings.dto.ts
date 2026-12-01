@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, IsObject, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, IsObject, ValidateNested } from 'class-validator';
+import { PAGE_IDS } from '../common/page-access';
 
 const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 
@@ -72,4 +73,6 @@ export class InterestBandDto {
 export class UpdateUserDto {
   @IsOptional() @IsBoolean() active?: boolean;
   @IsOptional() @IsIn(['admin', 'seller'], { message: 'Função inválida' }) role?: 'admin' | 'seller';
+  /** Telas liberadas; null = volta ao padrão da função */
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @IsIn([...PAGE_IDS], { each: true, message: 'Tela inválida' }) pages?: string[] | null;
 }

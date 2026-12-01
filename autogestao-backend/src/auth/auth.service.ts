@@ -21,7 +21,7 @@ interface TokenBundle {
   accessToken: string;
   refreshToken: string;
   refreshTokenExpiresAt: Date;
-  user: Pick<User, 'id' | 'name' | 'email' | 'role'>;
+  user: Pick<User, 'id' | 'name' | 'email' | 'role'> & { pages: string[] | null };
   dealership: Pick<Dealership, 'id' | 'name' | 'slug'>;
 }
 
@@ -210,7 +210,7 @@ export class AuthService {
       accessToken,
       refreshToken: refreshTokenRaw,
       refreshTokenExpiresAt: expiresAt,
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      user: { id: user.id, name: user.name, email: user.email, role: user.role, pages: Array.isArray((user as { pages?: unknown }).pages) ? (user as { pages: string[] }).pages : null },
       dealership: { id: dealership.id, name: dealership.name, slug: dealership.slug },
     };
   }

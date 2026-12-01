@@ -82,9 +82,11 @@ export const deleteBand = (id: string) => request<InterestBand[]>(`/settings/int
 export interface StoreUser {
   id: string; name: string; email: string; role: "owner" | "admin" | "seller";
   active: boolean; createdAt: string; jobTitle: string | null;
+  /** telas escolhidas pelo dono; null = padrão da função */
+  pages: string[] | null;
 }
 export interface UsersData { users: StoreUser[]; activeCount: number; limit: number | null; planName: string | null }
 
 export const listUsers = () => request<UsersData>("/settings/users");
-export const updateUser = (id: string, data: { active?: boolean; role?: "admin" | "seller" }) =>
+export const updateUser = (id: string, data: { active?: boolean; role?: "admin" | "seller"; pages?: string[] | null }) =>
   request<UsersData>(`/settings/users/${id}`, { method: "PATCH", body: data });

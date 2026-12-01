@@ -114,6 +114,8 @@ model User {
   email        String   @unique
   passwordHash String   @map("password_hash")
   role         UserRole @default(seller)
+  // Telas liberadas para este usuário (lista de ids). Vazio/nulo = padrão da função
+  pages        Json?
   active       Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

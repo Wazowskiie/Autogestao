@@ -148,7 +148,7 @@ export function Sidebar({
         className="px-2 py-3 flex-shrink-0"
         style={{ borderTop: "1px solid var(--sidebar-border)" }}
       >
-        {!isSeller && (
+        {!isSeller && !hiddenPages.includes("plans") && (
         <button
           onClick={() => onNavigate("plans")}
           className="w-full rounded-lg px-3 py-2 mb-2 flex items-center gap-2 transition-colors"

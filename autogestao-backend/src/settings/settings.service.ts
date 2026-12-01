@@ -164,7 +164,7 @@ export class SettingsService {
     const [users, spec] = await Promise.all([
       this.prisma.user.findMany({
         where: { dealershipId: u.dealershipId },
-        select: { id: true, name: true, email: true, role: true, active: true, createdAt: true, jobTitle: true },
+        select: { id: true, name: true, email: true, role: true, active: true, createdAt: true, jobTitle: true, pages: true },
         orderBy: [{ active: 'desc' }, { role: 'asc' }, { name: 'asc' }],
       }),
       this.plans ? this.plans.spec(u.dealershipId) : Promise.resolve(null),
@@ -184,14 +184,17 @@ export class SettingsService {
     if (target.role === 'owner') throw new BadRequestException('O dono da loja não pode ser desativado nem mudar de função.');
     if (target.id === u.userId) throw new BadRequestException('Você não pode mudar o seu próprio acesso por aqui.');
     // Administrador mexe só em vendedores; mexer em administradores e trocar função é com o dono
-    if (u.role !== 'owner' && (target.role === 'admin' || dto.role !== undefined)) {
+    if (u.role !== 'owner' && (target.role === 'admin' || dto.role !== undefined || dto.pages !== undefined)) {
       throw new ForbiddenException('Só o dono pode alterar administradores ou trocar a função de alguém.');
     }
 
     if (dto.active === true && !target.active && this.plans) await this.plans.assertUserSlot(u.dealershipId);
 
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id }, data: { active: dto.active, role: dto.role } }),
+      this.prisma.user.update({ where: { id }, data: {
+        active: dto.active, role: dto.role,
+        ...(dto.pages !== undefined ? { pages: dto.pages && dto.pages.length ? [...new Set(dto.pages)] : Prisma.DbNull } : {}),
+      } }),
       // Desativado: derruba o login dele na hora
       ...(dto.active === false ? [this.prisma.refreshToken.updateMany({ where: { userId: id, revoked: false }, data: { revoked: true } })] : []),
     ]);

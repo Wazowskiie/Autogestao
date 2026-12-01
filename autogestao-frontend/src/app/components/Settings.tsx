@@ -8,6 +8,7 @@ import * as wa from "../../lib/whatsapp-api";
 import { launchEmbeddedSignup, loadSdk } from "../../lib/meta-embedded-signup";
 import { useAuth } from "../../lib/auth-context";
 import { usePlan } from "../../lib/plan-context";
+import { navItems, sellerNavItems } from "./Sidebar";
 
 type Tab = "loja" | "usuarios" | "juros" | "fiscal" | "integracoes" | "conta";
 
@@ -96,7 +97,7 @@ export function Settings({ onNavigate }: { onNavigate?: (page: string) => void }
       setError(null);
       const d = await s.getSettings();
       setData(d);
-      setTab((t) => t ?? (d.canEdit ? "loja" : "conta"));
+      setTab((t) => t ?? (d.canEdit && !(auth.user?.pages && !auth.user.pages.includes("settings")) ? "loja" : "conta"));
     } catch (e) {
       setError(msg(e));
     }
@@ -118,7 +119,9 @@ export function Settings({ onNavigate }: { onNavigate?: (page: string) => void }
     { id: "conta", label: "Minha conta", icon: UserCircle },
   ];
   // A aba de nota fiscal só aparece se o plano tiver NF-e
-  const visibleTabs = tabs.filter((t) => (!t.managerOnly || data?.canEdit) && (t.id !== "fiscal" || plan.has("nfe")));
+  // Acesso escolhido pelo dono sem "Configurações da loja": fica só a Minha conta
+  const onlyAccount = !!auth.user?.pages && !auth.user.pages.includes("settings");
+  const visibleTabs = tabs.filter((t) => (onlyAccount ? t.id === "conta" : (!t.managerOnly || data?.canEdit) && (t.id !== "fiscal" || plan.has("nfe"))));
 
   return (
     <div className="size-full flex flex-col overflow-hidden" style={{ background: "var(--background)" }}>
@@ -840,13 +843,14 @@ function UsersTab({ me, onNavigate }: { me: s.SettingsData["me"]; onNavigate?: (
 
   useEffect(() => { s.listUsers().then(setData).catch((e) => n.show("error", msg(e))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
-  const change = async (u: s.StoreUser, patch: { active?: boolean; role?: "admin" | "seller" }, question?: string) => {
+  const [pagesFor, setPagesFor] = useState<s.StoreUser | null>(null);
+  const change = async (u: s.StoreUser, patch: { active?: boolean; role?: "admin" | "seller"; pages?: string[] | null }, question?: string) => {
     if (question && !confirm(question)) return;
     setBusy(u.id);
     try {
       setData(await s.updateUser(u.id, patch));
       plan.refresh(); // atualiza a contagem de usuários na tela de Planos
-      n.show("ok", patch.active === false ? `${u.name} foi desativado e não consegue mais entrar.` : patch.active ? `${u.name} foi reativado.` : "Função alterada.");
+      n.show("ok", patch.active === false ? `${u.name} foi desativado e não consegue mais entrar.` : patch.active ? `${u.name} foi reativado.` : patch.pages !== undefined ? `Telas de ${u.name} salvas. Vale no próximo clique dela no sistema.` : "Função alterada.");
     } catch (e) { n.show("error", msg(e)); } finally { setBusy(null); }
   };
 
@@ -855,6 +859,8 @@ function UsersTab({ me, onNavigate }: { me: s.SettingsData["me"]; onNavigate?: (
   return (
     <div className="flex flex-col gap-4">
       {n.el}
+      {pagesFor && <PagesDialog user={pagesFor} onClose={() => setPagesFor(null)}
+        onSave={async (pages) => { await change(pagesFor, { pages }); setPagesFor(null); }} />}
       <div style={card}>
         <div className="flex items-start justify-between gap-3 flex-wrap" style={{ marginBottom: 16 }}>
           <div>
@@ -902,6 +908,7 @@ function UsersTab({ me, onNavigate }: { me: s.SettingsData["me"]; onNavigate?: (
                           <option value="seller">Vendedor</option>
                         </select>
                       ) : ROLE_NAMES[u.role]}
+                      {u.pages && <div style={{ fontSize: 11, color: "#B45309", marginTop: 3 }}>Acesso personalizado · {u.pages.length} tela{u.pages.length === 1 ? "" : "s"}</div>}
                     </td>
                     <td style={td}>
                       <span style={{ fontSize: 12, fontWeight: 500, padding: "3px 8px", borderRadius: 99,
@@ -909,7 +916,8 @@ function UsersTab({ me, onNavigate }: { me: s.SettingsData["me"]; onNavigate?: (
                         {u.active ? "Ativo" : "Desativado"}
                       </span>
                     </td>
-                    <td style={{ ...td, textAlign: "right" }}>
+                    <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
+                      {canEditRole && <button disabled={busy === u.id} style={{ ...ghostBtn, marginRight: 6 }} onClick={() => setPagesFor(u)}>Telas</button>}
                       {canToggle && (u.active ? (
                         <button disabled={busy === u.id} style={{ ...ghostBtn, color: "#B91C1C" }}
                           onClick={() => change(u, { active: false }, `Desativar ${u.name}? Ele perde o acesso na hora, mas as vendas dele continuam no histórico.`)}>
@@ -1033,6 +1041,56 @@ function MinDownPaymentCard({ canEdit, store, onSaved }: { canEdit: boolean; sto
             Ex.: moto de R$ 20.000,00 → entrada mínima de {example.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
           </span>
         )}
+      </div>
+    </div>
+  );
+}
+
+
+// Telas que o dono libera para cada pessoa (acesso personalizado)
+const EXTRA_PAGES = [
+  { id: "settings", label: "Configurações da loja", hint: "Dados da loja, juros, nota fiscal e integrações. Sem marcar, fica só a Minha conta." },
+  { id: "assistant", label: "Assistente (IA)", hint: "Ele consulta dados de todas as telas." },
+];
+function PagesDialog({ user, onClose, onSave }: { user: s.StoreUser; onClose: () => void; onSave: (pages: string[] | null) => Promise<void> }) {
+  const base = (user.role === "seller" ? sellerNavItems : navItems).filter((i) => i.id !== "settings");
+  const defaultAll = [...base.map((i) => i.id), ...EXTRA_PAGES.map((i) => i.id)];
+  const [custom, setCustom] = useState(!!user.pages);
+  const [sel, setSel] = useState<string[]>(user.pages ?? defaultAll);
+  const [saving, setSaving] = useState(false);
+  const toggle = (id: string) => setSel((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  const save = async () => { setSaving(true); try { await onSave(custom ? sel : null); } finally { setSaving(false); } };
+  const row = (id: string, label: string, hint?: string) => (
+    <label key={id} className="flex items-start gap-2" style={{ padding: "6px 0", fontSize: 14, opacity: custom ? 1 : 0.5, cursor: custom ? "pointer" : "default" }}>
+      <input type="checkbox" disabled={!custom} checked={sel.includes(id)} onChange={() => toggle(id)} style={{ marginTop: 3, width: 16, height: 16 }} />
+      <span>{label}{hint && <span style={{ display: "block", fontSize: 12, color: "#6B7280" }}>{hint}</span>}</span>
+    </label>
+  );
+  return (
+    <div onClick={(e) => e.target === e.currentTarget && onClose()} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.5)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <div style={{ background: "#fff", borderRadius: 14, width: "min(460px, 100%)", maxHeight: "90vh", display: "flex", flexDirection: "column" }}>
+        <div style={{ padding: "16px 20px", borderBottom: "1px solid #EEF0F3" }}>
+          <h3 style={{ fontSize: 16, fontWeight: 600 }}>Telas de {user.name}</h3>
+          <p style={{ fontSize: 13, color: "#6B7280", marginTop: 2 }}>{ROLE_NAMES[user.role]}. O que não estiver marcado some do menu e fica bloqueado no sistema.</p>
+          {user.role === "seller" && <p style={{ fontSize: 12, color: "#B45309", marginTop: 6 }}>Como vendedor, só aparecem as telas de vendedor. Para liberar Fechamento, Renave, Anúncios e outras da gerência, mude a função para Administrador antes.</p>}
+        </div>
+        <div style={{ padding: "12px 20px", overflowY: "auto" }}>
+          <label className="flex items-center gap-2" style={{ fontSize: 14, padding: "4px 0" }}>
+            <input type="radio" checked={!custom} onChange={() => setCustom(false)} /> Padrão da função ({user.role === "seller" ? "tudo de vendedor" : "tudo da loja"})
+          </label>
+          <label className="flex items-center gap-2" style={{ fontSize: 14, padding: "4px 0 8px" }}>
+            <input type="radio" checked={custom} onChange={() => setCustom(true)} /> Escolher as telas
+          </label>
+          <div style={{ borderTop: "1px solid #EEF0F3", paddingTop: 6 }}>
+            {base.map((i) => row(i.id, i.label))}
+            {EXTRA_PAGES.map((i) => row(i.id, i.label, i.hint))}
+            <p style={{ fontSize: 12, color: "#6B7280", marginTop: 6 }}>Minha conta (nome, telefone e senha) fica sempre liberada.</p>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2" style={{ padding: "12px 20px", borderTop: "1px solid #EEF0F3" }}>
+          <button onClick={onClose} style={ghostBtn}>Cancelar</button>
+          <button onClick={save} disabled={saving || (custom && sel.length === 0)} style={{ ...primaryBtn, opacity: saving || (custom && sel.length === 0) ? 0.6 : 1 }}>{saving ? "Salvando..." : "Salvar"}</button>
+        </div>
       </div>
     </div>
   );

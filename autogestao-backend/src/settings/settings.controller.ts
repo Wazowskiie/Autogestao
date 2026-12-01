@@ -7,7 +7,7 @@ import { AuthenticatedUser } from '../auth/types/jwt-payload.type';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
 import type { UploadedFileLike } from '../vehicle-details/storage.service';
-import { ChangePasswordDto, InterestBandDto, UpdateDealershipDto, UpdateFiscalDto, UpdateMeDto } from './settings.dto';
+import { ChangePasswordDto, InterestBandDto, UpdateDealershipDto, UpdateFiscalDto, UpdateMeDto, UpdateUserDto } from './settings.dto';
 import { SettingsService } from './settings.service';
 
 const id = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException('Identificador inválido') });
@@ -83,6 +83,19 @@ export class SettingsController {
   }
 
   @Roles('owner', 'admin')
+  // Usuários da loja (dono e administradores)
+  @Roles('owner', 'admin')
+  @Get('users')
+  listUsers(@CurrentUser() u: AuthenticatedUser) {
+    return this.settings.listUsers(u);
+  }
+
+  @Roles('owner', 'admin')
+  @Patch('users/:id')
+  updateUser(@CurrentUser() u: AuthenticatedUser, @Param('id', id) userId: string, @Body() dto: UpdateUserDto) {
+    return this.settings.updateUser(u, userId, dto);
+  }
+
   @Delete('interest-rates/:id')
   deleteBand(@CurrentUser() u: AuthenticatedUser, @Param('id', id) bandId: string) {
     return this.settings.deleteBand(u, bandId);
