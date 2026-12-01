@@ -77,7 +77,7 @@ export function Sidebar({
     .join("") || "?";
   return (
     <aside
-      className="flex flex-col h-full"
+      className="flex flex-col h-full min-h-0"
       style={{
         width: collapsed ? 60 : 224,
         background: "var(--sidebar)",
@@ -88,7 +88,7 @@ export function Sidebar({
     >
       {/* Logo */}
       <div
-        className="flex items-center gap-2.5 px-4 py-5"
+        className="flex items-center gap-2.5 px-4 py-5 flex-shrink-0"
         style={{ borderBottom: "1px solid var(--sidebar-border)" }}
       >
         <div
@@ -110,7 +110,7 @@ export function Sidebar({
       </div>
 
       {/* Nav items */}
-      <nav className="flex flex-col gap-0.5 px-2 py-3 flex-1">
+      <nav className="flex flex-col gap-0.5 px-2 py-3 flex-1 min-h-0 overflow-y-auto sidebar-scroll">
         {items.filter(({ id }) => !hiddenPages.includes(id)).map(({ id, label, icon: Icon }) => {
           const active = currentPage === id;
           return (
@@ -143,7 +143,7 @@ export function Sidebar({
 
       {/* Footer */}
       <div
-        className="px-2 py-3"
+        className="px-2 py-3 flex-shrink-0"
         style={{ borderTop: "1px solid var(--sidebar-border)" }}
       >
         {!isSeller && (
