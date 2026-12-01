@@ -1,13 +1,13 @@
 import {
   LayoutDashboard, Car, Users, DollarSign, Megaphone,
   Globe, Settings, ChevronRight, Plus, LogOut, ShoppingBag,
-  UserCheck, FileText, Package, Plug, MessageSquare, ClipboardCheck
+  UserCheck, FileText, Package, Plug, MessageSquare, ClipboardCheck, Calculator
 } from "lucide-react";
 
 type Page =
   | "dashboard" | "inventory" | "leads" | "financial"
   | "ads" | "site" | "settings" | "plans" | "login" | "storefront" | "onboarding"
-  | "sales" | "customers" | "sellers" | "promissory" | "parts" | "renave" | "chat" | "closing";
+  | "sales" | "customers" | "sellers" | "promissory" | "parts" | "renave" | "chat" | "closing" | "simulator";
 
 interface SidebarProps {
   currentPage: Page;
@@ -37,6 +37,7 @@ export const navItems = [
   { id: "financial", label: "Financeiro", icon: DollarSign },
   { id: "closing", label: "Fechamento", icon: ClipboardCheck },
   { id: "promissory", label: "Promissórias", icon: FileText },
+  { id: "simulator", label: "Simular promissória", icon: Calculator },
   { id: "parts", label: "Peças", icon: Package },
   { id: "renave", label: "Renave", icon: Plug },
   { id: "ads", label: "Anúncios", icon: Megaphone },
@@ -51,6 +52,7 @@ export const sellerNavItems = [
   { id: "leads", label: "Meus leads", icon: Users },
   { id: "chat", label: "Atendimentos", icon: MessageSquare },
   { id: "sales", label: "Minhas vendas", icon: ShoppingBag },
+  { id: "simulator", label: "Simular promissória", icon: Calculator },
   { id: "customers", label: "Meus clientes", icon: UserCheck },
   { id: "settings", label: "Minha conta", icon: Settings },
 ] as const;

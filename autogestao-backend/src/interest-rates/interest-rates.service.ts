@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateInterestRateDto } from './dto/update-interest-rate.dto';
 
@@ -90,4 +90,53 @@ export class InterestRatesService {
       installments,
     };
   }
+
+  /**
+   * Simulador para o vendedor: o cliente diz quanto quer pagar por mês e o sistema mostra
+   * em quantas vezes cabe, pela tabela de juros da loja (mesma conta de "Gerar promissórias").
+   */
+  async simulate(dealershipId: string, input: { vehiclePrice: number; downPayment?: number; targetInstallment?: number }) {
+    const price = InterestRatesService.money(input.vehiclePrice);
+    if (!(price > 0)) throw new BadRequestException('Informe o preço do veículo.');
+    const shop = await this.prisma.dealership.findUnique({ where: { id: dealershipId }, select: { minDownPaymentPercent: true } });
+    const minDownPercent = shop?.minDownPaymentPercent != null ? Number(shop.minDownPaymentPercent) : 0;
+    // Entrada mínima arredondada para cima, de 100 em 100 (ex.: 65% de 23.900 = 15.535 -> 15.600)
+    const minDownPayment = minDownPercent > 0 ? Math.min(price, Math.ceil((price * minDownPercent) / 100 / 100) * 100) : 0;
+    const downPayment = input.downPayment != null && Number.isFinite(input.downPayment) ? InterestRatesService.money(input.downPayment) : minDownPayment;
+    if (downPayment < 0 || downPayment >= price) throw new BadRequestException('A entrada precisa ser menor que o preço do veículo.');
+    const financed = InterestRatesService.money(price - downPayment);
+
+    const rates = await this.findAll(dealershipId);
+    const options: { installments: number; rate: number; installmentValue: number; total: number; fits: boolean }[] = [];
+    for (const r of rates) {
+      for (let n = r.minInstallments; n <= r.maxInstallments; n++) {
+        const c = InterestRatesService.calculate(financed, n, Number(r.rate));
+        options.push({ installments: n, rate: c.rate, installmentValue: c.installmentValue, total: c.totalPromissory, fits: false });
+      }
+    }
+    options.sort((a, b) => a.installments - b.installments);
+    const target = input.targetInstallment != null && input.targetInstallment > 0 ? InterestRatesService.money(input.targetInstallment) : null;
+    if (target != null) for (const o of options) o.fits = o.installmentValue <= target;
+    // Menor número de parcelas que cabe no bolso do cliente (menos juros para ele, menos risco para a loja)
+    const best = target != null ? options.find((o) => o.fits) ?? null : null;
+
+    // Se não cabe nem no maior prazo, quanto de entrada faria caber?
+    let neededDownPayment: number | null = null;
+    const longest = options[options.length - 1];
+    if (target != null && !best && longest) {
+      // o financiado máximo que, no maior prazo, dá parcela <= alvo; entrada de 100 em 100
+      const factor = 1 + longest.rate / 100;
+      let maxFinanced = Math.floor((target * longest.installments) / factor);
+      while (maxFinanced > 0 && InterestRatesService.calculate(maxFinanced, longest.installments, longest.rate).installmentValue > target) maxFinanced -= 1;
+      neededDownPayment = Math.min(price, Math.ceil((price - maxFinanced) / 100) * 100);
+    }
+
+    return {
+      vehiclePrice: price, minDownPercent, minDownPayment, downPayment, financed,
+      belowMinimum: downPayment < minDownPayment, targetInstallment: target,
+      best, neededDownPayment, options,
+    };
+  }
+
+  private static money(v: unknown) { return Math.round(Number(v) * 100) / 100; }
 }
