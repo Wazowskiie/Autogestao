@@ -54,7 +54,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 // ---------- Auth ----------
 export type UserRole = "owner" | "admin" | "seller";
-export interface AuthUser { id: string; name: string; email: string; role: UserRole; }
+export interface AuthUser { id: string; name: string; email: string; role: UserRole; /** telas escolhidas pelo dono; null = padrão da função */ pages?: string[] | null; }
 export interface Dealership { id: string; name: string; slug: string; }
 export interface AuthResponse { accessToken: string; user: AuthUser; dealership: Dealership; }
 export interface RegisterInput { dealershipName: string; dealershipSlug: string; ownerName: string; ownerEmail: string; password: string; }

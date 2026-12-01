@@ -11,6 +11,7 @@ import { FinancialModule } from './financial/financial.module';
 import { FocusNfeModule } from './fiscal/focus-nfe/focus-nfe.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
+import { PageAccessGuard } from './common/guards/page-access.guard';
 import { LeadsModule } from './leads/leads.module';
 import { PartsModule } from './parts/parts.module';
 import { MailModule } from './mail/mail.service';
@@ -69,6 +70,7 @@ import { PlansModule } from './plans/plans.module';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PageAccessGuard },
   ],
 })
 export class AppModule {}

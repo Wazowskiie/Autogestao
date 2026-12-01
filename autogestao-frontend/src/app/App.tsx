@@ -60,7 +60,7 @@ export default function App() {
   // Vendedor entra pelo mesmo login, mas cai num painel próprio, só com as áreas dele
   const isSeller = auth.user?.role === "seller";
   // Fila do chat: clientes que pediram vendedor e ninguém assumiu
-  const waiting = useWaitingChats(auth.status === "authenticated" && plan.has("chat"));
+  const waiting = useWaitingChats(auth.status === "authenticated" && plan.has("chat") && (!auth.user?.pages || auth.user.pages.includes("chat")));
   useEffect(() => { if (page === "chat") waiting.dismiss(); }, [page]);
   const sellerPages = sellerNavItems.map((i) => i.id) as Page[];
 
@@ -78,6 +78,15 @@ export default function App() {
       setPage("login");
     }
   }, [auth.status]);
+
+  // Acesso escolhido pelo dono: se cair numa tela fora dele (ex.: Dashboard ao entrar), abre a primeira liberada
+  useEffect(() => {
+    const cp = auth.user?.pages;
+    if (!cp || page === "login" || page === "onboarding" || page === "settings" || cp.includes(page)) return;
+    if (page === "storefront" && cp.includes("site")) return;
+    const all = [...navItems, ...sellerNavItems].map((i) => i.id) as Page[];
+    setPage(all.find((p) => cp.includes(p)) ?? "settings");
+  }, [page, auth.user?.pages]);
 
   if (auth.status === "loading") {
     return (
@@ -122,10 +131,18 @@ export default function App() {
 
   // Telas que dependem do plano da loja
   const PAGE_FEATURE: Partial<Record<Page, PlanFeature>> = { leads: "crm", chat: "chat", renave: "renave" };
-  const hiddenPages = (Object.keys(PAGE_FEATURE) as Page[]).filter((p) => !plan.has(PAGE_FEATURE[p]!));
+  const planHidden = (Object.keys(PAGE_FEATURE) as Page[]).filter((p) => !plan.has(PAGE_FEATURE[p]!));
+  // Telas escolhidas pelo dono para este usuário: o resto some do menu (o servidor também bloqueia)
+  const customPages = auth.user?.pages ?? null;
+  const ALL_PAGES = [...navItems, ...sellerNavItems].map((i) => i.id) as Page[];
+  const hiddenPages = customPages
+    ? [...new Set([...planHidden, ...ALL_PAGES.filter((p) => p !== "settings" && !customPages.includes(p)), "plans" as Page])]
+    : planHidden;
 
   // Shell layout
   const renderPage = () => {
+  // Tela fora do acesso escolhido pelo dono: o efeito lá em cima já está levando para a primeira liberada
+  if (customPages && page !== "settings" && !customPages.includes(page)) return null;
   // Página fora da área do vendedor (ou fora do plano da loja): volta para o início dele
   if (isSeller && (!sellerPages.includes(page) || hiddenPages.includes(page))) return <SellerDashboard onNavigate={navigate} />;
   if (hiddenPages.includes(page)) {
@@ -296,7 +313,7 @@ export default function App() {
       </div>
 
       {/* Assistente virtual, disponível em todas as telas */}
-      {plan.has("assistant") && <AssistantPanel currentPage={page} />}
+      {plan.has("assistant") && (!customPages || customPages.includes("assistant")) && <AssistantPanel currentPage={page} />}
     </div>
   );
 }

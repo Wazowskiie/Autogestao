@@ -123,7 +123,7 @@ export class AuthController {
     ]);
 
     return {
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      user: { id: user.id, name: user.name, email: user.email, role: user.role, pages: Array.isArray(user.pages) ? user.pages : null },
       dealership: { id: dealership.id, name: dealership.name, slug: dealership.slug },
     };
   }
