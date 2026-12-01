@@ -26,7 +26,7 @@ interface SidebarProps {
   badges?: Partial<Record<string, number>>;
 }
 
-const navItems = [
+export const navItems = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "inventory", label: "Estoque", icon: Car },
   { id: "sales", label: "Vendas", icon: ShoppingBag },

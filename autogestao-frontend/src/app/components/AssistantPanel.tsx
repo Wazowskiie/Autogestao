@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Sparkles, X, Send, Loader2, Copy, Check, RotateCcw, CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
 import * as aapi from "../../lib/assistant-api";
 import { useAuth } from "../../lib/auth-context";
+import { useIsMobile } from "../../lib/use-is-mobile";
 
 // =====================================================================
 // Assistente virtual: botão flutuante + conversa, em qualquer tela
@@ -112,6 +113,7 @@ function CopyButton({ text }: { text: string }) {
 
 export function AssistantPanel({ currentPage }: { currentPage?: string }) {
   const auth = useAuth();
+  const isMobile = useIsMobile();
   const isManager = auth.user?.role === "owner" || auth.user?.role === "admin";
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<ChatItem[]>(load);
@@ -178,10 +180,11 @@ export function AssistantPanel({ currentPage }: { currentPage?: string }) {
         <button
           onClick={() => setOpen(true)}
           className="fixed flex items-center gap-2 rounded-full"
-          style={{ right: 20, bottom: 20, zIndex: 900, background: PURPLE, color: "#fff", padding: "12px 18px", fontSize: 14, fontWeight: 600, boxShadow: "0 8px 24px rgba(109,40,217,0.35)" }}
-          title="Abrir assistente"
+          style={{ right: isMobile ? 14 : 20, bottom: isMobile ? 14 : 20, zIndex: 900, background: PURPLE, color: "#fff", padding: isMobile ? 14 : "12px 18px", fontSize: 14, fontWeight: 600, boxShadow: "0 8px 24px rgba(109,40,217,0.35)" }}
+          title="Abrir assistente" aria-label="Abrir assistente"
         >
-          <Sparkles size={18} /> Assistente
+          {/* No celular fica só o ícone, para não cobrir o conteúdo */}
+          <Sparkles size={isMobile ? 20 : 18} />{!isMobile && " Assistente"}
         </button>
       )}
 

@@ -6,3 +6,17 @@
 .sidebar-scroll { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.18) transparent; }
 .sidebar-scroll::-webkit-scrollbar { width: 6px; }
 .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 6px; }
+
+/* ===== Celular: o conteúdo das telas usa a largura toda ===== */
+@media (max-width: 767px) {
+  .app-mobile .px-6 { padding-left: 16px; padding-right: 16px; }
+  .app-mobile .p-6 { padding: 16px; }
+  .app-mobile .p-8 { padding: 16px; }
+  /* Grades de 3 ou 4 colunas viram 2; cabeçalhos quebram linha em vez de espremer */
+  .app-mobile .grid-cols-3,
+  .app-mobile .grid-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-mobile .justify-between,
+  .app-mobile .justify-between > .flex { flex-wrap: wrap; row-gap: 8px; }
+  /* Tabelas largas rolam para o lado dentro do próprio cartão */
+  .app-mobile table { display: block; overflow-x: auto; white-space: nowrap; }
+}
