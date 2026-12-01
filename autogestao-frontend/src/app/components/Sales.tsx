@@ -1882,40 +1882,13 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
             </div>
           </div>
 
-          {/* ================= Comissão e garantia ================= */}
-          <div className="rounded-xl" style={{ border: "0.5px solid rgba(0,0,0,0.1)" }}>
-            {/* Despesas da venda: lançadas depois, na própria venda (aba Despesas) */}
-            <div className="px-4 py-3 grid grid-cols-2 gap-4">
-              <div>
-                <label style={smallLabel}>Comissão do vendedor{sellerForCommission ? ` (${sellerForCommission.name})` : ""}</label>
-                {isManager ? (
-                  <input value={commissionText ?? (autoCommission ? toMoneyText(autoCommission) : "")} inputMode="decimal" placeholder="0,00"
-                    onChange={(e) => setCommissionText(e.target.value)}
-                    className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
-                ) : (
-                  <div className="rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#F3F4F6" }}>{currency(commissionAmount)}</div>
-                )}
-                <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>
-                  {commissionText === null ? `${commissionRate.toLocaleString("pt-BR")}% do preço (${saleKindLabel}${saleKind === "promissory" && shopCommission ? `, entrada de ${downPctForRate.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : ""}), ${shopCommission ? "pela regra da loja" : "cadastrado no vendedor"}.` : <>Valor alterado. <button type="button" onClick={() => setCommissionText(null)} style={{ color: "#185FA5", fontWeight: 600 }}>Voltar ao automático</button></>}
-                </p>
-              </div>
-              <div>
-                <label style={smallLabel}>Garantia da loja</label>
-                <div className="flex gap-2">
-                  <input value={warrantyDays} onChange={(e) => setWarrantyDays(e.target.value.replace(/\D/g, ""))} inputMode="numeric" placeholder="0"
-                    className="rounded-lg px-3 py-2 shrink-0" style={{ ...inputStyle, background: "#fff", width: 70 }} title="Dias de garantia (0 = sem garantia da loja)" />
-                  <input value={warrantyCoverage} onChange={(e) => setWarrantyCoverage(e.target.value)} placeholder="O que cobre" disabled={!(Number(warrantyDays) > 0)}
-                    className="flex-1 min-w-0 rounded-lg px-3 py-2" style={{ ...inputStyle, background: Number(warrantyDays) > 0 ? "#fff" : "#F3F4F6" }} />
-                </div>
-                <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>{Number(warrantyDays) > 0 ? `${warrantyDays} dias. Sai no contrato e no termo de garantia.` : "0 = só a garantia legal."}</p>
-              </div>
-              <div>
-                <label style={smallLabel}>Dados da transferência</label>
-                <input value={transferInfo} onChange={(e) => setTransferInfo(e.target.value)} placeholder="Ex: Aberto cliente, Despachante da loja"
-                  className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
-                <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>Sai em "Documentação" no contrato.</p>
-              </div>
-            </div>
+          {/* Comissão (automática pela regra da loja/vendedor) e garantia (padrão da loja) não aparecem aqui:
+              o dono ajusta depois, na própria venda (abas Comissão e Pós-venda). */}
+          <div>
+            <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Dados da transferência</label>
+            <input value={transferInfo} onChange={(e) => setTransferInfo(e.target.value)} placeholder="Ex: Aberto cliente, Despachante da loja"
+              className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+            <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>Sai em "Documentação" no contrato.</p>
           </div>
 
           {/* ================= Resumo ================= */}
