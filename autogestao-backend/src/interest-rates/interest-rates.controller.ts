@@ -29,6 +29,20 @@ export class InterestRatesController {
       );
   }
 
+  // Simulador de promissórias (vendedores e gerência)
+  @Get('simulate')
+  simulate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('vehiclePrice') vehiclePrice: string,
+    @Query('downPayment') downPayment?: string,
+    @Query('targetInstallment') targetInstallment?: string,
+  ) {
+    const num = (v?: string) => (v == null || v === '' ? undefined : Number(v));
+    return this.interestRatesService.simulate(user.dealershipId, {
+      vehiclePrice: Number(vehiclePrice), downPayment: num(downPayment), targetInstallment: num(targetInstallment),
+    });
+  }
+
   // Só owner e admin podem editar as taxas
   @Roles('owner', 'admin')
   @Patch(':id')
