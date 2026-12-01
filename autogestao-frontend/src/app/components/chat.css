@@ -2,3 +2,14 @@
 .customer-chat.raised .chat-window{height:min(650px,calc(100dvh - 110px))}
 .inbox-list>button.waiting{background:#fffbeb;box-shadow:inset 3px 0 0 #f59e0b}.inbox-list>button.waiting.selected{background:#fef3c7}.inbox-list>button.waiting small{color:#b45309;font-weight:600}.chat-actions button.primary{background:#185fa5;color:#fff;border-color:#185fa5;font-weight:600;padding:8px 12px}
 .chat-inbox{padding-bottom:84px}
+/* Celular: mostra a lista OU a conversa, com botão de voltar */
+.inbox-back{display:none}
+@media(max-width:767px){
+  .chat-inbox>p{display:none}
+  .inbox-columns{grid-template-columns:1fr}
+  .inbox-columns>aside{border-right:0}
+  .inbox-columns:not(.has-selected)>section{display:none}
+  .inbox-columns.has-selected>aside{display:none}
+  .chat-inbox header{justify-content:flex-start;gap:10px}
+  .inbox-back{display:block;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:24px;line-height:1;width:34px;height:34px;border-radius:8px;cursor:pointer;flex:none}
+}

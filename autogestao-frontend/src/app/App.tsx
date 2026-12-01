@@ -1,6 +1,7 @@
 /* MARKER-MAKE-KIT-INVOKED */
 import { useEffect, useState } from "react";
-import { Sidebar, sellerNavItems } from "./components/Sidebar";
+import { useIsMobile } from "../lib/use-is-mobile";
+import { Sidebar, sellerNavItems, navItems } from "./components/Sidebar";
 import { SellerDashboard } from "./components/SellerDashboard";
 import { SellerInventory } from "./components/SellerInventory";
 import { Dashboard } from "./components/Dashboard";
@@ -51,6 +52,9 @@ export default function App() {
   const plan = usePlan();
   const [page, setPage] = useState<Page>("login");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Celular: o menu vira uma gaveta que abre por cima do conteúdo
+  const isMobile = useIsMobile();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Vendedor entra pelo mesmo login, mas cai num painel próprio, só com as áreas dele
   const isSeller = auth.user?.role === "seller";
@@ -59,7 +63,7 @@ export default function App() {
   useEffect(() => { if (page === "chat") waiting.dismiss(); }, [page]);
   const sellerPages = sellerNavItems.map((i) => i.id) as Page[];
 
-  const navigate = (p: string) => setPage(p as Page);
+  const navigate = (p: string) => { setPage(p as Page); setMenuOpen(false); };
 
   // Mantém a navegação coerente com o estado real da sessão: ao restaurar
   // uma sessão válida (reload da página), pula direto pro dashboard; se a
@@ -183,12 +187,14 @@ export default function App() {
     }
   };
 
+  const pageTitle = [...navItems, ...sellerNavItems].find((i) => i.id === page)?.label ?? "";
+
   return (
     <div className="size-full flex overflow-hidden" style={{ background: "var(--background)" }}>
-      <Sidebar
+      {!isMobile && <Sidebar
+        collapsed={sidebarCollapsed}
         currentPage={page}
         onNavigate={navigate}
-        collapsed={sidebarCollapsed}
         userName={auth.user?.name}
         dealershipName={auth.dealership?.name}
         onLogout={handleLogout}
@@ -196,7 +202,26 @@ export default function App() {
         planName={plan.current?.plan.name}
         variant={isSeller ? "seller" : "manager"}
         badges={{ chat: waiting.count }}
-      />
+      />}
+      {isMobile && menuOpen && (
+        <>
+          <div onClick={() => setMenuOpen(false)} aria-label="Fechar menu" role="button"
+            style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.5)", zIndex: 60 }} />
+          <div style={{ position: "fixed", top: 0, bottom: 0, left: 0, zIndex: 61, maxWidth: "85vw", display: "flex", boxShadow: "4px 0 24px rgba(0,0,0,0.25)" }}>
+            <Sidebar
+              currentPage={page}
+              onNavigate={navigate}
+              userName={auth.user?.name}
+              dealershipName={auth.dealership?.name}
+              onLogout={handleLogout}
+              hiddenPages={hiddenPages}
+              planName={plan.current?.plan.name}
+              variant={isSeller ? "seller" : "manager"}
+              badges={{ chat: waiting.count }}
+            />
+          </div>
+        </>
+      )}
       {waiting.fresh && page !== "chat" && (
         <WaitingChatsToast item={waiting.fresh} count={waiting.count}
           onOpen={(id) => { setChatId(id); setPage("chat"); waiting.dismiss(); }} onClose={waiting.dismiss} />
@@ -209,8 +234,9 @@ export default function App() {
           style={{ background: "#fff", borderBottom: "0.5px solid rgba(0,0,0,0.06)" }}
         >
           <button
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="p-1.5 rounded"
+            onClick={() => isMobile ? setMenuOpen(true) : setSidebarCollapsed(!sidebarCollapsed)}
+            aria-label={isMobile ? "Abrir menu" : "Recolher menu"}
+            className={isMobile ? "p-2 rounded-lg" : "p-1.5 rounded"}
             style={{ color: "#6B7280", background: "#F4F6F9" }}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -220,8 +246,10 @@ export default function App() {
             </svg>
           </button>
 
+          {isMobile && <span className="flex-1 truncate" style={{ fontSize: 15, fontWeight: 600, color: "#0F1923" }}>{pageTitle}</span>}
+
           {/* Breadcrumb / page links */}
-          <div className="flex items-center gap-1 flex-1 overflow-x-auto">
+          {!isMobile && <div className="flex items-center gap-1 flex-1 overflow-x-auto">
             {(isSeller ? sellerPages : ["dashboard", "inventory", "sales", "customers", "leads", "sellers", "financial", "promissory", "parts"] as Page[]).filter((p) => !hiddenPages.includes(p)).map((p) => {
               const labels: Record<string, string> = isSeller ? Object.fromEntries(sellerNavItems.map((i) => [i.id, i.label])) : {
                 dashboard: "Dashboard",
@@ -250,17 +278,17 @@ export default function App() {
                 </button>
               );
             })}
-          </div>
+          </div>}
 
-          <div className="flex items-center gap-2" style={{ fontSize: 12, color: "#9CA3AF" }}>
+          {!isMobile && <div className="flex items-center gap-2" style={{ fontSize: 12, color: "#9CA3AF" }}>
             <Globe size={13} />
             <a href={storeSlug ? `/loja/${storeSlug}` : undefined} target="_blank" rel="noreferrer" style={{ color: "#185FA5", fontWeight: 500, fontSize: 12 }}>
               {storeUrl} ↗
             </a>
-          </div>
+          </div>}
         </div>
 
-        <div className="flex-1 overflow-hidden">
+        <div className={`flex-1 overflow-hidden${isMobile ? " app-mobile" : ""}`}>
           {renderPage()}
         </div>
       </div>
