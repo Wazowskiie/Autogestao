@@ -63,9 +63,23 @@ export async function downloadClosingExcel(d: api.MonthClosing) {
   r.discounts.list.forEach((x) => descontos.push([...ref(x), money(x.listPrice), money(x.price), money(x.discount)]));
 
   const sheets = [resumo, vendedores, vendas, financiadas, promissorias, indicacoes, promocao, descontos];
+  const names = ["Resumo", "Vendedores", "Vendas", "Financiadas", "Promissórias", "Indicações", "Promoção do mês", "Descontos"];
+  if (d.workshop) {
+    const w = d.workshop;
+    const oficina: Cell[][] = [head("Fechado em", "Aberto por", "Fechado por", "Forma de pagamento", "Esperado", "Contado", "Diferença", "Justificativa")];
+    for (const c of w.list) {
+      const when = txt(new Date(c.closedAt).toLocaleString("pt-BR"));
+      for (const x of c.counts) oficina.push([when, txt(c.openedByName), txt(c.closedByName), txt(x.method), money(x.expected), money(x.counted), money(x.difference), txt("")]);
+      oficina.push([when, txt(c.openedByName), txt(c.closedByName), txt("Total do caixa", true), money(c.expected, true), money(c.counted, true), money(c.difference, true), txt([c.differenceReason, c.notes].filter(Boolean).join(" · "))]);
+    }
+    oficina.push([], [txt("Total do período", true), null, null, txt(`${w.count} caixa(s)`), money(w.expected, true), money(w.counted, true), money(w.difference, true)]);
+    resumo.splice(resumo.length - 2, 0, [], [txt("Caixa da oficina (contado)"), int(w.count), money(w.counted)], [txt("Diferença no caixa da oficina"), money(w.difference)]);
+    sheets.push(oficina);
+    names.push("Caixa da oficina");
+  }
   const width = (n: number) => Array.from({ length: n }, (_, i) => ({ width: i < 5 ? 18 : 16 }));
   await writeXlsxFile(sheets as never, {
-    sheets: ["Resumo", "Vendedores", "Vendas", "Financiadas", "Promissórias", "Indicações", "Promoção do mês", "Descontos"],
+    sheets: names,
     columns: sheets.map((s) => width(Math.max(2, ...s.map((r) => r.length)))) as never,
     fileName: `fechamento-${d.from === d.to ? d.from : `${d.from}_a_${d.to}`}.xlsx`,
   });

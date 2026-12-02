@@ -356,6 +356,8 @@ export interface MonthClosing {
     promo: { count: number; total: number; byItem: { item: string; count: number; total: number }[]; list: (ClosingSaleRef & { item: string; amount: number })[] };
     discounts: { count: number; total: number; list: (ClosingSaleRef & { listPrice: number; discount: number })[] };
   };
+  /** Caixa do balcão da oficina (só na loja ligada ao sistema da oficina) */
+  workshop?: WorkshopClosings | null;
   cash: { in: number; out: number; balance: number; revenueByCategory: { category: string; amount: number }[]; expensesByCategory: { category: string; amount: number }[] };
   open: { payable: number; payableCount: number; payableOverdue: number; receivable: number; receivableCount: number; financingWaiting: number; financingWaitingCount: number };
   promissory: { receivedInMonth: number; receivedInMonthCount: number; dueInMonth: number; dueInMonthUnpaid: number; overdue: number; overdueCount: number; future: number; futureCount: number };
@@ -365,6 +367,20 @@ export interface MonthClosing {
     entries: { vehicle: string; date: string; value: number; origin: "purchase" | "trade_in" | "consigned" }[];
   };
 }
+export interface WorkshopClosingItem {
+  id: string; openedByName: string | null; openedAt: string | null; closedByName: string | null; closedAt: string;
+  openingAmount: number; expected: number; counted: number; difference: number;
+  differenceReason: string | null; notes: string | null;
+  counts: { method: string; expected: number; counted: number; difference: number }[];
+}
+export interface WorkshopClosings {
+  count: number; expected: number; counted: number; difference: number;
+  byMethod: { method: string; amount: number }[];
+  list: WorkshopClosingItem[];
+}
+export interface WorkshopStatus { enabled: boolean; siteUrl: string | null; connected: boolean; lastSyncAt: string | null; lastError: string | null }
+export function getWorkshopStatus() { return request<WorkshopStatus>("/workshop/status"); }
+export function syncWorkshop() { return request<{ closings?: number; workOrders?: number; reverted?: number }>("/workshop/sync", { method: "POST" }); }
 export function getMonthClosing(period: PeriodArg) { return request<MonthClosing>(`/financial/closing?${periodParams(period)}`); }
 export function getFinancialSummary(period?: PeriodArg) { const q = periodParams(period); return request<FinancialSummary>(`/financial/summary${q ? `?${q}` : ""}`); }
 export function createTransaction(input: CreateTransactionInput) { return request<FinancialTransaction>("/financial", { method: "POST", body: input }); }

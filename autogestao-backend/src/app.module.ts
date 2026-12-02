@@ -14,6 +14,7 @@ import { RolesGuard } from './common/guards/roles.guard';
 import { PageAccessGuard } from './common/guards/page-access.guard';
 import { LeadsModule } from './leads/leads.module';
 import { PartsModule } from './parts/parts.module';
+import { WorkshopModule } from './workshop/workshop.module';
 import { MailModule } from './mail/mail.service';
 import { PrismaModule } from './prisma/prisma.module';
 import { PromissoryNotesModule } from './promissory-notes/promissory-notes.module';
@@ -59,6 +60,7 @@ import { PlansModule } from './plans/plans.module';
     FinancialModule,
     PromissoryNotesModule,
     PartsModule,
+    WorkshopModule,
     MailModule,
     StorefrontModule,
     // Cobrança (Asaas) e NF-e (Focus) ficam ligadas, a não ser que o .env diga "false"

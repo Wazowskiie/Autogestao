@@ -19,6 +19,7 @@ import { PromissorySimulator } from "./components/PromissorySimulator";
 import { MonthClosing } from "./components/MonthClosing";
 import { PartsStore } from "./components/PartsStore";
 import { Globe, Megaphone, Settings, ExternalLink } from "lucide-react";
+import * as api from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { usePlan, type PlanFeature } from "../lib/plan-context";
 import { Lock } from "lucide-react";
@@ -62,6 +63,16 @@ export default function App() {
   // Fila do chat: clientes que pediram vendedor e ninguém assumiu
   const waiting = useWaitingChats(auth.status === "authenticated" && plan.has("chat") && (!auth.user?.pages || auth.user.pages.includes("chat")));
   useEffect(() => { if (page === "chat") waiting.dismiss(); }, [page]);
+  // Loja ligada ao sistema da oficina: item "Oficina / Peças" no menu, abrindo o site da oficina
+  const [workshopLinks, setWorkshopLinks] = useState<{ label: string; href: string }[]>([]);
+  useEffect(() => {
+    if (auth.status !== "authenticated" || isSeller) { setWorkshopLinks([]); return; }
+    let alive = true;
+    api.getWorkshopStatus()
+      .then((st) => { if (alive) setWorkshopLinks(st.enabled && st.siteUrl ? [{ label: "Oficina / Peças", href: st.siteUrl }] : []); })
+      .catch(() => { if (alive) setWorkshopLinks([]); });
+    return () => { alive = false; };
+  }, [auth.status, auth.dealership?.id, isSeller]);
   const sellerPages = sellerNavItems.map((i) => i.id) as Page[];
 
   const navigate = (p: string) => { setPage(p as Page); setMenuOpen(false); };
@@ -221,6 +232,7 @@ export default function App() {
         planName={plan.current?.plan.name}
         variant={isSeller ? "seller" : "manager"}
         badges={{ chat: waiting.count }}
+        externalLinks={workshopLinks}
       />}
       {isMobile && menuOpen && (
         <>
@@ -237,6 +249,7 @@ export default function App() {
               planName={plan.current?.plan.name}
               variant={isSeller ? "seller" : "manager"}
               badges={{ chat: waiting.count }}
+              externalLinks={workshopLinks}
             />
           </div>
         </>
