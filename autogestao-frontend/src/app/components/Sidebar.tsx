@@ -25,7 +25,7 @@ interface SidebarProps {
   /** Contadores ao lado do item do menu (ex.: clientes esperando em Atendimentos) */
   badges?: Partial<Record<string, number>>;
   /** Sistemas de fora abertos numa aba nova (ex.: oficina / peças) */
-  externalLinks?: { label: string; href: string }[];
+  externalLinks?: { label: string; href: string; /** fica no lugar deste item do menu */ at?: string }[];
 }
 
 export const navItems = [
@@ -80,6 +80,15 @@ export function Sidebar({
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase())
     .join("") || "?";
+  const renderLink = (l: { label: string; href: string }) => (
+    <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" title={`${l.label} (abre em outra aba)`}
+      className="flex items-center gap-3 rounded-lg px-3 py-2.5 w-full text-left transition-colors"
+      style={{ color: "rgba(255,255,255,0.65)" }}>
+      <Wrench size={18} style={{ flexShrink: 0 }} />
+      {!collapsed && <span style={{ fontSize: 14 }}>{l.label}</span>}
+      {!collapsed && <ExternalLink size={13} className="ml-auto" style={{ opacity: 0.6 }} />}
+    </a>
+  );
   return (
     <aside
       className="flex flex-col h-full min-h-0"
@@ -116,9 +125,12 @@ export function Sidebar({
 
       {/* Nav items */}
       <nav className="flex flex-col gap-0.5 px-2 py-3 flex-1 min-h-0 overflow-y-auto sidebar-scroll">
-        {items.filter(({ id }) => !hiddenPages.includes(id)).map(({ id, label, icon: Icon }) => {
+        {items.map(({ id, label, icon: Icon }) => {
+          const here = externalLinks.filter((l) => l.at === id).map(renderLink);
+          if (hiddenPages.includes(id)) return here.length ? <span key={id} className="contents">{here}</span> : null;
           const active = currentPage === id;
           return (
+            <span key={id} className="contents">
             <button
               key={id}
               onClick={() => onNavigate(id as Page)}
@@ -142,17 +154,11 @@ export function Sidebar({
                 <ChevronRight size={14} className="ml-auto" style={{ opacity: 0.7 }} />
               )}
             </button>
+            {here}
+            </span>
           );
         })}
-        {externalLinks.map((l) => (
-          <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" title={`${l.label} (abre em outra aba)`}
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 w-full text-left transition-colors"
-            style={{ color: "rgba(255,255,255,0.65)" }}>
-            <Wrench size={18} style={{ flexShrink: 0 }} />
-            {!collapsed && <span style={{ fontSize: 14 }}>{l.label}</span>}
-            {!collapsed && <ExternalLink size={13} className="ml-auto" style={{ opacity: 0.6 }} />}
-          </a>
-        ))}
+        {externalLinks.filter((l) => !l.at || !items.some((i) => i.id === l.at)).map(renderLink)}
       </nav>
 
       {/* Footer */}
