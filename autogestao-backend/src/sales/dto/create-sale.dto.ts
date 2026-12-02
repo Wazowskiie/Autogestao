@@ -27,6 +27,11 @@ export type SalePaymentMethod = (typeof SALE_PAYMENT_METHODS)[number];
 export const FINANCING_STATUSES = ['analysis', 'approved', 'rejected', 'paid'] as const;
 export type FinancingStatus = (typeof FINANCING_STATUSES)[number];
 
+export const SALE_EXPENSE_KINDS = ['other', 'referral', 'promo'] as const;
+export type SaleExpenseKind = (typeof SALE_EXPENSE_KINDS)[number];
+/** Como cada tipo aparece no Financeiro */
+export const EXPENSE_CATEGORY: Record<SaleExpenseKind, string> = { other: 'Despesa de venda', referral: 'Comissão por indicação', promo: 'Promoção do mês' };
+
 // Despesa ligada à venda (transferência, vistoria, brinde...)
 export class SaleExpenseDto {
   @IsString() @MinLength(1, { message: 'Descreva a despesa' }) @MaxLength(150)
@@ -41,6 +46,10 @@ export class SaleExpenseDto {
   // false = ainda vai pagar (fica pendente no Financeiro)
   @IsOptional() @IsBoolean()
   paid?: boolean;
+
+  // other | referral (comissão por indicação: description = quem indicou) | promo (promoção do mês)
+  @IsOptional() @IsIn(SALE_EXPENSE_KINDS, { message: 'Tipo de despesa inválido' })
+  kind?: SaleExpenseKind;
 }
 
 // Uma parte do pagamento (ex.: R$ 5.000 no PIX, R$ 12.000 no cartão em 10x)

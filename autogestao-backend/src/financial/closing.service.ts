@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { periodBounds, periodRange } from '../common/period';
 import { PrismaService } from '../prisma/prisma.service';
+import { hatTricksBySeller } from '../sales/hat-trick';
 
 /**
  * Fechamento do mês: junta numa resposta só o que o dono precisa para fechar
@@ -47,11 +48,12 @@ export class ClosingService {
           where: { dealershipId, status: 'active', soldAt: range },
           orderBy: { soldAt: 'asc' },
           include: {
-            vehicle: { select: { brand: true, model: true, year: true, plate: true, type: true, expenses: { select: { amount: true } } } },
+            vehicle: { select: { brand: true, model: true, year: true, plate: true, type: true, price: true, expenses: { select: { amount: true } } } },
             customer: { select: { name: true } },
             seller: { select: { id: true, name: true, salary: true } },
-            payments: { select: { method: true, amount: true, feeAmount: true, returnAmount: true } },
-            expenses: { select: { amount: true } },
+            payments: { select: { method: true, amount: true, feeAmount: true, returnAmount: true, bank: true, financingStatus: true, installments: true } },
+            expenses: { select: { amount: true, kind: true, description: true, paid: true } },
+            promissoryNotes: { select: { amount: true } },
           },
         }),
         this.prisma.sale.findMany({
@@ -172,18 +174,52 @@ export class ClosingService {
     }
     const roundKinds = (k: Record<Kind, KindTotals>) =>
       Object.fromEntries(Object.entries(k).map(([key, v]) => [key, { count: v.count, value: r2(v.value), commission: r2(v.commission) }])) as Record<Kind, KindTotals>;
+    const shop = await this.prisma.dealership.findUnique({ where: { id: dealershipId }, select: { hatTrickBonus: true } });
+    const hatTrickValue = n(shop?.hatTrickBonus);
+    const tricks = hatTricksBySeller(sales.map((s) => ({ sellerId: s.seller.id, soldAt: s.soldAt })), hatTrickValue);
     const bySeller = [...sellers.values()]
       .map((x) => ({
         sellerId: x.sellerId, name: x.name, count: x.count,
         revenue: r2(x.revenue), expenses: r2(x.expenses), total: r2(x.revenue + x.expenses), profit: r2(x.profit),
         commission: r2(x.commission), commissionPaid: r2(x.commissionPaid), commissionPending: r2(x.commission - x.commissionPaid),
-        salary: r2(x.salary), toReceive: r2(x.salary + x.commission),
+        hatTricks: tricks.get(x.sellerId)?.count ?? 0, hatTrickDays: tricks.get(x.sellerId)?.days ?? [],
+        hatTrickBonus: tricks.get(x.sellerId)?.bonus ?? 0,
+        salary: r2(x.salary), toReceive: r2(x.salary + x.commission + (tricks.get(x.sellerId)?.bonus ?? 0)),
         byKind: roundKinds(x.byKind), sales: x.sales,
       }))
       .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
     const commissionTotal = bySeller.reduce((t, x) => t + x.commission, 0);
     const commissionPaid = bySeller.reduce((t, x) => t + x.commissionPaid, 0);
     const salaryTotal = bySeller.reduce((t, x) => t + x.salary, 0);
+    const hatTrickTotal = bySeller.reduce((t, x) => t + x.hatTrickBonus, 0);
+
+    // ---- Relatórios: financiadas, promissórias, indicações, promoção do mês e descontos ----
+    const head = (s: (typeof sales)[number]) => ({
+      saleId: s.id, contractNumber: s.contractNumber, soldAt: s.soldAt.toISOString().slice(0, 10),
+      vehicle: vehicleName(s.vehicle), customer: s.customer.name, seller: s.seller.name, price: r2(n(s.price)),
+    });
+    const financed = sales.filter((s) => s.payments.some((p) => p.method === 'financing' || p.method === 'consortium')).map((s) => {
+      const fin = s.payments.filter((p) => p.method === 'financing' || p.method === 'consortium');
+      return {
+        ...head(s), amount: r2(fin.reduce((t, p) => t + n(p.amount), 0)), bank: fin.map((p) => p.bank).filter(Boolean).join(', ') || null,
+        status: fin[0]?.financingStatus ?? null, bankReturn: r2(fin.reduce((t, p) => t + n(p.returnAmount), 0)),
+      };
+    });
+    const onPromissory = sales.filter((s) => s.payments.some((p) => p.method === 'promissory') || s.promissoryNotes.length).map((s) => ({
+      ...head(s), downPayment: r2(n(s.price) - s.payments.filter((p) => p.method === 'promissory').reduce((t, p) => t + n(p.amount), 0)),
+      financed: r2(s.payments.filter((p) => p.method === 'promissory').reduce((t, p) => t + n(p.amount), 0)),
+      notes: s.promissoryNotes.length, notesTotal: r2(s.promissoryNotes.reduce((t, x) => t + n(x.amount), 0)),
+    }));
+    const referrals = sales.flatMap((s) => s.expenses.filter((e) => e.kind === 'referral').map((e) => ({ ...head(s), referrer: e.description, amount: r2(n(e.amount)), paid: e.paid })));
+    const promoItems = sales.flatMap((s) => s.expenses.filter((e) => e.kind === 'promo').map((e) => ({ ...head(s), item: e.description, amount: r2(n(e.amount)) })));
+    const promoByItem = new Map<string, { item: string; count: number; total: number }>();
+    for (const x of promoItems) {
+      const key = x.item.trim().toLowerCase();
+      const g = promoByItem.get(key) ?? { item: x.item.trim(), count: 0, total: 0 };
+      g.count++; g.total = r2(g.total + x.amount); promoByItem.set(key, g);
+    }
+    // Desconto: preço do anúncio da moto menos o preço da venda
+    const discounts = sales.map((s) => ({ ...head(s), listPrice: r2(n(s.vehicle.price)), discount: r2(Math.max(0, n(s.vehicle.price) - n(s.price))) })).filter((x) => x.discount > 0);
 
     // ---- Caixa (Financeiro): só o que foi pago/recebido de verdade ----
     const paid = transactions.filter((t) => t.paid);
@@ -252,7 +288,9 @@ export class ClosingService {
         paid: r2(commissionPaid),
         pending: r2(commissionTotal - commissionPaid),
         salaries: r2(salaryTotal),
-        payroll: r2(salaryTotal + commissionTotal),
+        hatTrickValue: r2(hatTrickValue),
+        hatTrickTotal: r2(hatTrickTotal),
+        payroll: r2(salaryTotal + commissionTotal + hatTrickTotal),
         bySeller,
       },
       cash: {
@@ -270,6 +308,13 @@ export class ClosingService {
         receivableCount: openRevenues.length,
         financingWaiting: r2(financingOpen.reduce((t, p) => t + n(p.amount), 0)),
         financingWaitingCount: financingOpen.length,
+      },
+      reports: {
+        financed: { count: financed.length, total: r2(financed.reduce((t, x) => t + x.amount, 0)), list: financed },
+        promissory: { count: onPromissory.length, total: r2(onPromissory.reduce((t, x) => t + x.financed, 0)), list: onPromissory },
+        referrals: { count: referrals.length, total: r2(referrals.reduce((t, x) => t + x.amount, 0)), list: referrals },
+        promo: { count: promoItems.length, total: r2(promoItems.reduce((t, x) => t + x.amount, 0)), byItem: [...promoByItem.values()].sort((a, b) => b.total - a.total), list: promoItems },
+        discounts: { count: discounts.length, total: r2(discounts.reduce((t, x) => t + x.discount, 0)), list: discounts },
       },
       promissory: {
         receivedInMonth: r2(notesPaidInMonth.reduce((t, x) => t + n(x.amount), 0)),

@@ -34,6 +34,8 @@ export class UpdateDealershipDto {
   @IsOptional() @IsNumber({}, { message: 'Entrada mínima inválida' }) @Min(0) @Max(100, { message: 'A entrada mínima vai até 100%' }) @Type(() => Number) minDownPaymentPercent?: number | null;
   // Comissão igual para todos os vendedores; null volta a usar a do cadastro de cada vendedor
   @IsOptional() @ValidateNested() @Type(() => CommissionRulesDto) commissionRules?: CommissionRulesDto | null;
+  // Hat-trick: bônus por dia com 3 vendas do mesmo vendedor (0 = desligado)
+  @IsOptional() @IsNumber({}, { message: 'Valor do hat-trick inválido' }) @Min(0) @Max(100000) @Type(() => Number) hatTrickBonus?: number;
 }
 
 // ---------- Minha conta ----------

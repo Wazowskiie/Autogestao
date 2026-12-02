@@ -63,6 +63,8 @@ model Dealership {
   crmSettings           Json?    @map("crm_settings")
   // Comissão da loja para todos os vendedores (ver CommissionRules em sales.service)
   commissionRules       Json?    @map("commission_rules")
+  // Hat-trick: bônus por dia com 3 vendas do mesmo vendedor (0 = desligado)
+  hatTrickBonus         Decimal  @default(200) @db.Decimal(12, 2) @map("hat_trick_bonus")
   // WhatsApp e redes sociais: { whatsapp, instagram, facebook, tiktok, youtube, website }
   socialLinks           Json?    @map("social_links")
   minDownPaymentPercent Decimal? @db.Decimal(5, 2) @map("min_down_payment_percent")
@@ -816,6 +818,8 @@ model SaleExpense {
   amount                 Decimal  @db.Decimal(12, 2)
   date                   DateTime @default(now())
   paid                   Boolean  @default(true)
+  // other | referral (comissão por indicação; description = quem indicou) | promo (promoção do mês)
+  kind                   String   @default("other")
   financialTransactionId String?  @map("financial_transaction_id")
   createdAt              DateTime @default(now()) @map("created_at")
 

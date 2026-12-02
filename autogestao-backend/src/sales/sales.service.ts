@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateSaleDto } from './dto/create-sale.dto';
+import { CreateSaleDto, EXPENSE_CATEGORY, SaleExpenseKind } from './dto/create-sale.dto';
+import { hatTricksBySeller } from './hat-trick';
 import { QuerySaleDto } from './dto/query-sale.dto';
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type';
 import { Prisma } from '../generated/prisma/client';
@@ -277,7 +278,7 @@ export class SalesService {
     // Despesas da venda e comissão do vendedor também saem do lucro; o retorno do banco entra
     const expenses = (dto.expenses ?? []).map((e) => ({
       description: e.description.trim(), amount: round2(Number(e.amount)),
-      date: e.date ? parseDateOnly(e.date) : null, paid: e.paid ?? true,
+      date: e.date ? parseDateOnly(e.date) : null, paid: e.paid ?? true, kind: (e.kind ?? 'other') as SaleExpenseKind,
     }));
     const expensesTotal = round2(expenses.reduce((t, e) => t + e.amount, 0));
     // Percentual conforme a forma de pagamento (à vista, promissórias ou financiada).
@@ -417,12 +418,12 @@ export class SalesService {
         const t = await tx.financialTransaction.create({
           data: {
             dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
-            type: 'expense', category: 'Despesa de venda', amount: e.amount, date,
-            paid: e.paid, paidAt: e.paid ? date : null, description: `${e.description} — venda ${contractNumber}`,
+            type: 'expense', category: EXPENSE_CATEGORY[e.kind], amount: e.amount, date,
+            paid: e.paid, paidAt: e.paid ? date : null, description: `${e.kind === 'referral' ? `Indicação de ${e.description}` : e.description} — venda ${contractNumber}`,
           },
         });
         await tx.saleExpense.create({
-          data: { dealershipId, saleId: created.id, description: e.description, amount: e.amount, date, paid: e.paid, financialTransactionId: t.id },
+          data: { dealershipId, saleId: created.id, description: e.description, amount: e.amount, date, paid: e.paid, kind: e.kind, financialTransactionId: t.id },
         });
       }
 
@@ -557,11 +558,11 @@ export class SalesService {
     await this.prisma.$transaction(async (tx) => {
       const t = await tx.financialTransaction.create({
         data: {
-          dealershipId, saleId, vehicleId: sale.vehicleId, type: 'expense', category: 'Despesa de venda',
-          amount, date, paid, paidAt: paid ? date : null, description: `${dto.description.trim()} — ${this.label(sale)}`,
+          dealershipId, saleId, vehicleId: sale.vehicleId, type: 'expense', category: EXPENSE_CATEGORY[dto.kind ?? 'other'],
+          amount, date, paid, paidAt: paid ? date : null, description: `${dto.kind === 'referral' ? `Indicação de ${dto.description.trim()}` : dto.description.trim()} — ${this.label(sale)}`,
         },
       });
-      await tx.saleExpense.create({ data: { dealershipId, saleId, description: dto.description.trim(), amount, date, paid, financialTransactionId: t.id } });
+      await tx.saleExpense.create({ data: { dealershipId, saleId, description: dto.description.trim(), amount, date, paid, kind: dto.kind ?? 'other', financialTransactionId: t.id } });
       await this.recomputeProfit(tx, saleId);
     });
     return this.findOne(dealershipId, saleId);
@@ -886,9 +887,14 @@ export class SalesService {
       : 0;
 
     const totalCommission = sales.reduce((sum, s) => sum + Number(s.commissionAmount), 0);
+    // Hat-trick: bônus por dia com 3 vendas do mesmo vendedor
+    const shop = await this.prisma.dealership.findUnique({ where: { id: dealershipId }, select: { hatTrickBonus: true } });
+    const tricks = [...hatTricksBySeller(sales, Number(shop?.hatTrickBonus ?? 0)).values()];
+    const hatTricks = tricks.reduce((t, x) => t + x.count, 0);
+    const hatTrickBonus = Math.round(tricks.reduce((t, x) => t + x.bonus, 0) * 100) / 100;
     // Vendedor: só quantidade, valor vendido e a própria comissão
-    if (isSeller(actor)) return { count: sales.length, totalRevenue, totalCost: null, totalProfit: null, avgMargin: null, totalCommission, canceledCount };
-    return { count: sales.length, totalRevenue, totalCost, totalProfit, avgMargin, totalCommission, canceledCount };
+    if (isSeller(actor)) return { count: sales.length, totalRevenue, totalCost: null, totalProfit: null, avgMargin: null, totalCommission, hatTricks, hatTrickBonus, canceledCount };
+    return { count: sales.length, totalRevenue, totalCost, totalProfit, avgMargin, totalCommission, hatTricks, hatTrickBonus, canceledCount };
   }
 
   // Só owner/admin podem editar — proteção feita no controller via @Roles
