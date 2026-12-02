@@ -22,7 +22,9 @@ export interface SalePaymentInput {
   returnAmount?: number;    // retorno que o banco paga à loja
 }
 
-export interface SaleExpenseInput { description: string; amount: number; date?: string; paid?: boolean }
+/** other = despesa comum · referral = comissão por indicação (description = quem indicou) · promo = promoção do mês */
+export type SaleExpenseKind = "other" | "referral" | "promo";
+export interface SaleExpenseInput { description: string; amount: number; date?: string; paid?: boolean; kind?: SaleExpenseKind }
 
 export interface TradeInInput {
   type: VehicleType;
@@ -56,7 +58,7 @@ export interface SalePaymentItem {
   paymentDate?: string | null; notes?: string | null;
 }
 
-export interface SaleExpenseItem { id: string; description: string; amount: number | string; date: string; paid: boolean }
+export interface SaleExpenseItem { id: string; description: string; amount: number | string; date: string; paid: boolean; kind?: SaleExpenseKind }
 
 export type ChecklistKey = "atpv" | "communication" | "transfer" | "keys" | "manual" | "documents";
 export const CHECKLIST_ITEMS: { key: ChecklistKey; label: string; help: string }[] = [

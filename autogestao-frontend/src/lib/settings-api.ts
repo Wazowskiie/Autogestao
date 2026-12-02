@@ -10,6 +10,8 @@ export interface StoreInfo {
   minDownPaymentPercent: number | null;
   /** Comissão igual para todos os vendedores (null = cada vendedor tem a sua) */
   commissionRules?: CommissionRules | null;
+  /** Hat-trick: bônus por dia com 3 vendas do mesmo vendedor (0 = desligado) */
+  hatTrickBonus?: number;
   socialLinks?: SocialLinks;
 }
 /** Promissória: entrada a partir de promissoryHighMinDown% paga promissoryHigh; abaixo, promissoryLow */

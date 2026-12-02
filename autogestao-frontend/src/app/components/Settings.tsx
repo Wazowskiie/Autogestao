@@ -436,6 +436,7 @@ function InterestTab({ canEdit, store, onSaved }: { canEdit: boolean; store: s.S
       {n.el}
       <MinDownPaymentCard canEdit={canEdit} store={store} onSaved={onSaved} />
       <CommissionRulesCard canEdit={canEdit} store={store} onSaved={onSaved} />
+      <HatTrickCard canEdit={canEdit} store={store} onSaved={onSaved} />
       <div style={card}>
         <SectionTitle title="Juros das promissórias"
           subtitle="O juro é aplicado sobre o valor parcelado: total = valor × (1 + juros). O vendedor vê essa tabela na hora da venda." />
@@ -998,6 +999,32 @@ function CommissionRulesCard({ canEdit, store, onSaved }: { canEdit: boolean; st
           {r && <button onClick={() => save(true)} disabled={saving} style={ghostBtn}>Usar a comissão de cada vendedor</button>}
         </div>
       )}
+    </div>
+  );
+}
+
+// Hat-trick: bônus para o vendedor que fizer 3 vendas no mesmo dia
+function HatTrickCard({ canEdit, store, onSaved }: { canEdit: boolean; store: s.StoreInfo; onSaved: (d: s.SettingsData) => void }) {
+  const [value, setValue] = useState(String(store.hatTrickBonus ?? 200).replace(".", ","));
+  const [saving, setSaving] = useState(false);
+  const n = useNotice();
+  const save = async () => {
+    const v = Number(value.replace(/\./g, "").replace(",", ".") || 0);
+    if (!Number.isFinite(v) || v < 0) return n.show("error", "Valor inválido.");
+    setSaving(true);
+    try { onSaved(await s.updateStore({ hatTrickBonus: v })); n.show("ok", v > 0 ? "Hat-trick salvo." : "Hat-trick desligado."); }
+    catch (e) { n.show("error", msg(e)); } finally { setSaving(false); }
+  };
+  return (
+    <div style={card}>
+      <SectionTitle title="Hat-trick" subtitle="Bônus para o vendedor em cada dia em que ele fizer 3 vendas ou mais. Entra sozinho na comissão do mês, no Fechamento. Vendas canceladas não contam." />
+      {n.el && <div style={{ marginBottom: 12 }}>{n.el}</div>}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span style={{ fontSize: 14, color: "#374151" }}>Valor por hat-trick: R$</span>
+        <input style={{ ...inputStyle, width: 110, textAlign: "right" }} inputMode="decimal" disabled={!canEdit} value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d,.]/g, ""))} />
+        {canEdit && <button onClick={save} disabled={saving} style={{ ...primaryBtn, opacity: saving ? 0.6 : 1 }}>{saving ? "Salvando..." : "Salvar"}</button>}
+      </div>
+      <p style={{ fontSize: 12, color: "#6B7280", marginTop: 8 }}>Coloque 0 para desligar.</p>
     </div>
   );
 }

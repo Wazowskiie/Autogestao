@@ -110,14 +110,15 @@ function ExpensesSection({ sale, canEdit, onChange }: { sale: sapi.SaleFull; can
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(localToday());
   const [paid, setPaid] = useState(true);
+  const [kind, setKind] = useState<sapi.SaleExpenseKind>("other");
   if (!canEdit && !expenses.length) return null;
 
   const add = () => run("add", async () => {
     const value = parseBRL(amount);
-    if (!desc.trim()) throw new Error("Descreva a despesa.");
+    if (!desc.trim()) throw new Error(kind === "referral" ? "Informe quem indicou." : "Descreva a despesa.");
     if (!value || Number.isNaN(value) || value <= 0) throw new Error("Valor inválido. Ex: 250,00");
-    onChange(await sapi.addSaleExpense(sale.id, { description: desc.trim(), amount: value, date, paid }));
-    setDesc(""); setAmount(""); setOpen(false);
+    onChange(await sapi.addSaleExpense(sale.id, { description: desc.trim(), amount: value, date, paid, kind }));
+    setDesc(""); setAmount(""); setKind("other"); setOpen(false);
   });
 
   return (
@@ -132,7 +133,7 @@ function ExpensesSection({ sale, canEdit, onChange }: { sale: sapi.SaleFull; can
           {expenses.map((e, i) => (
             <div key={e.id} className="flex items-center gap-3 px-4 py-2" style={{ background: i % 2 ? "#FAFBFC" : "#fff", borderBottom: "0.5px solid rgba(0,0,0,0.05)" }}>
               <div className="flex-1" style={{ minWidth: 0 }}>
-                <p style={{ fontSize: 13, color: "#374151" }}>{e.description}</p>
+                <p style={{ fontSize: 13, color: "#374151" }}>{e.kind === "referral" ? `Indicação: ${e.description}` : e.description}{e.kind === "promo" && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 600, color: "#7C3AED", background: "#F3E8FF", padding: "1px 6px", borderRadius: 99 }}>PROMOÇÃO</span>}</p>
                 <p style={{ fontSize: 11, color: "#9CA3AF" }}>{dateBR(e.date)}</p>
               </div>
               <button disabled={!canEdit || busy !== null} onClick={() => run(e.id, async () => onChange(await sapi.updateSaleExpense(sale.id, e.id, { paid: !e.paid })))}
@@ -152,8 +153,13 @@ function ExpensesSection({ sale, canEdit, onChange }: { sale: sapi.SaleFull; can
       )}
       {open && (
         <div className="rounded-lg p-3 mt-2 flex flex-col gap-2" style={{ background: "#F5F9FD", border: "1px dashed #185FA5" }}>
+          <div className="flex gap-1 flex-wrap">
+            {([["other", "Despesa"], ["referral", "Indicação"], ["promo", "Promoção do mês"]] as const).map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setKind(k)} className="rounded-full px-3 py-1" style={{ fontSize: 12, fontWeight: 500, background: kind === k ? "#185FA5" : "#fff", color: kind === k ? "#fff" : "#374151", border: "0.5px solid rgba(0,0,0,0.12)" }}>{l}</button>
+            ))}
+          </div>
           <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 120px 140px" }}>
-            <input placeholder="Ex: Transferência, vistoria..." value={desc} onChange={(e) => setDesc(e.target.value)} style={input} autoFocus />
+            <input placeholder={kind === "referral" ? "Quem indicou" : kind === "promo" ? "Ex.: Tanque cheio, troca de óleo" : "Ex: Transferência, vistoria..."} value={desc} onChange={(e) => setDesc(e.target.value)} style={input} autoFocus />
             <input placeholder="0,00" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} style={input} />
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={input} />
           </div>

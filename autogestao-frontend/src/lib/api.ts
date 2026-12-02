@@ -199,7 +199,7 @@ export interface Sale {
   tradeIns?: SaleTradeIn[];
 }
 export interface SaleListResponse { items: Sale[]; total: number; page: number; pageSize: number; }
-export interface SaleSummary { count: number; totalRevenue: number; totalCost: number; totalProfit: number; avgMargin: number; totalCommission?: number; canceledCount?: number; }
+export interface SaleSummary { count: number; totalRevenue: number; totalCost: number; totalProfit: number; avgMargin: number; totalCommission?: number; canceledCount?: number; /** dias com 3 vendas ou mais do mesmo vendedor */ hatTricks?: number; hatTrickBonus?: number; }
 export interface TradeInInput {
   type: VehicleType; brand: string; model: string; version?: string;
   year: number; manufactureYear?: number; color?: string; plate?: string;
@@ -330,9 +330,12 @@ export interface ClosingSeller {
   revenue: number; expenses: number; total: number; profit: number;
   commission: number; commissionPaid: number; commissionPending: number;
   salary: number; toReceive: number;
+  /** dias com 3 vendas ou mais (AAAA-MM-DD) e o bônus */
+  hatTricks: number; hatTrickDays: string[]; hatTrickBonus: number;
   byKind: Record<SaleKind, { count: number; value: number; commission: number }>;
   sales: { id: string; soldAt: string; contractNumber: string | null; vehicle: string; customer: string; kind: SaleKind; price: number; expenses: number; total: number; rate: number | null; commission: number; paid: boolean }[];
 }
+export interface ClosingSaleRef { saleId: string; contractNumber: string | null; soldAt: string; vehicle: string; customer: string; seller: string; price: number }
 export interface MonthClosing {
   month: string; from: string; to: string; generatedAt: string;
   sales: {
@@ -343,7 +346,15 @@ export interface MonthClosing {
   };
   commissions: {
     total: number; paid: number; pending: number; salaries: number; payroll: number;
+    hatTrickValue: number; hatTrickTotal: number;
     bySeller: ClosingSeller[];
+  };
+  reports: {
+    financed: { count: number; total: number; list: (ClosingSaleRef & { amount: number; bank: string | null; status: string | null; bankReturn: number })[] };
+    promissory: { count: number; total: number; list: (ClosingSaleRef & { downPayment: number; financed: number; notes: number; notesTotal: number })[] };
+    referrals: { count: number; total: number; list: (ClosingSaleRef & { referrer: string; amount: number; paid: boolean })[] };
+    promo: { count: number; total: number; byItem: { item: string; count: number; total: number }[]; list: (ClosingSaleRef & { item: string; amount: number })[] };
+    discounts: { count: number; total: number; list: (ClosingSaleRef & { listPrice: number; discount: number })[] };
   };
   cash: { in: number; out: number; balance: number; revenueByCategory: { category: string; amount: number }[]; expensesByCategory: { category: string; amount: number }[] };
   open: { payable: number; payableCount: number; payableOverdue: number; receivable: number; receivableCount: number; financingWaiting: number; financingWaitingCount: number };

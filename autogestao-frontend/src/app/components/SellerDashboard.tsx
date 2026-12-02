@@ -77,7 +77,7 @@ export function SellerDashboard({ onNavigate }: { onNavigate: (page: string) => 
   const stats = [
     { label: "Minhas vendas no mês", value: summary ? String(summary.count) : dash, hint: summary?.canceledCount ? `${summary.canceledCount} cancelada(s)` : "vendas ativas", icon: ShoppingBag, bg: "#EBF2FA", color: "#185FA5" },
     { label: "Valor vendido no mês", value: summary ? brl(summary.totalRevenue) : dash, hint: "soma das minhas vendas", icon: Wallet, bg: "#EAF3DE", color: "#27500A" },
-    { label: "Minha comissão no mês", value: summary ? brl(Number(summary.totalCommission ?? 0)) : dash, hint: shopCommission ? `${shopCommission.cash}% à vista · ${shopCommission.financing}% financiada · ${shopCommission.promissoryLow} a ${shopCommission.promissoryHigh}% promissória` : commissionRate != null ? `${commissionRate.toLocaleString("pt-BR")}% por venda` : "sobre as minhas vendas", icon: HandCoins, bg: "#F3E8FF", color: "#7C3AED" },
+    { label: "Minha comissão no mês", value: summary ? brl(Number(summary.totalCommission ?? 0) + Number(summary.hatTrickBonus ?? 0)) : dash, hint: summary?.hatTricks ? `inclui ${brl(Number(summary.hatTrickBonus))} de hat-trick (${summary.hatTricks}× 3 vendas no dia)` : shopCommission ? `${shopCommission.cash}% à vista · ${shopCommission.financing}% financiada · ${shopCommission.promissoryLow} a ${shopCommission.promissoryHigh}% promissória` : commissionRate != null ? `${commissionRate.toLocaleString("pt-BR")}% por venda` : "sobre as minhas vendas", icon: HandCoins, bg: "#F3E8FF", color: "#7C3AED" },
     { label: "Comissão a receber", value: pendingCommission != null ? brl(pendingCommission) : dash, hint: "ainda não paga pela loja", icon: AlarmClock, bg: "#FEF3C7", color: "#92400E" },
   ];
 

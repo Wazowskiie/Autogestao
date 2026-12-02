@@ -244,7 +244,7 @@ export function Sales() {
               { label: summary.canceledCount ? `${isSeller ? "Minhas vendas" : "Vendas"} · ${summary.canceledCount} cancelada${summary.canceledCount > 1 ? "s" : ""}` : isSeller ? "Minhas vendas" : "Vendas", value: String(summary.count), color: "#185FA5" },
               { label: isSeller ? "Valor vendido" : "Receita", value: currency(summary.totalRevenue), color: "#27500A" },
               ...(isSeller
-                ? [{ label: "Minha comissão", value: currency(Number(summary.totalCommission ?? 0)), color: "#7C3AED" }]
+                ? [{ label: summary.hatTricks ? `Minha comissão · ${summary.hatTricks} hat-trick${summary.hatTricks > 1 ? "s" : ""}` : "Minha comissão", value: currency(Number(summary.totalCommission ?? 0) + Number(summary.hatTrickBonus ?? 0)), color: "#7C3AED" }]
                 : [
                     { label: "Lucro real", value: currency(summary.totalProfit), color: "#7C3AED" },
                     { label: "Margem média", value: `${summary.avgMargin.toFixed(1)}%`, color: "#D97706" },
@@ -847,7 +847,9 @@ function rememberFee(method: string, value: string) {
 }
 
 interface PaymentForm { key: number; method: sapi.SalePaymentMethod; amount: string; installments: string; feePercent: string; bank?: string; returnAmount?: string; installmentAmount?: string; paymentDate?: string }
-interface ExpenseForm { key: number; description: string; amount: string; paid: boolean }
+interface ExpenseForm { key: number; description: string; amount: string; paid: boolean; kind?: sapi.SaleExpenseKind }
+// Itens comuns da promoção do mês (a loja pode digitar outros)
+const PROMO_SUGGESTIONS = ["Tanque cheio", "Troca de óleo grátis", "DUT por conta da loja"];
 const isFinancing = (m: string) => m === "financing" || m === "consortium";
 
 // Última garantia usada (só neste navegador)
@@ -1288,7 +1290,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
           bank: isFinancing(p.method) && p.bank?.trim() ? p.bank.trim() : undefined,
           returnAmount: isFinancing(p.method) && num(p.returnAmount ?? "") > 0 ? round2(num(p.returnAmount ?? "")) : undefined,
         })),
-        expenses: saleExpenses.filter(e => e.description.trim()).map(e => ({ description: e.description.trim(), amount: round2(num(e.amount)), paid: e.paid })),
+        expenses: isSeller ? undefined : saleExpenses.filter(e => e.description.trim()).map(e => ({ description: e.description.trim(), amount: round2(num(e.amount)), paid: e.paid, kind: e.kind ?? "other" })),
         commissionAmount: commissionText !== null ? round2(num(commissionText)) : undefined,
         leadId: prefill?.leadId,
         warrantyDays: Number(warrantyDays) > 0 ? Number(warrantyDays) : undefined,
@@ -1890,6 +1892,49 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
               className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
             <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>Sai em "Documentação" no contrato.</p>
           </div>
+
+          {/* Indicação e promoção do mês: custos da venda que aparecem no Fechamento (só dono e administrador) */}
+          {!isSeller && (() => {
+            const ref = saleExpenses.find(e => e.kind === "referral");
+            const promos = saleExpenses.filter(e => e.kind === "promo");
+            const setExp = (key: number, patch: Partial<ExpenseForm>) => setSaleExpenses(xs => xs.map(x => x.key === key ? { ...x, ...patch } : x));
+            const addExp = (kind: sapi.SaleExpenseKind, description = "") => setSaleExpenses(xs => [...xs, { key: Date.now() + Math.random(), description, amount: "", paid: false, kind }]);
+            const removeExp = (key: number) => setSaleExpenses(xs => xs.filter(x => x.key !== key));
+            return (
+              <div className="rounded-xl p-4 flex flex-col gap-4" style={{ border: "1px solid #E6E9EE", background: "#FAFBFC" }}>
+                <div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <label style={{ fontSize: 13, color: "#374151", fontWeight: 600 }}>Comissão por indicação</label>
+                    {!ref && <button type="button" onClick={() => addExp("referral")} style={{ fontSize: 12, color: "#185FA5", fontWeight: 500 }}>+ Teve indicação</button>}
+                  </div>
+                  {ref && (
+                    <div className="grid gap-2 mt-2" style={{ gridTemplateColumns: "1fr 130px auto" }}>
+                      <input value={ref.description} onChange={(e) => setExp(ref.key, { description: e.target.value })} placeholder="Quem indicou" className="rounded-lg px-3 py-2.5" style={inputStyle} />
+                      <input value={ref.amount} onChange={(e) => setExp(ref.key, { amount: e.target.value })} placeholder="Valor (R$)" inputMode="decimal" className="rounded-lg px-3 py-2.5" style={inputStyle} />
+                      <button type="button" onClick={() => removeExp(ref.key)} style={{ fontSize: 12, color: "#DC2626" }}>Remover</button>
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <label style={{ fontSize: 13, color: "#374151", fontWeight: 600 }}>Promoção do mês</label>
+                  <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 2 }}>O que a loja deu de brinde nesta venda e quanto custou. O desconto no preço da moto o Fechamento calcula sozinho.</p>
+                  <div className="flex gap-2 flex-wrap mt-2">
+                    {PROMO_SUGGESTIONS.filter(p => !promos.some(x => x.description === p)).map(p => (
+                      <button key={p} type="button" onClick={() => addExp("promo", p)} className="rounded-full px-3 py-1.5" style={{ fontSize: 12, background: "#EBF2FA", color: "#185FA5", fontWeight: 500 }}>+ {p}</button>
+                    ))}
+                    <button type="button" onClick={() => addExp("promo")} className="rounded-full px-3 py-1.5" style={{ fontSize: 12, background: "#F1F3F6", color: "#374151", fontWeight: 500 }}>+ Outro</button>
+                  </div>
+                  {promos.map(x => (
+                    <div key={x.key} className="grid gap-2 mt-2" style={{ gridTemplateColumns: "1fr 130px auto" }}>
+                      <input value={x.description} onChange={(e) => setExp(x.key, { description: e.target.value })} placeholder="Ex.: Capacete de brinde" className="rounded-lg px-3 py-2.5" style={inputStyle} />
+                      <input value={x.amount} onChange={(e) => setExp(x.key, { amount: e.target.value })} placeholder="Custo (R$)" inputMode="decimal" className="rounded-lg px-3 py-2.5" style={inputStyle} />
+                      <button type="button" onClick={() => removeExp(x.key)} style={{ fontSize: 12, color: "#DC2626" }}>Remover</button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* ================= Resumo ================= */}
           {Number.isFinite(priceNum) && priceNum > 0 && (

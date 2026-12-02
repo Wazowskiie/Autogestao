@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Printer, TrendingUp, Wallet, HandCoins, ShoppingBag, AlertTriangle, ChevronDown, ChevronUp, CheckCircle2, FileSpreadsheet } from "lucide-react";
 import * as api from "../../lib/api";
+import { downloadClosingExcel } from "./closing-excel";
 import { PeriodPicker, periodLabel, monthPeriod, type Period } from "./PeriodPicker";
 
 function currency(v: number) {
@@ -27,10 +28,11 @@ const METHOD_NAMES: Record<string, string> = {
 
 const ORIGIN_NAMES = { purchase: "Compra", trade_in: "Troca", consigned: "Consignado" } as const;
 
-type Tab = "sales" | "sellers" | "cash" | "promissory" | "stock";
+type Tab = "sales" | "sellers" | "reports" | "cash" | "promissory" | "stock";
 const TABS: { id: Tab; label: string }[] = [
   { id: "sales", label: "Vendas" },
   { id: "sellers", label: "Vendedores" },
+  { id: "reports", label: "Relatórios" },
   { id: "cash", label: "Caixa" },
   { id: "promissory", label: "Promissórias" },
   { id: "stock", label: "Estoque" },
@@ -204,38 +206,6 @@ function ratesOf(x: api.ClosingSeller, kind: api.SaleKind) {
 }
 
 /** Planilha dos vendedores (CSV com ";", abre direto no Excel) */
-function downloadSellersSheet(d: api.MonthClosing) {
-  const money = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const cell = (v: string) => (/[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const rows: string[][] = [[`Fechamento dos vendedores - ${periodLabel({ from: d.from, to: d.to })}`], []];
-  rows.push(["Vendedor", "Vendas", "Valor vendido", "Despesas das motos", "Valor total", "Comissão", "Salário fixo", "Total a receber", "Comissão já paga", "Falta pagar"]);
-  for (const x of d.commissions.bySeller) {
-    rows.push([x.name, String(x.count), money(x.revenue), money(x.expenses), money(x.total), money(x.commission), money(x.salary), money(x.toReceive), money(x.commissionPaid), money(x.commissionPending)]);
-  }
-  rows.push(["Total", String(d.commissions.bySeller.reduce((t, x) => t + x.count, 0)), "", "", "", money(d.commissions.total), money(d.commissions.salaries), money(d.commissions.payroll), money(d.commissions.paid), money(d.commissions.pending)]);
-  for (const x of d.commissions.bySeller) {
-    rows.push([], [x.name]);
-    rows.push(["Data", "Contrato", "Veículo", "Cliente", "Tipo", "Valor da venda", "Despesas da moto", "Valor total", "Comissão %", "Comissão R$", "Paga?"]);
-    for (const v of x.sales) {
-      rows.push([formatDate(v.soldAt), v.contractNumber ?? "", v.vehicle, v.customer, KIND_NAMES[v.kind], money(v.price), money(v.expenses), money(v.total), v.rate == null ? "" : String(v.rate).replace(".", ","), money(v.commission), v.paid ? "Sim" : "Não"]);
-    }
-    for (const k of ["cash", "financing", "promissory"] as const) {
-      const t = x.byKind[k];
-      if (t.count) rows.push(["", "", `${KIND_NAMES[k]}: ${t.count} venda${t.count === 1 ? "" : "s"}`, "", "", money(t.value), "", "", ratesOf(x, k), money(t.commission), ""]);
-    }
-    rows.push(["", "", "Comissão", "", "", "", "", "", "", money(x.commission), ""]);
-    rows.push(["", "", "Salário fixo", "", "", "", "", "", "", money(x.salary), ""]);
-    rows.push(["", "", "Total a receber", "", "", "", "", "", "", money(x.toReceive), ""]);
-  }
-  const csv = "\uFEFF" + rows.map((r) => r.map((c) => cell(c)).join(";")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `vendedores-${d.from === d.to ? d.from : `${d.from}_a_${d.to}`}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function SellerCard({ x, expanded }: { x: api.ClosingSeller; expanded?: boolean }) {
   const [open, setOpen] = useState(false);
   const show = expanded || open;
@@ -249,7 +219,7 @@ function SellerCard({ x, expanded }: { x: api.ClosingSeller; expanded?: boolean 
         <div className="text-right">
           <div style={{ fontSize: 12, color: "#6B7280" }}>Total a receber</div>
           <div style={{ fontSize: 22, fontWeight: 700, color: "#111827" }}>{currency(x.toReceive)}</div>
-          <div style={{ fontSize: 11, color: "#6B7280" }}>fixo {currency(x.salary)} + comissão {currency(x.commission)}</div>
+          <div style={{ fontSize: 11, color: "#6B7280" }}>fixo {currency(x.salary)} + comissão {currency(x.commission)}{x.hatTrickBonus > 0 ? ` + hat-trick ${currency(x.hatTrickBonus)}` : ""}</div>
         </div>
       </div>
 
@@ -274,6 +244,11 @@ function SellerCard({ x, expanded }: { x: api.ClosingSeller; expanded?: boolean 
               <b>{KIND_NAMES[k]}</b> · {plural(x.byKind[k].count, "venda", "vendas")} · {currency(x.byKind[k].value)} · {ratesOf(x, k)} = <b>{currency(x.byKind[k].commission)}</b>
             </span>
           ))}
+          {x.hatTricks > 0 && (
+            <span className="rounded-full px-3 py-1" style={{ fontSize: 12, background: "#F3E8FF", color: "#6B21A8" }}>
+              <b>Hat-trick {x.hatTricks}×</b> · {x.hatTrickDays.map((d) => d.slice(8, 10) + "/" + d.slice(5, 7)).join(", ")} = <b>{currency(x.hatTrickBonus)}</b>
+            </span>
+          )}
           {x.commissionPending > 0
             ? <span className="rounded-full px-3 py-1" style={{ fontSize: 12, background: "#FEF3C7", color: "#92400E" }}>Comissão a pagar: <b>{currency(x.commissionPending)}</b></span>
             : <span className="rounded-full px-3 py-1" style={{ fontSize: 12, background: "#F0FDF4", color: "#166534" }}>Comissão paga</span>}
@@ -314,13 +289,13 @@ function SellersTab({ d, expanded }: { d: api.MonthClosing; expanded?: boolean }
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-4 gap-4">
         <Stat label="Salários fixos" value={currency(c.salaries)} />
-        <Stat label="Comissões" value={currency(c.total)} />
+        <Stat label="Comissões" value={currency(c.total)} hint={c.hatTrickTotal > 0 ? `+ ${currency(c.hatTrickTotal)} de hat-trick` : c.hatTrickValue > 0 ? `hat-trick: ${currency(c.hatTrickValue)} por dia com 3 vendas` : undefined} />
         <Stat label="Total a pagar aos vendedores" value={currency(c.payroll)} color={BLUE} />
         <Stat label="Comissão que falta pagar" value={currency(c.pending)} color={c.pending > 0 ? "#B45309" : "#166534"} hint={`já pago ${currency(c.paid)}`} />
       </div>
       {!expanded && (
         <div className="flex justify-end no-print">
-          <button onClick={() => downloadSellersSheet(d)} className="px-4 py-2 rounded-lg flex items-center gap-2"
+          <button onClick={() => downloadClosingExcel(d)} className="px-4 py-2 rounded-lg flex items-center gap-2"
             style={{ background: "#fff", border: "1px solid var(--border)", color: "#166534", fontSize: 13, fontWeight: 500 }}>
             <FileSpreadsheet size={16} /> Baixar planilha (Excel)
           </button>
@@ -378,8 +353,93 @@ function StockTab({ d, expanded }: { d: api.MonthClosing; expanded?: boolean }) 
   );
 }
 
+const FIN_STATUS: Record<string, string> = { analysis: "Em análise", approved: "Aprovado", rejected: "Recusado", paid: "Pago pelo banco" };
+
+/** Uma lista do relatório: título, total e tabela (vazia vira uma linha cinza) */
+function ReportBlock({ title, subtitle, total, children, empty }: { title: string; subtitle: string; total: string; children: React.ReactNode; empty: boolean }) {
+  return (
+    <div style={box} className="print-block">
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <div style={{ fontSize: 16, fontWeight: 600 }}>{title}</div>
+          <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2 }}>{subtitle}</div>
+        </div>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>{total}</div>
+      </div>
+      {empty ? <p style={{ fontSize: 12, color: "#9CA3AF", marginTop: 10 }}>Nada no período.</p> : <div style={{ overflowX: "auto" }}>{children}</div>}
+    </div>
+  );
+}
+
+function ReportsTab({ d }: { d: api.MonthClosing }) {
+  const r = d.reports;
+  const ref = (x: api.ClosingSaleRef) => (<><td style={td}>{formatDate(x.soldAt)}</td><td style={td}>{x.vehicle}</td><td style={td}>{x.customer}</td><td style={td}>{x.seller}</td></>);
+  const refHead = (<><th style={th}>Data</th><th style={th}>Veículo</th><th style={th}>Cliente</th><th style={th}>Vendedor</th></>);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-4 gap-4">
+        <Stat label="Vendas financiadas" value={plural(r.financed.count, "venda", "vendas")} hint={`${currency(r.financed.total)} pelo banco`} />
+        <Stat label="Vendas na promissória" value={plural(r.promissory.count, "venda", "vendas")} hint={`${currency(r.promissory.total)} em promissórias`} />
+        <Stat label="Comissão por indicação" value={currency(r.referrals.total)} hint={plural(r.referrals.count, "indicação", "indicações")} />
+        <Stat label="Promoção do mês e descontos" value={currency(r.promo.total + r.discounts.total)} hint={`brindes ${currency(r.promo.total)} · descontos ${currency(r.discounts.total)}`} />
+      </div>
+
+      <ReportBlock title="Vendas financiadas" subtitle="Financiamento ou consórcio" total={currency(r.financed.total)} empty={!r.financed.count}>
+        <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
+          <thead><tr>{refHead}<th style={th}>Banco</th><th style={th}>Situação</th><th style={{ ...th, textAlign: "right" }}>Venda</th><th style={{ ...th, textAlign: "right" }}>Financiado</th><th style={{ ...th, textAlign: "right" }}>Retorno</th></tr></thead>
+          <tbody>{r.financed.list.map((x) => (
+            <tr key={x.saleId}>{ref(x)}<td style={td}>{x.bank ?? "—"}</td><td style={td}>{x.status ? FIN_STATUS[x.status] ?? x.status : "—"}</td><td style={num}>{currency(x.price)}</td><td style={{ ...num, fontWeight: 600 }}>{currency(x.amount)}</td><td style={num}>{currency(x.bankReturn)}</td></tr>
+          ))}</tbody>
+        </table>
+      </ReportBlock>
+
+      <ReportBlock title="Vendas na promissória" subtitle="Entrada e o que ficou nas promissórias" total={currency(r.promissory.total)} empty={!r.promissory.count}>
+        <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
+          <thead><tr>{refHead}<th style={{ ...th, textAlign: "right" }}>Venda</th><th style={{ ...th, textAlign: "right" }}>Entrada</th><th style={{ ...th, textAlign: "right" }}>Promissórias</th><th style={{ ...th, textAlign: "right" }}>Parcelas</th></tr></thead>
+          <tbody>{r.promissory.list.map((x) => (
+            <tr key={x.saleId}>{ref(x)}<td style={num}>{currency(x.price)}</td><td style={num}>{currency(x.downPayment)}</td><td style={{ ...num, fontWeight: 600 }}>{currency(x.financed)}</td><td style={num}>{x.notes ? `${x.notes}× ${currency(x.notesTotal / x.notes)}` : "—"}</td></tr>
+          ))}</tbody>
+        </table>
+      </ReportBlock>
+
+      <ReportBlock title="Comissão por indicação" subtitle="Quem indicou cada venda e quanto recebe" total={currency(r.referrals.total)} empty={!r.referrals.count}>
+        <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
+          <thead><tr>{refHead}<th style={th}>Quem indicou</th><th style={th}>Situação</th><th style={{ ...th, textAlign: "right" }}>Valor</th></tr></thead>
+          <tbody>{r.referrals.list.map((x, i) => (
+            <tr key={x.saleId + i}>{ref(x)}<td style={td}>{x.referrer}</td><td style={td}>{x.paid ? "Paga" : "A pagar"}</td><td style={{ ...num, fontWeight: 600 }}>{currency(x.amount)}</td></tr>
+          ))}</tbody>
+        </table>
+      </ReportBlock>
+
+      <ReportBlock title="Promoção do mês" subtitle="Brindes dados nas vendas (tanque cheio, troca de óleo, DUT...)" total={currency(r.promo.total)} empty={!r.promo.count}>
+        <div className="flex flex-wrap gap-2 mt-3">
+          {r.promo.byItem.map((g) => (
+            <span key={g.item} className="rounded-full px-3 py-1" style={{ fontSize: 12, background: "#F3E8FF", color: "#6B21A8" }}><b>{g.item}</b> · {g.count}× · {currency(g.total)}</span>
+          ))}
+        </div>
+        <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
+          <thead><tr>{refHead}<th style={th}>Brinde</th><th style={{ ...th, textAlign: "right" }}>Custo</th></tr></thead>
+          <tbody>{r.promo.list.map((x, i) => (
+            <tr key={x.saleId + i}>{ref(x)}<td style={td}>{x.item}</td><td style={{ ...num, fontWeight: 600 }}>{currency(x.amount)}</td></tr>
+          ))}</tbody>
+        </table>
+      </ReportBlock>
+
+      <ReportBlock title="Descontos nas motos" subtitle="Preço do anúncio menos o preço da venda" total={currency(r.discounts.total)} empty={!r.discounts.count}>
+        <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
+          <thead><tr>{refHead}<th style={{ ...th, textAlign: "right" }}>Anúncio</th><th style={{ ...th, textAlign: "right" }}>Vendida por</th><th style={{ ...th, textAlign: "right" }}>Desconto</th></tr></thead>
+          <tbody>{r.discounts.list.map((x) => (
+            <tr key={x.saleId}>{ref(x)}<td style={num}>{currency(x.listPrice)}</td><td style={num}>{currency(x.price)}</td><td style={{ ...num, fontWeight: 600 }}>{currency(x.discount)}</td></tr>
+          ))}</tbody>
+        </table>
+      </ReportBlock>
+    </div>
+  );
+}
+
 function TabContent({ tab, d, expanded }: { tab: Tab; d: api.MonthClosing; expanded?: boolean }) {
   if (tab === "sales") return <SalesTab d={d} expanded={expanded} />;
+  if (tab === "reports") return <ReportsTab d={d} />;
   if (tab === "cash") return <CashTab d={d} />;
   if (tab === "sellers") return <SellersTab d={d} expanded={expanded} />;
   if (tab === "promissory") return <PromissoryTab d={d} />;
@@ -417,7 +477,7 @@ function Summary({ d }: { d: api.MonthClosing }) {
       <Kpi icon={TrendingUp} label="Lucro das vendas" value={currency(d.sales.profit)} sub={`Margem média ${d.sales.avgMargin.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`} bg="#EAF3DE" color="#27500A" />
       <Kpi icon={Wallet} label="Saldo do caixa" value={currency(d.cash.balance)} sub={`Entrou ${currency(d.cash.in)} · saiu ${currency(d.cash.out)}`}
         bg={d.cash.balance >= 0 ? "#F0FDF4" : "#FEF3C7"} color={d.cash.balance >= 0 ? "#166534" : "#D97706"} />
-      <Kpi icon={HandCoins} label="Vendedores (fixo + comissão)" value={currency(d.commissions.payroll)} sub={`Comissões ${currency(d.commissions.total)} · falta pagar ${currency(d.commissions.pending)}`} bg="#F3E8FF" color="#7C3AED" />
+      <Kpi icon={HandCoins} label={d.commissions.hatTrickTotal > 0 ? "Vendedores (fixo + comissão + hat-trick)" : "Vendedores (fixo + comissão)"} value={currency(d.commissions.payroll)} sub={`Comissões ${currency(d.commissions.total)}${d.commissions.hatTrickTotal > 0 ? ` · hat-trick ${currency(d.commissions.hatTrickTotal)}` : ""} · falta pagar ${currency(d.commissions.pending)}`} bg="#F3E8FF" color="#7C3AED" />
     </div>
   );
 }
@@ -473,6 +533,10 @@ export function MonthClosing() {
         </div>
         <div className="flex items-center gap-3">
           <PeriodPicker value={period} onChange={(p) => p && setPeriod(p)} />
+          <button onClick={() => data && downloadClosingExcel(data)} disabled={!data} className="px-4 py-2 rounded-lg flex items-center gap-2"
+            style={{ background: "#fff", border: "1px solid var(--border)", color: "#166534", fontSize: 13, fontWeight: 500, opacity: data ? 1 : 0.6 }}>
+            <FileSpreadsheet size={16} /> Excel
+          </button>
           <button onClick={handlePrint} disabled={!data} className="px-4 py-2 rounded-lg flex items-center gap-2"
             style={{ background: "var(--primary)", color: "#fff", fontSize: 13, opacity: data ? 1 : 0.6 }}>
             <Printer size={16} /> Imprimir / PDF
