@@ -107,6 +107,8 @@ model Dealership {
   saleSignatures SaleSignature[]
 
   @@map("dealerships")
+  workshopCashClosings WorkshopCashClosing[]
+  workshopWorkOrders   WorkshopWorkOrder[]
 }
 
 model User {
@@ -237,6 +239,7 @@ model Vehicle {
 
   @@index([dealershipId, status])
   @@map("vehicles")
+  workshopWorkOrders WorkshopWorkOrder[]
 }
 
 model VehiclePhoto {
@@ -1061,4 +1064,53 @@ model SaleSignature {
   @@index([dealershipId, saleId])
   @@index([dealershipId, createdAt])
   @@map("sale_signatures")
+}
+
+// ===== Integração com o sistema da oficina (Supabase, só leitura) =====
+// Caixa fechado na oficina. Chega travado: não há rota para editar nem apagar.
+model WorkshopCashClosing {
+  id               String    @id @default(uuid())
+  dealershipId     String    @map("dealership_id")
+  externalId       String    @map("external_id")
+  openedByName     String?   @map("opened_by_name")
+  openedAt         DateTime? @map("opened_at")
+  closedByName     String?   @map("closed_by_name")
+  closedAt         DateTime  @map("closed_at")
+  openingAmount    Decimal   @default(0) @db.Decimal(12, 2) @map("opening_amount")
+  expectedAmount   Decimal   @default(0) @db.Decimal(12, 2) @map("expected_amount")
+  countedAmount    Decimal   @default(0) @db.Decimal(12, 2) @map("counted_amount")
+  differenceAmount Decimal   @default(0) @db.Decimal(12, 2) @map("difference_amount")
+  differenceReason String?   @map("difference_reason")
+  notes            String?
+  // [{ method, expected, counted, difference }]
+  counts           Json?
+  importedAt       DateTime  @default(now()) @map("imported_at")
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+
+  @@unique([dealershipId, externalId])
+  @@index([dealershipId, closedAt])
+  @@map("workshop_cash_closings")
+}
+
+// OS concluída de uma moto do estoque: os itens viram lançamentos da moto (expense_ids)
+model WorkshopWorkOrder {
+  id           String    @id @default(uuid())
+  dealershipId String    @map("dealership_id")
+  externalId   String    @map("external_id")
+  code         String?
+  vehicleId    String?   @map("vehicle_id")
+  plate        String?
+  finishedAt   DateTime? @map("finished_at")
+  total        Decimal   @default(0) @db.Decimal(12, 2)
+  lines        Json?
+  expenseIds   Json?     @map("expense_ids")
+  importedAt   DateTime  @default(now()) @map("imported_at")
+  revertedAt   DateTime? @map("reverted_at")
+
+  dealership Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  vehicle    Vehicle?   @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+
+  @@unique([dealershipId, externalId])
+  @@map("workshop_work_orders")
 }

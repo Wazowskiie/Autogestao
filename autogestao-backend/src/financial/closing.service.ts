@@ -31,6 +31,26 @@ const vehicleName = (v: { brand: string; model: string; year: number; plate?: st
 export class ClosingService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** Caixas fechados na oficina (integração), só para a loja configurada em OFICINA_LOJA */
+  private async workshopClosings(dealershipId: string, slug: string | null, range: { gte: Date; lte?: Date; lt?: Date }) {
+    if (!slug || slug !== process.env.OFICINA_LOJA?.trim()) return null;
+    const rows = await this.prisma.workshopCashClosing.findMany({ where: { dealershipId, closedAt: range }, orderBy: { closedAt: 'asc' } });
+    const counts = new Map<string, number>();
+    for (const c of rows) for (const x of ((c.counts as { method: string; counted: number }[] | null) ?? [])) counts.set(x.method, r2((counts.get(x.method) ?? 0) + n(x.counted)));
+    return {
+      count: rows.length,
+      expected: r2(rows.reduce((t, c) => t + n(c.expectedAmount), 0)),
+      counted: r2(rows.reduce((t, c) => t + n(c.countedAmount), 0)),
+      difference: r2(rows.reduce((t, c) => t + n(c.differenceAmount), 0)),
+      byMethod: [...counts.entries()].map(([method, amount]) => ({ method, amount })).sort((a, b) => b.amount - a.amount),
+      list: rows.map((c) => ({
+        id: c.id, openedByName: c.openedByName, openedAt: c.openedAt?.toISOString() ?? null, closedByName: c.closedByName, closedAt: c.closedAt.toISOString(),
+        openingAmount: r2(n(c.openingAmount)), expected: r2(n(c.expectedAmount)), counted: r2(n(c.countedAmount)), difference: r2(n(c.differenceAmount)),
+        differenceReason: c.differenceReason, notes: c.notes, counts: (c.counts as { method: string; expected: number; counted: number; difference: number }[] | null) ?? [],
+      })),
+    };
+  }
+
   async monthClosing(dealershipId: string, period: { month?: string; from?: string; to?: string } = {}) {
     const p = period.month || period.from || period.to ? period : { month: currentMonthBR() };
     const bounds = periodBounds(p)!;
@@ -174,7 +194,7 @@ export class ClosingService {
     }
     const roundKinds = (k: Record<Kind, KindTotals>) =>
       Object.fromEntries(Object.entries(k).map(([key, v]) => [key, { count: v.count, value: r2(v.value), commission: r2(v.commission) }])) as Record<Kind, KindTotals>;
-    const shop = await this.prisma.dealership.findUnique({ where: { id: dealershipId }, select: { hatTrickBonus: true } });
+    const shop = await this.prisma.dealership.findUnique({ where: { id: dealershipId }, select: { hatTrickBonus: true, slug: true } });
     const hatTrickValue = n(shop?.hatTrickBonus);
     const tricks = hatTricksBySeller(sales.map((s) => ({ sellerId: s.seller.id, soldAt: s.soldAt })), hatTrickValue);
     const bySeller = [...sellers.values()]
@@ -309,6 +329,7 @@ export class ClosingService {
         financingWaiting: r2(financingOpen.reduce((t, p) => t + n(p.amount), 0)),
         financingWaitingCount: financingOpen.length,
       },
+      workshop: await this.workshopClosings(dealershipId, shop?.slug ?? null, range),
       reports: {
         financed: { count: financed.length, total: r2(financed.reduce((t, x) => t + x.amount, 0)), list: financed },
         promissory: { count: onPromissory.length, total: r2(onPromissory.reduce((t, x) => t + x.financed, 0)), list: onPromissory },

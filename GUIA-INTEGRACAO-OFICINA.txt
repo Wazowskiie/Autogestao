@@ -1,0 +1,68 @@
+INTEGRAÇÃO AUTOGESTÃO x SISTEMA DA OFICINA (MILTON MOTOS)
+==========================================================
+
+O que acontece
+--------------
+- O AutoGestão lê o banco da oficina (Supabase "Pecas-Milton-Motos") a cada 10 minutos,
+  com um usuário que SÓ PODE LER (autogestao_leitura). Nada é gravado na oficina.
+- Só a loja configurada em OFICINA_LOJA (milton-motos) recebe os dados.
+- Caixas do balcão fechados na oficina -> Fechamento > aba "Caixa da oficina"
+  (esperado, contado e diferença por forma de pagamento; não dá para editar).
+- OS concluídas/entregues cuja placa é de uma moto do estoque da MILTON MOTOS ->
+  viram gastos da moto (Lançamentos) e saídas no Financeiro, categoria "Oficina":
+  peças pelo custo, mão de obra e serviços de parceiros pelo valor lançado na OS.
+  OS de clientes de fora (placa que não está no estoque) ficam só na oficina.
+- OS cancelada depois de importada -> os gastos dela são apagados no AutoGestão.
+- No menu aparece "Oficina / Peças", que abre o sistema da oficina numa aba nova.
+
+Passo 1 - Criar a senha do usuário de leitura (no Supabase da oficina)
+----------------------------------------------------------------------
+1. Entre em supabase.com > projeto "Pecas-Milton-Motos" > SQL Editor.
+2. Rode (troque pela senha que você inventar, só letras e números, 20+ caracteres):
+
+   alter role autogestao_leitura with password 'SUA_SENHA_AQUI';
+
+3. Não mande essa senha por chat, e-mail nem GitHub. Ela vai só no .env do servidor.
+
+Passo 2 - Montar o endereço de conexão
+--------------------------------------
+1. No Supabase da oficina, clique em "Connect" (topo da página) > "Session pooler".
+2. Copie o endereço. Ele é parecido com:
+   postgresql://postgres.ontdiozpvueiyxqhiytw:[YOUR-PASSWORD]@aws-0-sa-east-1.pooler.supabase.com:5432/postgres
+3. Troque "postgres.ontdiozpvueiyxqhiytw" por "autogestao_leitura.ontdiozpvueiyxqhiytw"
+   e [YOUR-PASSWORD] pela senha do passo 1. Fica assim:
+   postgresql://autogestao_leitura.ontdiozpvueiyxqhiytw:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres
+   (use o host exatamente como o Supabase mostrar, pode ser aws-0 ou aws-1)
+
+Passo 3 - Colocar no servidor do AutoGestão
+-------------------------------------------
+No servidor, edite /var/www/Autogestao/autogestao-backend/.env e acrescente:
+
+   OFICINA_DATABASE_URL=postgresql://autogestao_leitura.ontdiozpvueiyxqhiytw:SUA_SENHA@...:5432/postgres
+   OFICINA_LOJA=milton-motos
+   OFICINA_SITE_URL=https://miltonmotospeças.com
+
+(OFICINA_LOJA é o "slug" da loja MILTON MOTOS no AutoGestão.)
+
+Passo 4 - Atualizar o sistema
+-----------------------------
+   cd /var/www/Autogestao && git pull
+   cd autogestao-backend && npm install && npx prisma migrate deploy && npx prisma generate && npm run build
+   cd ../autogestao-frontend && npm install && npm run build
+   pm2 restart all
+
+Passo 5 - Conferir
+------------------
+1. Entre no AutoGestão como dona da MILTON MOTOS.
+2. O menu deve ter "Oficina / Peças".
+3. Fechamento > "Caixa da oficina" > "Atualizar agora". Se der erro, a mensagem diz o motivo
+   (senha errada, endereço errado etc.). Os logs também aparecem em: pm2 logs
+
+Cuidados para os números saírem certos
+--------------------------------------
+- A placa da OS tem que ser a mesma da moto no estoque (traço e espaço não importam).
+- Serviço de parceiro (ex.: desempeno de roda) deve ser lançado como SERVIÇO na OS,
+  com o valor cobrado pelo parceiro.
+- A peça entra pelo custo cadastrado na oficina; se o custo estiver zerado, ela não entra.
+- O AutoGestão olha os últimos 120 dias. Na primeira leitura entram também os caixas
+  já fechados nesse período (inclusive os de teste, se houver).

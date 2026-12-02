@@ -29,6 +29,7 @@ const API_PAGES: Record<string, [PageId[], PageId[]]> = {
   'interest-rates': [['promissory', 'sales', 'simulator', 'settings'], []],
   assistant: [['assistant'], []],
   billing: [['settings'], []],
+  workshop: [['closing', 'settings'], ['dashboard', 'inventory', 'financial']],
 };
 /** Sempre liberado: login, plano da loja (para montar o menu) e site público */
 const ALWAYS = new Set(['auth', 'plans', 'storefront', '']);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Printer, TrendingUp, Wallet, HandCoins, ShoppingBag, AlertTriangle, ChevronDown, ChevronUp, CheckCircle2, FileSpreadsheet } from "lucide-react";
+import { Printer, TrendingUp, Wallet, HandCoins, ShoppingBag, AlertTriangle, ChevronDown, ChevronUp, CheckCircle2, FileSpreadsheet, Lock, RefreshCw } from "lucide-react";
 import * as api from "../../lib/api";
 import { downloadClosingExcel } from "./closing-excel";
 import { PeriodPicker, periodLabel, monthPeriod, type Period } from "./PeriodPicker";
@@ -28,7 +28,7 @@ const METHOD_NAMES: Record<string, string> = {
 
 const ORIGIN_NAMES = { purchase: "Compra", trade_in: "Troca", consigned: "Consignado" } as const;
 
-type Tab = "sales" | "sellers" | "reports" | "cash" | "promissory" | "stock";
+type Tab = "sales" | "sellers" | "reports" | "cash" | "workshop" | "promissory" | "stock";
 const TABS: { id: Tab; label: string }[] = [
   { id: "sales", label: "Vendas" },
   { id: "sellers", label: "Vendedores" },
@@ -37,6 +37,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "promissory", label: "Promissórias" },
   { id: "stock", label: "Estoque" },
 ];
+const WORKSHOP_TAB = { id: "workshop" as Tab, label: "Caixa da oficina" };
+/** A aba da oficina só aparece na loja ligada ao sistema da oficina */
+const tabsFor = (d: api.MonthClosing | null) => (d?.workshop ? [...TABS.slice(0, 4), WORKSHOP_TAB, ...TABS.slice(4)] : TABS);
 
 const BLUE = "#185FA5";
 const box: React.CSSProperties = { background: "#fff", border: "1px solid var(--border)", borderRadius: 12, padding: 20 };
@@ -437,7 +440,93 @@ function ReportsTab({ d }: { d: api.MonthClosing }) {
   );
 }
 
-function TabContent({ tab, d, expanded }: { tab: Tab; d: api.MonthClosing; expanded?: boolean }) {
+// ---------- caixa da oficina (vem do sistema da oficina, só leitura) ----------
+
+const diffColor = (v: number) => (Math.abs(v) < 0.005 ? "#166534" : v < 0 ? "#DC2626" : "#B45309");
+const diffText = (v: number) => (Math.abs(v) < 0.005 ? "Bateu" : v < 0 ? `Faltou ${currency(-v)}` : `Sobrou ${currency(v)}`);
+const dateTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
+
+function WorkshopTab({ d, onSynced }: { d: api.MonthClosing; onSynced?: () => void }) {
+  const w = d.workshop!;
+  const [syncing, setSyncing] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const sync = async () => {
+    setSyncing(true); setMsg(null);
+    try {
+      await api.syncWorkshop();
+      setMsg("Atualizado com a oficina.");
+      onSynced?.();
+    } catch (e) { setMsg(e instanceof Error ? e.message : "Erro ao sincronizar"); }
+    finally { setSyncing(false); }
+  };
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <p style={{ fontSize: 12, color: "#6B7280", maxWidth: 640 }}>
+          <Lock size={12} style={{ display: "inline", verticalAlign: -1, marginRight: 4 }} />
+          Caixas fechados no balcão da oficina. Os valores vêm direto do sistema da oficina e não podem ser alterados aqui.
+          A oficina é lida a cada 10 minutos.
+        </p>
+        {onSynced && (
+          <div className="flex items-center gap-2 no-print">
+            {msg && <span style={{ fontSize: 12, color: "#6B7280" }}>{msg}</span>}
+            <button onClick={sync} disabled={syncing} className="px-3 py-1.5 rounded-lg flex items-center gap-2"
+              style={{ background: "#fff", border: "1px solid var(--border)", fontSize: 12, color: BLUE, opacity: syncing ? 0.6 : 1 }}>
+              <RefreshCw size={14} /> {syncing ? "Atualizando..." : "Atualizar agora"}
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Stat label="Caixas fechados" value={String(w.count)} />
+        <Stat label="O sistema esperava" value={currency(w.expected)} />
+        <Stat label="Foi contado" value={currency(w.counted)} />
+        <Stat label="Diferença" value={currency(w.difference)} color={diffColor(w.difference)} hint={w.count ? diffText(w.difference) : undefined} />
+      </div>
+      {w.byMethod.length > 0 && <div style={box}><Title>Contado por forma de pagamento</Title><Bars items={w.byMethod.map((m) => ({ label: m.method, value: m.amount }))} color="#0F766E" /></div>}
+      {w.list.length === 0 && <p style={{ fontSize: 13, color: "#9CA3AF" }}>Nenhum caixa da oficina fechado neste período.</p>}
+      {w.list.map((c) => (
+        <div key={c.id} style={box} className="print-block">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div>
+              <div className="flex items-center gap-2" style={{ fontSize: 15, fontWeight: 600 }}>
+                Caixa de {new Date(c.closedAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                <span className="px-2 py-0.5 rounded-full flex items-center gap-1" style={{ background: "#F3F4F6", color: "#4B5563", fontSize: 11, fontWeight: 500 }}><Lock size={10} /> Fechado</span>
+              </div>
+              <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2 }}>
+                Aberto {dateTime(c.openedAt)}{c.openedByName ? ` por ${c.openedByName}` : ""} · fechado {dateTime(c.closedAt)}{c.closedByName ? ` por ${c.closedByName}` : ""}
+              </div>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              <div style={{ fontSize: 18, fontWeight: 700, color: diffColor(c.difference) }}>{diffText(c.difference)}</div>
+              <div style={{ fontSize: 11, color: "#6B7280" }}>fundo de troco {currency(c.openingAmount)}</div>
+            </div>
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
+              <thead><tr><th style={th}>Forma de pagamento</th><th style={{ ...th, textAlign: "right" }}>Esperado</th><th style={{ ...th, textAlign: "right" }}>Contado</th><th style={{ ...th, textAlign: "right" }}>Diferença</th></tr></thead>
+              <tbody>
+                {c.counts.map((x) => (
+                  <tr key={x.method}><td style={td}>{x.method}</td><td style={num}>{currency(x.expected)}</td><td style={num}>{currency(x.counted)}</td><td style={{ ...num, color: diffColor(x.difference), fontWeight: 600 }}>{currency(x.difference)}</td></tr>
+                ))}
+                <tr><td style={{ ...td, fontWeight: 600 }}>Total</td><td style={{ ...num, fontWeight: 600 }}>{currency(c.expected)}</td><td style={{ ...num, fontWeight: 600 }}>{currency(c.counted)}</td><td style={{ ...num, color: diffColor(c.difference), fontWeight: 700 }}>{currency(c.difference)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          {(c.differenceReason || c.notes) && (
+            <div className="mt-3" style={{ fontSize: 12, color: "#374151" }}>
+              {c.differenceReason && <div><b>Justificativa da diferença:</b> {c.differenceReason}</div>}
+              {c.notes && <div><b>Observações:</b> {c.notes}</div>}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TabContent({ tab, d, expanded, onReload }: { tab: Tab; d: api.MonthClosing; expanded?: boolean; onReload?: () => void }) {
+  if (tab === "workshop") return d.workshop ? <WorkshopTab d={d} onSynced={onReload} /> : null;
   if (tab === "sales") return <SalesTab d={d} expanded={expanded} />;
   if (tab === "reports") return <ReportsTab d={d} />;
   if (tab === "cash") return <CashTab d={d} />;
@@ -555,7 +644,7 @@ export function MonthClosing() {
 
             {/* Abas */}
             <div className="flex gap-1 mt-2" style={{ borderBottom: "1px solid var(--border)" }}>
-              {TABS.map((t) => (
+              {tabsFor(data).map((t) => (
                 <button key={t.id} onClick={() => setTab(t.id)} className="px-4 py-2"
                   style={{
                     fontSize: 13, fontWeight: tab === t.id ? 600 : 400, color: tab === t.id ? BLUE : "#6B7280",
@@ -566,7 +655,7 @@ export function MonthClosing() {
               ))}
             </div>
 
-            <TabContent tab={tab} d={data} />
+            <TabContent tab={tab} d={data} onReload={load} />
           </div>
         )}
       </div>
@@ -581,7 +670,7 @@ export function MonthClosing() {
             </div>
             <div className="print-block"><Summary d={data} /></div>
             <Pending d={data} />
-            {TABS.map((t) => (
+            {tabsFor(data).map((t) => (
               <div key={t.id} className="print-block">
                 <h3 style={{ fontSize: 16, fontWeight: 600, margin: "8px 0 10px" }}>{t.label}</h3>
                 <TabContent tab={t.id} d={data} expanded />

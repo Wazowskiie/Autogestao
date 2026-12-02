@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Car, Users, DollarSign, Megaphone,
   Globe, Settings, ChevronRight, Plus, LogOut, ShoppingBag,
-  UserCheck, FileText, Package, Plug, MessageSquare, ClipboardCheck, Calculator
+  UserCheck, FileText, Package, Plug, MessageSquare, ClipboardCheck, Calculator, Wrench, ExternalLink
 } from "lucide-react";
 
 type Page =
@@ -24,6 +24,8 @@ interface SidebarProps {
   variant?: "manager" | "seller";
   /** Contadores ao lado do item do menu (ex.: clientes esperando em Atendimentos) */
   badges?: Partial<Record<string, number>>;
+  /** Sistemas de fora abertos numa aba nova (ex.: oficina / peças) */
+  externalLinks?: { label: string; href: string }[];
 }
 
 export const navItems = [
@@ -68,6 +70,7 @@ export function Sidebar({
   planName,
   variant = "manager",
   badges = {},
+  externalLinks = [],
 }: SidebarProps) {
   const isSeller = variant === "seller";
   const items: readonly { id: string; label: string; icon: typeof Car }[] = isSeller ? sellerNavItems : navItems;
@@ -141,6 +144,15 @@ export function Sidebar({
             </button>
           );
         })}
+        {externalLinks.map((l) => (
+          <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" title={`${l.label} (abre em outra aba)`}
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 w-full text-left transition-colors"
+            style={{ color: "rgba(255,255,255,0.65)" }}>
+            <Wrench size={18} style={{ flexShrink: 0 }} />
+            {!collapsed && <span style={{ fontSize: 14 }}>{l.label}</span>}
+            {!collapsed && <ExternalLink size={13} className="ml-auto" style={{ opacity: 0.6 }} />}
+          </a>
+        ))}
       </nav>
 
       {/* Footer */}
