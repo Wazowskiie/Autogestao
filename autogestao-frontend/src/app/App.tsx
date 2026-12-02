@@ -64,12 +64,12 @@ export default function App() {
   const waiting = useWaitingChats(auth.status === "authenticated" && plan.has("chat") && (!auth.user?.pages || auth.user.pages.includes("chat")));
   useEffect(() => { if (page === "chat") waiting.dismiss(); }, [page]);
   // Loja ligada ao sistema da oficina: item "Oficina / Peças" no menu, abrindo o site da oficina
-  const [workshopLinks, setWorkshopLinks] = useState<{ label: string; href: string }[]>([]);
+  const [workshopLinks, setWorkshopLinks] = useState<{ label: string; href: string; at?: string }[]>([]);
   useEffect(() => {
     if (auth.status !== "authenticated" || isSeller) { setWorkshopLinks([]); return; }
     let alive = true;
     api.getWorkshopStatus()
-      .then((st) => { if (alive) setWorkshopLinks(st.enabled && st.siteUrl ? [{ label: "Oficina / Peças", href: st.siteUrl }] : []); })
+      .then((st) => { if (alive) setWorkshopLinks(st.enabled && st.siteUrl ? [{ label: "Oficina / Peças", href: st.siteUrl, at: "parts" }] : []); })
       .catch(() => { if (alive) setWorkshopLinks([]); });
     return () => { alive = false; };
   }, [auth.status, auth.dealership?.id, isSeller]);
@@ -149,6 +149,8 @@ export default function App() {
   const hiddenPages = customPages
     ? [...new Set([...planHidden, ...ALL_PAGES.filter((p) => p !== "settings" && !customPages.includes(p)), "plans" as Page])]
     : planHidden;
+  // Loja ligada à oficina: as peças ficam no sistema da oficina, então a tela Peças daqui some
+  if (workshopLinks.length && !hiddenPages.includes("parts")) hiddenPages.push("parts");
 
   // Shell layout
   const renderPage = () => {
