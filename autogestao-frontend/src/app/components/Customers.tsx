@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Search, Plus, Phone, Mail, Edit2, Trash2, X, Tag } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Search, Plus, Phone, Mail, Edit2, Trash2, X, Tag, Loader2 } from "lucide-react";
 import * as api from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 
@@ -28,6 +28,48 @@ const TAG_COLORS: Record<string, { bg: string; color: string }> = {
 function age(birthDate: string): number {
   const diff = Date.now() - new Date(birthDate).getTime();
   return Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
+}
+
+const onlyDigits = (v: string) => v.replace(/\D/g, "");
+
+function maskDocument(v: string) {
+  const d = onlyDigits(v).slice(0, 14);
+  if (d.length <= 11) {
+    return d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  }
+  return d.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
+}
+
+function maskCep(v: string) {
+  const d = onlyDigits(v).slice(0, 8);
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+}
+
+function maskPhone(v: string) {
+  const d = onlyDigits(v);
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 3)} ${d.slice(3, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return v;
+}
+
+interface AddressParts { cep: string; street: string; number: string; complement: string; district: string; city: string; state: string; }
+const EMPTY_ADDRESS: AddressParts = { cep: "", street: "", number: "", complement: "", district: "", city: "", state: "" };
+
+/** Junta as partes no texto salvo no cadastro (é o que sai no contrato) */
+function joinAddress(a: AddressParts): string {
+  const line1 = [a.street.trim(), [a.number.trim(), a.complement.trim()].filter(Boolean).join(" - ")].filter(Boolean).join(", ");
+  const cityUf = [a.city.trim(), a.state.trim()].filter(Boolean).join("/");
+  const cep = onlyDigits(a.cep).length === 8 ? `CEP ${maskCep(a.cep)}` : "";
+  return [line1, a.district.trim(), cityUf, cep].filter(Boolean).join(", ");
+}
+
+/** Separa um endereço salvo por joinAddress; se não reconhecer, deixa tudo no logradouro */
+function splitAddress(text: string | null | undefined): AddressParts {
+  if (!text) return { ...EMPTY_ADDRESS };
+  const m = text.match(/^(.+?), ([^,]*?)(?: - ([^,]*))?, ([^,]+), ([^,/]+)\/([A-Z]{2})(?:, CEP (\d{5}-\d{3}))?$/);
+  if (!m) return { ...EMPTY_ADDRESS, street: text };
+  return { street: m[1], number: m[2] ?? "", complement: m[3] ?? "", district: m[4], city: m[5], state: m[6], cep: m[7] ?? "" };
 }
 
 export function Customers() {
@@ -184,7 +226,14 @@ function CustomerModal({ initial, onClose, onSaved }: { initial: api.Customer | 
   // Contato de recado: outra pessoa/telefone para falar com o cliente
   const [altContactName, setAltContactName] = useState(initial?.altContactName ?? "");
   const [altPhone, setAltPhone] = useState(initial?.altPhone ?? "");
-  const [address, setAddress] = useState(initial?.address ?? "");
+  const [addr, setAddr] = useState<AddressParts>(() => splitAddress(initial?.address));
+  const setAddrField = (field: keyof AddressParts, value: string) => setAddr(prev => ({ ...prev, [field]: value }));
+  const numberRef = useRef<HTMLInputElement>(null);
+  // Consulta automática do CPF/CNPJ e do CEP
+  const [docStatus, setDocStatus] = useState<{ kind: "loading" | "ok" | "warn" | "error"; text: string } | null>(null);
+  const [cepStatus, setCepStatus] = useState<{ kind: "loading" | "error"; text: string } | null>(null);
+  const lastDocLookup = useRef(onlyDigits(initial?.document ?? ""));
+  const lastCepLookup = useRef(onlyDigits(splitAddress(initial?.address).cep));
   const [birthDate, setBirthDate] = useState(
     initial?.birthDate ? initial.birthDate.split("T")[0] : ""
   );
@@ -194,6 +243,63 @@ function CustomerModal({ initial, onClose, onSaved }: { initial: api.Customer | 
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleDocumentChange = async (value: string) => {
+    const masked = maskDocument(value);
+    setDocument(masked);
+    const digits = onlyDigits(masked);
+    if (digits.length !== 11 && digits.length !== 14) { setDocStatus(null); return; }
+    if (digits === lastDocLookup.current) return;
+    lastDocLookup.current = digits;
+    setDocStatus({ kind: "loading", text: digits.length === 11 ? "Consultando CPF..." : "Consultando CNPJ..." });
+    try {
+      const r = await api.lookupDocument(digits);
+      if (lastDocLookup.current !== digits) return; // digitou outro documento enquanto buscava
+      if (r.existingCustomer) {
+        setDocStatus({ kind: "warn", text: `Já existe um cliente com esse documento: ${r.existingCustomer.name}` });
+        return;
+      }
+      if (r.name) setName(r.name);
+      if (r.birthDate) setBirthDate(r.birthDate);
+      if (r.phone) setPhone(prev => prev || maskPhone(r.phone!));
+      if (r.email) setEmail(prev => prev || r.email!);
+      if (r.address) {
+        const a = r.address;
+        setAddr(prev => (prev.street || prev.cep ? prev : { cep: maskCep(a.cep), street: a.street, number: a.number, complement: a.complement, district: a.district, city: a.city, state: a.state }));
+        lastCepLookup.current = onlyDigits(a.cep);
+      }
+      const situation = r.situation?.toUpperCase();
+      const irregular = situation && !["REGULAR", "ATIVA"].includes(situation);
+      setDocStatus(irregular
+        ? { kind: "warn", text: `Atenção: situação na Receita é ${situation}` }
+        : { kind: "ok", text: `Dados preenchidos pela Receita${situation ? ` (${situation})` : ""}` });
+    } catch (e) {
+      if (lastDocLookup.current !== digits) return;
+      lastDocLookup.current = ""; // deixa tentar de novo
+      setDocStatus({ kind: "error", text: e instanceof Error ? e.message : "Não foi possível consultar." });
+    }
+  };
+
+  const handleCepChange = async (value: string) => {
+    const masked = maskCep(value);
+    setAddrField("cep", masked);
+    const digits = onlyDigits(masked);
+    if (digits.length !== 8) { setCepStatus(null); return; }
+    if (digits === lastCepLookup.current) return;
+    lastCepLookup.current = digits;
+    setCepStatus({ kind: "loading", text: "Buscando endereço..." });
+    try {
+      const r = await api.lookupCep(digits);
+      if (lastCepLookup.current !== digits) return;
+      setAddr(prev => ({ ...prev, street: r.street || prev.street, district: r.district || prev.district, city: r.city, state: r.state }));
+      setCepStatus(null);
+      numberRef.current?.focus();
+    } catch (e) {
+      if (lastCepLookup.current !== digits) return;
+      lastCepLookup.current = "";
+      setCepStatus({ kind: "error", text: e instanceof Error ? e.message : "CEP não encontrado." });
+    }
+  };
 
   const toggleTag = (tag: string) =>
     setSelectedTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]);
@@ -212,7 +318,7 @@ function CustomerModal({ initial, onClose, onSaved }: { initial: api.Customer | 
         // Na edição manda "" para poder apagar o recado
         altContactName: initial ? altContactName.trim() : altContactName.trim() || undefined,
         altPhone: initial ? altPhone : altPhone || undefined,
-        address: address || undefined,
+        address: joinAddress(addr) || undefined,
         birthDate: birthDate || undefined,
         gender: gender || undefined,
         howMet: howMet || undefined,
@@ -247,16 +353,21 @@ function CustomerModal({ initial, onClose, onSaved }: { initial: api.Customer | 
             <p style={{ fontSize: 12, fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 }}>Dados pessoais</p>
             <div className="flex flex-col gap-3">
               <div>
+                <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>CPF / CNPJ</label>
+                <div className="relative">
+                  <input placeholder="Digite o CPF ou CNPJ para preencher sozinho" value={document} inputMode="numeric"
+                    onChange={(e) => handleDocumentChange(e.target.value)}
+                    className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                  {docStatus?.kind === "loading" && <Loader2 size={16} className="animate-spin absolute right-3 top-3" style={{ color: "#185FA5" }} />}
+                </div>
+                {docStatus && <StatusLine status={docStatus} />}
+              </div>
+              <div>
                 <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Nome completo *</label>
                 <input placeholder="Nome completo" value={name} onChange={(e) => setName(e.target.value)}
                   className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>CPF / CNPJ</label>
-                  <input placeholder="000.000.000-00" value={document} onChange={(e) => setDocument(e.target.value)}
-                    className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
-                </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>RG / IE</label>
                   <input placeholder="RG ou inscrição estadual" value={rg} onChange={(e) => setRg(e.target.value)}
@@ -307,10 +418,57 @@ function CustomerModal({ initial, onClose, onSaved }: { initial: api.Customer | 
                     className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
                 </div>
               </div>
-              <div>
-                <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Endereço</label>
-                <input placeholder="Rua, número, cidade" value={address} onChange={(e) => setAddress(e.target.value)}
-                  className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+            </div>
+          </div>
+
+          {/* Endereço */}
+          <div>
+            <p style={{ fontSize: 12, fontWeight: 600, color: "#9CA3AF", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 }}>Endereço</p>
+            <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>CEP</label>
+                  <div className="relative">
+                    <input placeholder="00000-000" value={addr.cep} inputMode="numeric" onChange={(e) => handleCepChange(e.target.value)}
+                      className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                    {cepStatus?.kind === "loading" && <Loader2 size={16} className="animate-spin absolute right-3 top-3" style={{ color: "#185FA5" }} />}
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Rua</label>
+                  <input placeholder="Rua, avenida..." value={addr.street} onChange={(e) => setAddrField("street", e.target.value)}
+                    className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                </div>
+              </div>
+              {cepStatus?.kind === "error" && <StatusLine status={cepStatus} />}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Número</label>
+                  <input ref={numberRef} placeholder="Nº" value={addr.number} onChange={(e) => setAddrField("number", e.target.value)}
+                    className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                </div>
+                <div className="col-span-2">
+                  <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Complemento</label>
+                  <input placeholder="Apto, bloco, referência" value={addr.complement} onChange={(e) => setAddrField("complement", e.target.value)}
+                    className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Bairro</label>
+                  <input placeholder="Bairro" value={addr.district} onChange={(e) => setAddrField("district", e.target.value)}
+                    className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Cidade</label>
+                  <input placeholder="Cidade" value={addr.city} onChange={(e) => setAddrField("city", e.target.value)}
+                    className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                </div>
+                <div>
+                  <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>UF</label>
+                  <input placeholder="CE" maxLength={2} value={addr.state} onChange={(e) => setAddrField("state", e.target.value.toUpperCase())}
+                    className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                </div>
               </div>
             </div>
           </div>
@@ -380,4 +538,8 @@ function CustomerModal({ initial, onClose, onSaved }: { initial: api.Customer | 
       </div>
     </div>
   );
+}
+function StatusLine({ status }: { status: { kind: "loading" | "ok" | "warn" | "error"; text: string } }) {
+  const color = { loading: "#6B7280", ok: "#27500A", warn: "#D97706", error: "#DC2626" }[status.kind];
+  return <p style={{ fontSize: 12, color, marginTop: 6 }}>{status.text}</p>;
 }
