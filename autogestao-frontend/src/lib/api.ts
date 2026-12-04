@@ -165,6 +165,18 @@ export function listCustomers(params: { search?: string; page?: number; pageSize
   return request<CustomerListResponse>(`/customers?${query.toString()}`);
 }
 export function createCustomer(input: CustomerInput) { return request<Customer>("/customers", { method: "POST", body: input }); }
+
+// Preenchimento automático do cadastro (CPF/CNPJ e CEP)
+export interface CepLookup { cep: string; street: string; district: string; city: string; state: string; }
+export interface DocumentLookup {
+  kind: "cpf" | "cnpj"; document: string;
+  name: string | null; birthDate: string | null; situation: string | null;
+  phone: string | null; email: string | null;
+  address: (CepLookup & { number: string; complement: string }) | null;
+  existingCustomer: { id: string; name: string } | null;
+}
+export function lookupCep(cep: string) { return request<CepLookup>(`/customers/lookup/cep/${cep.replace(/\D/g, "")}`); }
+export function lookupDocument(doc: string) { return request<DocumentLookup>(`/customers/lookup/document/${doc.replace(/\D/g, "")}`); }
 export function updateCustomer(id: string, input: Partial<CustomerInput>) { return request<Customer>(`/customers/${id}`, { method: "PATCH", body: input }); }
 export function deleteCustomer(id: string) { return request<{ success: boolean }>(`/customers/${id}`, { method: "DELETE" }); }
 

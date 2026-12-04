@@ -2,14 +2,34 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestj
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { Throttle } from '@nestjs/throttler';
 import { CustomersService } from './customers.service';
+import { DocumentLookupService } from './document-lookup.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { QueryCustomerDto } from './dto/query-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 
 @Controller('customers')
 export class CustomersController {
-  constructor(private readonly customersService: CustomersService) {}
+  constructor(
+    private readonly customersService: CustomersService,
+    private readonly lookup: DocumentLookupService,
+  ) {}
+
+  /** Endereço pelo CEP, para preencher o cadastro */
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('lookup/cep/:cep')
+  lookupCep(@Param('cep') cep: string) {
+    return this.lookup.lookupCep(cep);
+  }
+
+  /** Dados do cliente pelo CPF ou CNPJ, para preencher o cadastro */
+  @Roles('owner', 'admin', 'seller')
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  @Get('lookup/document/:document')
+  lookupDocument(@CurrentUser() user: AuthenticatedUser, @Param('document') document: string) {
+    return this.lookup.lookupDocument(user.dealershipId, document);
+  }
 
   @Get()
   findAll(@CurrentUser() user: AuthenticatedUser, @Query() query: QueryCustomerDto) {
