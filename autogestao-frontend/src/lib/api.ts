@@ -217,7 +217,12 @@ export interface TradeInInput {
   year: number; manufactureYear?: number; color?: string; plate?: string;
   km?: number; engineCc?: number; value: number;
 }
-export interface SaleTradeIn { id: string; brand: string; model: string; year: number; plate: string | null; cost: number; status: VehicleStatus; }
+export interface SaleTradeIn {
+  id: string; brand: string; model: string; year: number; plate: string | null; cost: number; status: VehicleStatus;
+  /** Abatido na venda (avaliação − débitos) e os débitos descontados (multas, IPVA...) */
+  tradeInValue?: number | string | null;
+  tradeInDebts?: { kind: string; label: string; description: string | null; amount: number }[] | null;
+}
 export interface CreateSaleInput { vehicleId: string; customerId: string; sellerId?: string; price: number; cost: number; paymentMethod?: string; soldAt?: string; notes?: string; tradeIns?: TradeInInput[]; }
 export interface UpdateSaleInput { notes?: string; paymentMethod?: string; }
 

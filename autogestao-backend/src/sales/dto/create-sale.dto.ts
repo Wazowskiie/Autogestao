@@ -96,6 +96,24 @@ export class SalePaymentDto {
 }
 
 // Veículo que o cliente deu como parte do pagamento
+// Débito do veículo da troca (multas, IPVA...) descontado do valor da avaliação
+export const TRADE_IN_DEBT_KINDS = ['fines', 'ipva', 'licensing', 'financing', 'other'] as const;
+export type TradeInDebtKind = (typeof TRADE_IN_DEBT_KINDS)[number];
+export const TRADE_IN_DEBT_NAMES: Record<TradeInDebtKind, string> = {
+  fines: 'Multas', ipva: 'IPVA', licensing: 'Licenciamento', financing: 'Quitação de financiamento', other: 'Outros débitos',
+};
+
+export class TradeInDebtDto {
+  @IsIn(TRADE_IN_DEBT_KINDS, { message: 'Tipo de débito inválido' })
+  kind: TradeInDebtKind;
+
+  @IsOptional() @IsString() @MaxLength(150)
+  description?: string;
+
+  @IsNumber({}, { message: 'Valor do débito inválido' }) @Min(0.01, { message: 'Informe o valor do débito' }) @Type(() => Number)
+  amount: number;
+}
+
 export class TradeInDto {
   @IsEnum(VehicleType) type: VehicleType;
   @IsString() @MinLength(1, { message: 'Informe a marca do veículo da troca' }) brand: string;
@@ -111,11 +129,19 @@ export class TradeInDto {
   @IsOptional() @IsInt() @Min(0) @Type(() => Number) km?: number;
   @IsOptional() @IsInt() @Min(0) @Type(() => Number) engineCc?: number;
 
-  // Valor da avaliação: quanto a revenda está pagando pelo veículo
+  // Valor da avaliação: quanto o veículo vale para a revenda (custo no estoque)
   @IsNumber({}, { message: 'Valor da avaliação inválido' })
   @Min(0.01, { message: 'Informe o valor da avaliação' })
   @Type(() => Number)
   value: number;
+
+  // Débitos do veículo descontados da avaliação (a loja quita). Abatido na venda = avaliação − débitos.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10, { message: 'No máximo 10 débitos por veículo' })
+  @ValidateNested({ each: true })
+  @Type(() => TradeInDebtDto)
+  debts?: TradeInDebtDto[];
 }
 
 export class CreateSaleDto {
