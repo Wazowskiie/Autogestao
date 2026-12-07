@@ -8,6 +8,7 @@ import * as api from "../../lib/api";
 import { ApiError } from "../../lib/api";
 import * as settingsApi from "../../lib/settings-api";
 import "./login.css";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 type PageProps = { onNavigate: (page: string) => void };
 
@@ -609,11 +610,11 @@ export function Onboarding({ onNavigate }: PageProps) {
               <div className="onb-row">
                 <label className="login-field" style={{ flex: 1 }}>
                   <span className="login-label">Preço de venda (R$)</span>
-                  <input className="login-input" inputMode="decimal" placeholder="28.000" value={price} onChange={(e) => setPrice(e.target.value)} required />
+                  <input className="login-input" inputMode="decimal" placeholder="28.000" value={price} onChange={(e) => setPrice(maskMoney(e.target.value))} required />
                 </label>
                 <label className="login-field" style={{ flex: 1 }}>
                   <span className="login-label">Quanto pagou (R$)</span>
-                  <input className="login-input" inputMode="decimal" placeholder="Opcional" value={cost} onChange={(e) => setCost(e.target.value)} />
+                  <input className="login-input" inputMode="decimal" placeholder="Opcional" value={cost} onChange={(e) => setCost(maskMoney(e.target.value))} />
                 </label>
               </div>
 

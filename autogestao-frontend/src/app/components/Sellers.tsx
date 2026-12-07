@@ -3,6 +3,7 @@ import { Search, Plus, Trophy, TrendingUp, DollarSign, X, User, Mail, Lock, Phon
 import * as api from "../../lib/api";
 import { getSettings, type CommissionRules } from "../../lib/settings-api";
 import { MonthPicker } from "./MonthPicker";
+import { maskMoney, moneyInputText } from "../../lib/money";
 
 function currency(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -342,7 +343,7 @@ function SellerModal({ seller, onClose, onSaved }: { seller?: api.Seller; onClos
   useEffect(() => { getSettings().then((d) => setShopCommission(d.dealership.commissionRules ?? null)).catch(() => {}); }, []);
   const [cpf, setCpf] = useState(seller?.cpf ? formatCpf(seller.cpf) : "");
   // Salário fixo mensal (vazio = só comissão)
-  const [salary, setSalary] = useState(seller?.salary != null && Number(seller.salary) > 0 ? String(Number(seller.salary)) : "");
+  const [salary, setSalary] = useState(seller?.salary != null && Number(seller.salary) > 0 ? moneyInputText(seller.salary) : "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [active, setActive] = useState(seller?.active ?? true);
@@ -505,7 +506,7 @@ function SellerModal({ seller, onClose, onSaved }: { seller?: api.Seller; onClos
 
             <div className="col-span-2">
               <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Salário fixo por mês (R$)</label>
-              <input value={salary} onChange={(e) => setSalary(e.target.value.replace(/[^\d.,]/g, ""))} inputMode="decimal" placeholder="Ex.: 1.518,00 (deixe vazio se for só comissão)"
+              <input value={salary} onChange={(e) => setSalary(maskMoney(e.target.value))} inputMode="decimal" placeholder="Ex.: 1.518,00 (deixe vazio se for só comissão)"
                 className="w-full rounded-lg px-3 py-2.5" style={fieldStyle(!!errors.salary)} />
               {errors.salary && <p style={{ fontSize: 11, color: "#DC2626", marginTop: 4 }}>{errors.salary}</p>}
               <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>Entra no Fechamento do mês: total a receber = salário fixo + comissões.</p>

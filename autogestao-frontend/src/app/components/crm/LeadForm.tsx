@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import * as crm from '../../../lib/crm-api';
 import { useAuth } from '../../../lib/auth-context';
 import { SOURCES, STAGES, iso, localInput, sourceLabels, stageLabels, temperatureLabels } from './common';
+import { maskMoney, parseMoney, moneyInputText } from "../../../lib/money";
 
 export function LeadForm({lead,onClose,onSaved}:{lead?:crm.CrmLead;onClose:()=>void;onSaved:(lead:crm.CrmLead)=>void}) {
   const auth=useAuth(),manager=auth.user?.role!=='seller';
@@ -14,7 +15,7 @@ export function LeadForm({lead,onClose,onSaved}:{lead?:crm.CrmLead;onClose:()=>v
   const [stage,setStage]=useState(lead?.stage??'new');
   const [source,setSource]=useState(lead?.source??'outro');
   const [temperature,setTemperature]=useState<string>(lead?.temperature??'warm');
-  const [budget,setBudget]=useState(lead?.budget==null?'':String(lead.budget));
+  const [budget,setBudget]=useState(lead?.budget==null?'':moneyInputText(lead.budget,true));
   const [payment,setPayment]=useState(lead?.paymentIntent??'');
   const [tags,setTags]=useState(lead?.tags.join(', ')??'');
   const [notes,setNotes]=useState(lead?.notes??'');
@@ -26,7 +27,7 @@ export function LeadForm({lead,onClose,onSaved}:{lead?:crm.CrmLead;onClose:()=>v
   const submit=async(e:FormEvent)=>{
     e.preventDefault();setSaving(true);setError('');
     try{
-      const body:crm.LeadInput={vehicleId:vehicleId||null,stage,source:source||null,temperature:temperature||null,budget:budget===''?null:Number(budget.replace(',','.')),paymentIntent:payment||null,tags:tags.split(',').map(t=>t.trim()).filter(Boolean),notes:notes||null,lostReason:stage==='lost'?lost:null,nextActionDate:iso(next),nextActionNote:nextNote||null,...(manager?{assignedSellerId:responsible||null}:{})};
+      const body:crm.LeadInput={vehicleId:vehicleId||null,stage,source:source||null,temperature:temperature||null,budget:budget===''?null:parseMoney(budget),paymentIntent:payment||null,tags:tags.split(',').map(t=>t.trim()).filter(Boolean),notes:notes||null,lostReason:stage==='lost'?lost:null,nextActionDate:iso(next),nextActionNote:nextNote||null,...(manager?{assignedSellerId:responsible||null}:{})};
       if(lead)onSaved(await crm.updateLead(lead.id,body));
       else onSaved(await crm.createLead({...body,...(customerId?{customerId}:{customerName:name,customerPhone:phone||undefined,customerEmail:email||undefined})}));
     }catch(e){setError((e as Error).message);}finally{setSaving(false);}
@@ -46,7 +47,7 @@ export function LeadForm({lead,onClose,onSaved}:{lead?:crm.CrmLead;onClose:()=>v
         <label>Temperatura<select value={temperature} onChange={e=>setTemperature(e.target.value)}><option value="">Sem classificação</option>{Object.entries(temperatureLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
         <label>Origem<select value={source} onChange={e=>setSource(e.target.value)}>{SOURCES.map(s=><option key={s} value={s}>{sourceLabels[s]}</option>)}</select></label>
         {manager?<label>Responsável<select value={responsible} onChange={e=>setResponsible(e.target.value)}><option value="">Sem responsável</option>{staff.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>:<label>Responsável<input readOnly value={auth.user?.name??''}/></label>}
-        <label>Orçamento (R$)<input type="number" min="0" step="0.01" value={budget} onChange={e=>setBudget(e.target.value)}/></label>
+        <label>Orçamento (R$)<input inputMode="decimal" placeholder="0,00" value={budget} onChange={e=>setBudget(maskMoney(e.target.value))}/></label>
         <label>Pagamento pretendido<select value={payment} onChange={e=>setPayment(e.target.value)}><option value="">A definir</option>{['À vista','Financiamento','Consórcio','PIX','Cartão','Promissória'].map(p=><option key={p}>{p}</option>)}</select></label>
         <label className="wide">Etiquetas<input value={tags} onChange={e=>setTags(e.target.value)} placeholder="SUV, retorno urgente, indicação" maxLength={300}/></label>
         {stage==='lost'&&<label className="wide">Motivo da perda<textarea required minLength={3} maxLength={500} value={lost} onChange={e=>setLost(e.target.value)}/></label>}

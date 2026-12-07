@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Search, Edit2, Trash2, X, Package, AlertTriangle } from "lucide-react";
 import * as api from "../../lib/api";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 function currency(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -160,8 +161,8 @@ export function PartsStore() {
 function PartModal({ initial, onClose, onSaved }: { initial: api.Part | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [sku, setSku] = useState(initial?.sku ?? "");
-  const [cost, setCost] = useState(initial ? String(initial.cost) : "");
-  const [price, setPrice] = useState(initial ? String(initial.price) : "");
+  const [cost, setCost] = useState(initial ? moneyInputText(initial.cost, true) : "");
+  const [price, setPrice] = useState(initial ? moneyInputText(initial.price, true) : "");
   const [stockQty, setStockQty] = useState(initial ? String(initial.stockQty) : "0");
   const [category, setCategory] = useState(initial?.category ?? "");
   const [saving, setSaving] = useState(false);
@@ -172,7 +173,7 @@ function PartModal({ initial, onClose, onSaved }: { initial: api.Part | null; on
     setSaving(true);
     setError(null);
     try {
-      const payload: api.CreatePartInput = { name, sku: sku || undefined, cost: Number(cost), price: Number(price), stockQty: Number(stockQty) || 0, category: category || undefined };
+      const payload: api.CreatePartInput = { name, sku: sku || undefined, cost: parseMoney(cost), price: parseMoney(price), stockQty: Number(stockQty) || 0, category: category || undefined };
       if (initial) await api.updatePart(initial.id, payload);
       else await api.createPart(payload);
       onSaved();
@@ -210,12 +211,12 @@ function PartModal({ initial, onClose, onSaved }: { initial: api.Part | null; on
             </div>
             <div>
               <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Custo *</label>
-              <input placeholder="0,00" value={cost} onChange={(e) => setCost(e.target.value)}
+              <input placeholder="0,00" inputMode="decimal" value={cost} onChange={(e) => setCost(maskMoney(e.target.value))}
                 className="w-full rounded-lg px-3 py-2.5" style={{ border: "0.5px solid rgba(0,0,0,0.12)", fontSize: 13, outline: "none", background: "#FEF3C7" }} />
             </div>
             <div>
               <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Preço de venda *</label>
-              <input placeholder="0,00" value={price} onChange={(e) => setPrice(e.target.value)}
+              <input placeholder="0,00" inputMode="decimal" value={price} onChange={(e) => setPrice(maskMoney(e.target.value))}
                 className="w-full rounded-lg px-3 py-2.5" style={{ border: "0.5px solid rgba(0,0,0,0.12)", fontSize: 13, outline: "none" }} />
             </div>
             <div>

@@ -4,6 +4,7 @@ import { Plus, Check, AlertTriangle, Clock, Trash2, X, Calendar, Receipt, Chevro
 import * as api from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { PromissoryReport } from "./PromissoryReport";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 function currency(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -399,7 +400,7 @@ function NewPromissoryModal({ onClose, onSaved }: { onClose: () => void; onSaved
 
   const selectedSale = sales.find(s => s.id === saleId);
   const parsedInstallments = Math.max(0, Math.floor(Number(totalInstallments) || 0));
-  const parsedAmount = Number(totalAmount) || 0;
+  const parsedAmount = parseMoney(totalAmount) || 0;
   const split = parsedInstallments > 0 ? splitInstallments(parsedAmount, parsedInstallments) : { value: 0, last: 0 };
 
   // Prévia das parcelas: número, vencimento calculado e valor
@@ -501,7 +502,7 @@ function NewPromissoryModal({ onClose, onSaved }: { onClose: () => void; onSaved
               </div>
               <div>
                 <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Valor total *</label>
-                <input type="number" min="0" step="0.01" placeholder="0,00" value={totalAmount} onChange={(e) => setTotalAmount(e.target.value)}
+                <input inputMode="decimal" placeholder="0,00" value={totalAmount} onChange={(e) => setTotalAmount(maskMoney(e.target.value))}
                   className="w-full rounded-lg px-3 py-2.5" style={fieldStyle(!!errors.totalAmount)} />
                 {errors.totalAmount && <p style={{ fontSize: 11, color: "#DC2626", marginTop: 4 }}>{errors.totalAmount}</p>}
               </div>

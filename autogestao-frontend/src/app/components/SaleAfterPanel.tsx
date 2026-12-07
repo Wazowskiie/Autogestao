@@ -2,16 +2,15 @@
 import { useState } from "react";
 import { AlertTriangle, Ban, Check, Loader2, Plus, Trash2 } from "lucide-react";
 import * as sapi from "../../lib/sales-api";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const n = (v: unknown) => Number(v ?? 0) || 0;
 const DAY = 24 * 60 * 60 * 1000;
 
 function parseBRL(value: string) {
-  const v = value.trim().replace(/[R$\s]/g, "");
-  if (!v) return 0;
-  const normalized = v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v;
-  const num = Number(normalized);
+  if (!value.trim()) return 0;
+  const num = parseMoney(value);
   return Number.isFinite(num) ? num : NaN;
 }
 function localToday() { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
@@ -160,7 +159,7 @@ function ExpensesSection({ sale, canEdit, onChange }: { sale: sapi.SaleFull; can
           </div>
           <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 120px 140px" }}>
             <input placeholder={kind === "referral" ? "Quem indicou" : kind === "promo" ? "Ex.: Tanque cheio, troca de óleo" : "Ex: Transferência, vistoria..."} value={desc} onChange={(e) => setDesc(e.target.value)} style={input} autoFocus />
-            <input placeholder="0,00" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} style={input} />
+            <input placeholder="0,00" inputMode="decimal" value={amount} onChange={(e) => setAmount(maskMoney(e.target.value))} style={input} />
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={input} />
           </div>
           <div className="flex items-center justify-between">
@@ -220,7 +219,7 @@ function FinancingSection({ sale, payment, canEdit, onChange }: { sale: sapi.Sal
                 {(Object.keys(sapi.FINANCING_STATUS_LABELS) as sapi.FinancingStatus[]).map((k) => <option key={k} value={k}>{sapi.FINANCING_STATUS_LABELS[k]}</option>)}
               </select>
             </label>
-            <label style={{ fontSize: 12, color: "#6B7280" }}>Retorno (o banco paga à loja)<input value={ret} onChange={(e) => setRet(e.target.value)} placeholder="0,00" inputMode="decimal" style={{ ...input, marginTop: 4 }} /></label>
+            <label style={{ fontSize: 12, color: "#6B7280" }}>Retorno (o banco paga à loja)<input value={ret} onChange={(e) => setRet(maskMoney(e.target.value))} placeholder="0,00" inputMode="decimal" style={{ ...input, marginTop: 4 }} /></label>
             {status === "paid" && (
               <label style={{ fontSize: 12, color: "#6B7280" }}>Data do depósito<input type="date" value={receivedAt} onChange={(e) => setReceivedAt(e.target.value)} style={{ ...input, marginTop: 4 }} /></label>
             )}
@@ -270,7 +269,7 @@ function CommissionSection({ sale, canEdit, onChange }: { sale: sapi.SaleFull; c
       </div>
       {editing && (
         <div className="flex items-center gap-2 mt-2">
-          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="0,00" inputMode="decimal" style={{ ...input, maxWidth: 160 }} autoFocus />
+          <input value={value} onChange={(e) => setValue(maskMoney(e.target.value))} placeholder="0,00" inputMode="decimal" style={{ ...input, maxWidth: 160 }} autoFocus />
           <button style={{ ...smallBtn(), border: "0.5px solid rgba(0,0,0,0.12)", color: "#374151" }} onClick={() => setEditing(false)}>Cancelar</button>
           <button style={smallBtn(true)} disabled={busy === "amount"} onClick={() => run("amount", async () => {
             const v = parseBRL(value);
@@ -411,7 +410,7 @@ export function CancelSaleModal({ sale, onClose, onDone }: { sale: sapi.SaleFull
           <textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex: cliente desistiu, financiamento recusado..." style={{ ...input, marginTop: 4, resize: "vertical" }} />
         </label>
         <label style={{ fontSize: 13, color: "#374151", display: "block" }}>Valor devolvido ao cliente
-          <input value={refund} onChange={(e) => setRefund(e.target.value)} placeholder="0,00" inputMode="decimal" style={{ ...input, marginTop: 4 }} />
+          <input value={refund} onChange={(e) => setRefund(maskMoney(e.target.value))} placeholder="0,00" inputMode="decimal" style={{ ...input, marginTop: 4 }} />
         </label>
         {error && <p style={{ fontSize: 12, color: "#DC2626", marginTop: 8 }}>{error}</p>}
         <div className="flex justify-end gap-3 mt-5">

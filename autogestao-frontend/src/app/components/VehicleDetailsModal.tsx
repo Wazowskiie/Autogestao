@@ -9,6 +9,7 @@ import {
 import * as dv from "../../lib/vehicle-details-api";
 import * as sapi from "../../lib/sales-api";
 import type { VehicleFull } from "../../lib/vehicle-details-api";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 // =====================================================================
 // Painel "Dados do veículo" (abre ao clicar no veículo do estoque)
@@ -620,7 +621,7 @@ function InvoiceForm({ direction, v, onCancel, onSaved }: {
         <Field label="Data de emissão"><input type="date" value={f.issuedAt} onChange={set("issuedAt")} style={inputStyle} /></Field>
         <Field label="Natureza da operação"><input value={f.operation} onChange={set("operation")} placeholder="Ex: Venda de veículo usado" style={inputStyle} /></Field>
         <Field label="CFOP"><input value={f.cfop} onChange={set("cfop")} placeholder="Ex: 5102" style={inputStyle} /></Field>
-        <Field label="Valor"><input value={f.amount} onChange={set("amount")} placeholder="Ex: 30.000,00" style={inputStyle} /></Field>
+        <Field label="Valor"><input value={f.amount} onChange={(e) => setF({ ...f, amount: maskMoney(e.target.value) })} inputMode="decimal" placeholder="Ex: 30.000,00" style={inputStyle} /></Field>
         <Field label={direction === "issued" ? "Cliente" : "Fornecedor"}><input value={f.name} onChange={set("name")} style={inputStyle} /></Field>
         <Field label="CPF/CNPJ"><input value={f.document} onChange={set("document")} style={inputStyle} /></Field>
         <Field label="Chave de acesso (44 números)" span><input value={f.accessKey} onChange={set("accessKey")} style={inputStyle} /></Field>
@@ -904,7 +905,7 @@ function ExpenseForm({ v, onCancel, onSaved }: { v: VehicleFull; onCancel: () =>
           </select>
         </Field>
         <Field label="Data"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} style={inputStyle} /></Field>
-        <Field label="Valor"><input value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} placeholder="Ex: 350,00" style={inputStyle} /></Field>
+        <Field label="Valor"><input value={f.amount} onChange={(e) => setF({ ...f, amount: maskMoney(e.target.value) })} inputMode="decimal" placeholder="Ex: 350,00" style={inputStyle} /></Field>
         <Field label="Descrição" span><input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Ex: Troca de pneus, polimento, revisão" style={inputStyle} /></Field>
         <Field label="Fornecedor"><input value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} placeholder="Ex: Oficina do João" style={inputStyle} /></Field>
         {f.kind !== "budget" && (
@@ -1013,8 +1014,8 @@ function WebTab({ v }: { v: VehicleFull }) {
         {saved && <Alert kind="success">Anúncio salvo.</Alert>}
         <Grid>
           <Field label="Título do anúncio" span><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} style={inputStyle} /></Field>
-          <Field label="Preço web (deixe vazio para usar o preço da loja)"><input value={f.webPrice} onChange={(e) => setF({ ...f, webPrice: e.target.value })} placeholder={money(v.price)} style={inputStyle} /></Field>
-          <Field label="Preço promocional"><input value={f.promoPrice} onChange={(e) => setF({ ...f, promoPrice: e.target.value })} placeholder="Opcional" style={inputStyle} /></Field>
+          <Field label="Preço web (deixe vazio para usar o preço da loja)"><input value={f.webPrice} inputMode="decimal" onChange={(e) => setF({ ...f, webPrice: maskMoney(e.target.value) })} placeholder={money(v.price)} style={inputStyle} /></Field>
+          <Field label="Preço promocional"><input value={f.promoPrice} inputMode="decimal" onChange={(e) => setF({ ...f, promoPrice: maskMoney(e.target.value) })} placeholder="Opcional" style={inputStyle} /></Field>
           <Field label="Vídeo do YouTube" span><input value={f.youtubeUrl} onChange={(e) => setF({ ...f, youtubeUrl: e.target.value })} placeholder="https://youtube.com/..." style={inputStyle} /></Field>
           <Field label="Detalhes do veículo (aparece no anúncio)" span>
             <textarea rows={5} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} style={{ ...inputStyle, resize: "vertical" }} />
@@ -1209,8 +1210,8 @@ function EntryTab({ v, onChanged }: { v: VehicleFull; onChanged: () => void }) {
       <div>
         <Label>Dados da compra</Label>
         <Grid cols={3}>
-          <Field label="Valor de entrada"><input value={f.purchaseValue} onChange={set("purchaseValue")} placeholder="Ex: 30.000,00" style={inputStyle} /></Field>
-          <Field label="Valor de quitação (financiamento)"><input value={f.payoffValue} onChange={set("payoffValue")} placeholder="0,00" style={inputStyle} /></Field>
+          <Field label="Valor de entrada"><input value={f.purchaseValue} inputMode="decimal" onChange={(e) => setF({ ...f, purchaseValue: maskMoney(e.target.value) })} placeholder="Ex: 30.000,00" style={inputStyle} /></Field>
+          <Field label="Valor de quitação (financiamento)"><input value={f.payoffValue} inputMode="decimal" onChange={(e) => setF({ ...f, payoffValue: maskMoney(e.target.value) })} placeholder="0,00" style={inputStyle} /></Field>
           <Field label="Valor de débitos (soma da lista)"><input value={money(debtsSum)} readOnly style={{ ...inputStyle, background: C.stripe }} /></Field>
           <Field label="Valor líquido (pago ao fornecedor)"><input value={Number.isNaN(net) ? "—" : money(net)} readOnly style={{ ...inputStyle, background: C.stripe }} /></Field>
           <Field label="Forma de pagamento">
@@ -1226,7 +1227,7 @@ function EntryTab({ v, onChanged }: { v: VehicleFull; onChanged: () => void }) {
               <div key={i} style={{ display: "grid", gridTemplateColumns: "140px 1fr 130px 32px", gap: 8, alignItems: "center" }}>
                 <input type="date" value={d.date} onChange={(e) => setDebt(i, { date: e.target.value })} style={inputStyle} />
                 <input placeholder="Descrição (IPVA, multa...)" value={d.description} onChange={(e) => setDebt(i, { description: e.target.value })} style={inputStyle} />
-                <input placeholder="0,00" value={d.amount} onChange={(e) => setDebt(i, { amount: e.target.value })} style={inputStyle} />
+                <input placeholder="0,00" inputMode="decimal" value={d.amount} onChange={(e) => setDebt(i, { amount: maskMoney(e.target.value) })} style={inputStyle} />
                 <button type="button" title="Remover" onClick={() => setF({ ...f, debts: f.debts.filter((_, j) => j !== i) })}
                   style={{ border: "none", background: "none", color: "#DC2626", cursor: "pointer" }}><Trash2 size={16} /></button>
               </div>
