@@ -11,7 +11,7 @@ export class AdsService {
     return this.prisma.vehicle.findMany({
       where: { dealershipId, status: 'available' },
       select: {
-        id: true, brand: true, model: true, version: true, year: true,
+        id: true, brand: true, model: true, version: true, year: true, plate: true,
         km: true, price: true, description: true,
         photos: { select: { url: true, order: true }, orderBy: { order: 'asc' } },
       },

@@ -342,7 +342,7 @@ export class CrmService {
       ...(u.role==='seller'?{OR:[{createdById:u.userId},{leads:{some:{assignedSellerId:u.userId}}}]}:{}) };
     const [customers,vehicles,staff]=await this.prisma.$transaction([
       this.prisma.customer.findMany({where:{AND:[customerScope,text?{OR:[{name:{contains:text,mode:'insensitive'}},{phone:{contains:text}},{email:{contains:text,mode:'insensitive'}}]}:{}]},select:{id:true,name:true,phone:true,email:true},orderBy:{name:'asc'},take:30}),
-      this.prisma.vehicle.findMany({where:{dealershipId:u.dealershipId,...(text?{OR:[{brand:{contains:text,mode:'insensitive'}},{model:{contains:text,mode:'insensitive'}}]}:{})},select:{id:true,brand:true,model:true,year:true,status:true},orderBy:{createdAt:'desc'},take:50}),
+      this.prisma.vehicle.findMany({where:{dealershipId:u.dealershipId,...(text?{OR:[{brand:{contains:text,mode:'insensitive'}},{model:{contains:text,mode:'insensitive'}},...(text.replace(/[^a-zA-Z0-9]/g,'').length>=2?[{plate:{contains:text.replace(/[^a-zA-Z0-9]/g,''),mode:'insensitive' as const}}]:[])]}:{})},select:{id:true,brand:true,model:true,year:true,plate:true,status:true},orderBy:{createdAt:'desc'},take:50}),
       this.prisma.user.findMany({where:{dealershipId:u.dealershipId,active:true,...(u.role==='seller'?{id:u.userId}:{})},select:{id:true,name:true,role:true},orderBy:{name:'asc'}}),
     ]);
     return {customers,vehicles,staff};

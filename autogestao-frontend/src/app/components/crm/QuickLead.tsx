@@ -55,7 +55,7 @@ export function QuickLead({ onClose, onSaved }: { onClose: () => void; onSaved: 
         <label>Telefone (WhatsApp)<input type="tel" autoFocus value={phone} onChange={(e) => setPhone(phoneMask(e.target.value))} placeholder="(85) 99999-9999" /></label>
         <label>Nome<input required minLength={2} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="Como o cliente se chama" /></label>
         <label>Buscar veículo<input value={vehicleSearch} onChange={(e) => setVehicleSearch(e.target.value)} placeholder="Marca ou modelo" /></label>
-        <label>Veículo de interesse<select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}><option value="">Ainda não sabe</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model} {v.year}{v.status === 'reserved' ? ' • reservado' : ''}</option>)}</select></label>
+        <label>Veículo de interesse<select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}><option value="">Ainda não sabe</option>{vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model} {v.year}{v.plate ? ` · placa ${v.plate.toUpperCase()}` : ''}{v.status === 'reserved' ? ' • reservado' : ''}</option>)}</select></label>
       </div>
       <label>O que o cliente perguntou<textarea rows={2} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ex: quer saber se aceita a Fan 2018 na troca e parcela no cartão" /></label>
       <label className="crm-check"><input type="checkbox" checked={hot} onChange={(e) => setHot(e.target.checked)} /> Cliente quente (quer comprar logo)</label>

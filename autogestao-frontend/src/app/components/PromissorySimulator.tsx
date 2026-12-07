@@ -14,6 +14,9 @@ interface Simulation {
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 /** "1.234,56" ou "1234.56" -> 1234.56 */
 const parse = (t: string) => { const s = t.replace(/[^\d,.-]/g, ""); const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s); return Number.isFinite(n) ? n : NaN; };
+/** "Honda CG 160 2020 · placa ABC1D23": a placa separa motos iguais do estoque */
+const vehicleLabel = (v: api.Vehicle) =>
+  [[v.brand, v.model, v.year].filter(Boolean).join(" "), v.plate ? `placa ${v.plate.toUpperCase()}` : "sem placa"].join(" · ");
 const card: React.CSSProperties = { background: "#fff", border: "0.5px solid rgba(0,0,0,0.08)", borderRadius: 12 };
 const input: React.CSSProperties = { width: "100%", border: "1px solid #D1D5DB", borderRadius: 8, padding: "10px 12px", fontSize: 15, background: "#fff" };
 const label: React.CSSProperties = { fontSize: 13, color: "#374151", display: "block", marginBottom: 6, fontWeight: 500 };
@@ -47,7 +50,7 @@ export function PromissorySimulator() {
     return () => clearTimeout(t);
   }, [price, down, target]);
 
-  const vehicleName = vehicle ? [vehicle.brand, vehicle.model, vehicle.year].filter(Boolean).join(" ") : "";
+  const vehicleName = vehicle ? vehicleLabel(vehicle) : "";
   const summary = useMemo(() => {
     if (!sim) return "";
     const o = sim.best;
@@ -82,7 +85,7 @@ export function PromissorySimulator() {
               <label style={label}>Veículo</label>
               <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} style={input}>
                 <option value="">Digitar o valor</option>
-                {vehicles.map((v) => <option key={v.id} value={v.id}>{[v.brand, v.model, v.year].filter(Boolean).join(" ")} · {brl(Number(v.price))}</option>)}
+                {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)} · {brl(Number(v.price))}</option>)}
               </select>
             </div>
             {!vehicle && (
