@@ -7,7 +7,7 @@ import { askAssistant } from "../../lib/assistant-api";
 import { usePlan } from "../../lib/plan-context";
 
 // ---------- Tipos (mesmos que o backend /ads já devolve) ----------
-type Vehicle = { id: string; brand: string; model: string; year: number; price: string | number; photos: { url: string }[] };
+type Vehicle = { id: string; brand: string; model: string; year: number; plate?: string | null; price: string | number; photos: { url: string }[] };
 type Ad = {
   id: string; channel: string; title: string; description: string; status: string; vehicleId?: string;
   vehicle: { id?: string; brand: string; model: string; year: number; photos: { url: string }[] };
@@ -196,7 +196,7 @@ export function Ads() {
               <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} className="rounded-lg px-3 py-2 flex-1"
                 style={{ minWidth: 240, border: "0.5px solid rgba(0,0,0,0.15)", fontSize: 13, background: "#fff" }}>
                 <option value="">{vehicles.length ? "Escolha um veículo do estoque" : "Nenhum veículo disponível no estoque"}</option>
-                {vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model} {v.year} — {brl(v.price)}</option>)}
+                {vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model} {v.year}{v.plate ? ` · placa ${v.plate.toUpperCase()}` : ""} — {brl(v.price)}</option>)}
               </select>
               <div className="flex rounded-lg p-0.5" style={{ background: "#F4F6F9" }}>
                 {Object.entries(CHANNELS).map(([k, c]) => (

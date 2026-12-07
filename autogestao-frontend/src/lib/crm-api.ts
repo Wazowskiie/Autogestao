@@ -13,7 +13,7 @@ export interface TradeIn {type?:string;plate?:string;brand?:string;model?:string
 export interface CrmFilters { search?:string;stage?:string;source?:string;temperature?:string;assignedSellerId?:string;unassigned?:boolean;overdue?:boolean;archived?:boolean;unattended?:boolean;from?:string;to?:string; }
 export interface Page<T> {items:T[];total:number;page:number;pageSize:number;}
 export interface Column {stage:LeadStage;items:CrmLead[];total:number;page:number;}
-export interface CrmOptions {customers:{id:string;name:string;phone:string|null;email:string|null}[];vehicles:{id:string;brand:string;model:string;year:number;status:string}[];staff:{id:string;name:string;role:string}[];}
+export interface CrmOptions {customers:{id:string;name:string;phone:string|null;email:string|null}[];vehicles:{id:string;brand:string;model:string;year:number;plate?:string|null;status:string}[];staff:{id:string;name:string;role:string}[];}
 export interface CrmSummary {slaHours:number;unattended:number;total:number;overdueTasks:number;unassigned:number;won:number;conversionRate:number;pipelineValue:number;stages:{stage:LeadStage;count:number;value:number}[];}
 export interface CrmActivity {id:string;kind:string;content:string;occurredAt:string;user:{id:string;name:string}|null;metadata?:Record<string,unknown>;}
 export interface CrmTask {id:string;leadId:string;title:string;notes:string|null;status:'open'|'done'|'canceled';priority:'low'|'normal'|'high';dueAt:string;remindAt:string|null;assignedUserId:string|null;autoFollowup:boolean;lead:{id:string;stage:LeadStage;customer:{name:string}|null};assignedUser:{id:string;name:string}|null;}

@@ -338,7 +338,7 @@ function NewLeadModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
                 <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}
                   className="w-full rounded-lg px-3 py-2.5" style={selectStyle}>
                   <option value="">Selecionar veículo disponível</option>
-                  {vehicles.map(v => <option key={v.id} value={v.id}>{v.brand} {v.model} {v.year}</option>)}
+                  {vehicles.map(v => <option key={v.id} value={v.id}>{v.brand} {v.model} {v.year}{v.plate ? ` · placa ${v.plate.toUpperCase()}` : ""}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
