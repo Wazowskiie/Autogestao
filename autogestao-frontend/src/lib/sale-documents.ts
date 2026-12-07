@@ -37,7 +37,9 @@ export interface SaleDocuments {
   }[];
   tradeIns: {
     brand: string; model: string; version: string | null; year: number; manufactureYear: number | null; color: string | null;
-    plate: string | null; chassis: string | null; renavam: string | null; km: number; value: number;
+    plate: string | null; chassis: string | null; renavam: string | null; km: number;
+    /** value = abatido na venda; evaluation = avaliação; debts = débitos descontados (multas, IPVA...) */
+    value: number; evaluation?: number; debts?: { label: string; description: string | null; amount: number }[];
   }[];
   promissoryNotes: { id: string; number: number; total: number; amount: number; dueDate: string; paid: boolean; paidAt: string | null }[];
 }
@@ -315,7 +317,7 @@ function contractBody(doc: SaleDocuments, variant: ContractVariant) {
   <h2>DO PREÇO E FORMA DE PAGAMENTO</h2>
   <p>${brl(doc.price)} valor da venda</p>
   <p>O pagamento se dará da seguinte forma:</p>
-  ${doc.tradeIns.map((t) => `<p style="margin-bottom:10px">Veículo na troca ${esc(`${t.brand} ${modelName(t)} ${yearFabMod(t)}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""} ${brl(t.value)}<br>Data: ${shortDate(doc.soldAt)}</p>`).join("")}
+  ${doc.tradeIns.map((t) => `<p style="margin-bottom:10px">Veículo na troca ${esc(`${t.brand} ${modelName(t)} ${yearFabMod(t)}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""} ${brl(t.value)}${tradeDebtsText(t)}<br>Data: ${shortDate(doc.soldAt)}</p>`).join("")}
   ${doc.payments.map((p) => contractPaymentBlock(doc, p)).join("")}
 
   <h2>DOCUMENTAÇÃO</h2>
@@ -541,6 +543,13 @@ function deliveryProtocolBody(doc: SaleDocuments) {
   ${signs(buyerSign(c, "COMPRADOR(A) – RECEBI"), [esc(s.name), "LOJA – ENTREGUEI"])}`;
 }
 
+/** " (avaliação R$ 7.000,00, descontados Multas R$ 1.000,00)" quando o veículo da troca tinha débitos */
+function tradeDebtsText(t: SaleDocuments["tradeIns"][number]) {
+  if (!t.debts?.length) return "";
+  const list = t.debts.map((d) => `${esc(d.label)}${d.description ? ` (${esc(d.description)})` : ""} ${brl(d.amount)}`).join(", ");
+  return ` (avaliação ${brl(t.evaluation ?? t.value)}, descontados ${list})`;
+}
+
 function receiptBody(doc: SaleDocuments, noWarranty = false) {
   const s = doc.dealership, c = doc.customer, v = doc.vehicle;
   const now = doc.payments.filter((p) => RECEIVED_NOW.includes(p.method));
@@ -554,7 +563,7 @@ function receiptBody(doc: SaleDocuments, noWarranty = false) {
   <table>
     <tr><th>Forma</th><th style="width:28%">Valor</th></tr>
     ${now.map((p) => `<tr><td>${esc(paymentName(p))}</td><td>${brl(p.amount)}</td></tr>`).join("")}
-    ${doc.tradeIns.map((t) => `<tr><td>Veículo na troca: ${esc(`${t.brand} ${t.model} ${t.year}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""}</td><td>${brl(t.value)}</td></tr>`).join("")}
+    ${doc.tradeIns.map((t) => `<tr><td>Veículo na troca: ${esc(`${t.brand} ${t.model} ${t.year}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""}${tradeDebtsText(t)}</td><td>${brl(t.value)}</td></tr>`).join("")}
     <tr><th>Total recebido</th><th>${brl(received)}</th></tr>
   </table>
   ${later.length ? `<p>Restante do preço total de ${brl(doc.price)}: ${later.map((p) => `${esc(paymentName(p))} de ${brl(p.amount)}`).join("; ")}, a ser recebido conforme o contrato.</p>` : `<p>Com este pagamento, o preço total de ${brl(doc.price)} está quitado.</p>`}

@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateSaleDto, EXPENSE_CATEGORY, SaleExpenseKind } from './dto/create-sale.dto';
+import { CreateSaleDto, EXPENSE_CATEGORY, SaleExpenseKind, TRADE_IN_DEBT_NAMES } from './dto/create-sale.dto';
 import { hatTricksBySeller } from './hat-trick';
 import { QuerySaleDto } from './dto/query-sale.dto';
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type';
@@ -16,7 +16,7 @@ const SALE_INCLUDE = {
   customer: true,
   seller: { select: { id: true, name: true } },
   // Veículos que entraram como parte do pagamento
-  tradeIns: { select: { id: true, brand: true, model: true, year: true, manufactureYear: true, plate: true, color: true, chassis: true, renavam: true, km: true, cost: true, status: true, createdAt: true } },
+  tradeIns: { select: { id: true, brand: true, model: true, year: true, manufactureYear: true, plate: true, color: true, chassis: true, renavam: true, km: true, cost: true, tradeInValue: true, tradeInDebts: true, status: true, createdAt: true } },
   // Formas de pagamento (PIX, dinheiro, cartão...)
   payments: { orderBy: { createdAt: 'asc' } },
   expenses: { orderBy: { date: 'asc' } },
@@ -109,7 +109,7 @@ export class SalesService {
         seller: { select: { name: true } },
         payments: { orderBy: { createdAt: 'asc' } },
         tradeIns: {
-          select: { brand: true, model: true, version: true, year: true, manufactureYear: true, color: true, plate: true, chassis: true, renavam: true, km: true, cost: true },
+          select: { brand: true, model: true, version: true, year: true, manufactureYear: true, color: true, plate: true, chassis: true, renavam: true, km: true, cost: true, tradeInValue: true, tradeInDebts: true },
         },
         promissoryNotes: { orderBy: { installmentNumber: 'asc' } },
       },
@@ -162,7 +162,13 @@ export class SalesService {
         installmentAmount: p.installmentAmount != null ? Number(p.installmentAmount) : null,
         paymentDate: p.paymentDate,
       })),
-      tradeIns: sale.tradeIns.map((t) => ({ ...t, value: Number(t.cost) })),
+      // value = quanto foi abatido na venda; evaluation = avaliação cheia; debts = débitos descontados
+      tradeIns: sale.tradeIns.map(({ cost, tradeInValue, tradeInDebts, ...t }) => ({
+        ...t,
+        value: Number(tradeInValue ?? cost),
+        evaluation: Number(cost),
+        debts: (Array.isArray(tradeInDebts) ? tradeInDebts : []) as { kind: string; label: string; description: string | null; amount: number }[],
+      })),
       promissoryNotes: sale.promissoryNotes.map((n) => ({
         id: n.id, number: n.installmentNumber, total: n.totalInstallments, amount: Number(n.amount),
         dueDate: n.dueDate, paid: n.paid, paidAt: n.paidAt,
@@ -197,8 +203,20 @@ export class SalesService {
     });
     if (!customer) throw new NotFoundException('Cliente não encontrado');
 
-    const tradeIns = dto.tradeIns ?? [];
-    const tradeInValue = round2(tradeIns.reduce((sum, t) => sum + Number(t.value), 0));
+    // Débitos (multas, IPVA...) são descontados da avaliação: o cliente recebe só o que sobra
+    const tradeIns = (dto.tradeIns ?? []).map((t, i) => {
+      const evaluation = round2(Number(t.value));
+      const debts = (t.debts ?? []).map((d) => ({
+        kind: d.kind, label: TRADE_IN_DEBT_NAMES[d.kind], description: d.description?.trim() || null, amount: round2(Number(d.amount)),
+      }));
+      const debtsTotal = round2(debts.reduce((sum, d) => sum + d.amount, 0));
+      const credit = round2(evaluation - debtsTotal);
+      if (credit < 0.01) {
+        throw new BadRequestException(`Os débitos do veículo da troca${(dto.tradeIns?.length ?? 0) > 1 ? ` ${i + 1}` : ''} são iguais ou maiores que a avaliação.`);
+      }
+      return { ...t, evaluation, debts, credit };
+    });
+    const tradeInValue = round2(tradeIns.reduce((sum, t) => sum + t.credit, 0));
     if (tradeInValue > dto.price) {
       throw new BadRequestException('O valor dos veículos na troca é maior que o preço da venda.');
     }
@@ -489,13 +507,18 @@ export class SalesService {
             renavam: t.renavam?.replace(/\D/g, '') || null,
             fuel: t.fuel?.trim() || null,
             engineCc: t.engineCc ?? null,
-            cost: t.value,
+            // Custo = avaliação cheia (crédito dado ao cliente + débitos que a loja quita)
+            cost: t.evaluation,
             // Preço de venda começa igual ao custo; a revenda ajusta depois no Estoque
-            price: t.value,
-            description: `Entrou na troca da venda ${contractNumber} (cliente ${customerFirstName}).`,
+            price: t.evaluation,
+            tradeInValue: t.credit,
+            tradeInDebts: t.debts.length ? t.debts : Prisma.DbNull,
+            description: `Entrou na troca da venda ${contractNumber} (cliente ${customerFirstName}).`
+              + (t.debts.length ? ` Avaliação ${brl(t.evaluation)} com débitos de ${t.debts.map((d) => `${d.label} ${brl(d.amount)}`).join(', ')} descontados: abatido na venda ${brl(t.credit)}.` : ''),
             optionals: [],
           },
         });
+        const tradeName = `${tradeVehicle.brand} ${tradeVehicle.model} ${tradeVehicle.year}${tradeVehicle.plate ? ` (${tradeVehicle.plate})` : ''}`;
 
         await tx.financialTransaction.create({
           data: {
@@ -504,11 +527,28 @@ export class SalesService {
             vehicleId: tradeVehicle.id,
             type: 'expense',
             category: 'Estoque',
-            amount: t.value,
+            amount: t.credit,
             date: soldAt,
             description: `Troca na venda ${contractNumber}: ${tradeVehicle.brand} ${tradeVehicle.model} ${tradeVehicle.year}`,
           },
         });
+
+        // Débitos descontados do cliente: a loja quita depois (fica a pagar no Financeiro)
+        for (const d of t.debts) {
+          await tx.financialTransaction.create({
+            data: {
+              dealershipId,
+              saleId: created.id,
+              vehicleId: tradeVehicle.id,
+              type: 'expense',
+              category: 'Débitos de veículo da troca',
+              amount: d.amount,
+              date: soldAt,
+              paid: false,
+              description: `${d.label}${d.description ? ` (${d.description})` : ''} — ${tradeName}, troca da venda ${contractNumber}`,
+            },
+          });
+        }
       }
 
       return created;
@@ -771,7 +811,7 @@ export class SalesService {
   async cancel(dealershipId: string, id: string, dto: CancelSaleDto) {
     const sale = await this.prisma.sale.findFirst({
       where: { id, dealershipId },
-      include: { tradeIns: { select: { id: true, status: true, brand: true, model: true, year: true, cost: true } }, vehicle: { select: { status: true } } },
+      include: { tradeIns: { select: { id: true, status: true, brand: true, model: true, year: true, cost: true, tradeInValue: true } }, vehicle: { select: { status: true } } },
     });
     if (!sale) throw new NotFoundException('Venda não encontrada');
     if (sale.status === 'canceled') throw new BadRequestException('Esta venda já foi cancelada.');
@@ -779,7 +819,7 @@ export class SalesService {
     const refund = round2(Number(dto.refundAmount ?? 0));
     const returned = sale.tradeIns.filter((t) => t.status !== 'sold');
     const kept = sale.tradeIns.filter((t) => t.status === 'sold');
-    const returnedValue = round2(returned.reduce((t, v) => t + Number(v.cost), 0));
+    const returnedValue = round2(returned.reduce((t, v) => t + Number(v.tradeInValue ?? v.cost), 0));
     const canceledAt = new Date();
 
     await this.prisma.$transaction(async (tx) => {

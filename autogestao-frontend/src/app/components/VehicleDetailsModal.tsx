@@ -1308,7 +1308,7 @@ function ExitTab({ v, onOpenVehicle }: { v: VehicleFull; onOpenVehicle: (id: str
           ["Vendedor", sale.seller?.name ?? ""],
           ["Valor da venda", <b key="p">{money(sale.price)}</b>],
           ["Veículo na troca", tradeIns.length
-            ? tradeIns.map((t) => `${t.brand} ${t.model} ${t.year}${t.plate ? ` (${t.plate})` : ""} por ${money(t.cost)}`).join(" · ")
+            ? tradeIns.map((t) => `${t.brand} ${t.model} ${t.year}${t.plate ? ` (${t.plate})` : ""} por ${money(sapi.tradeInCredit(t))}`).join(" · ")
             : ""],
           ["Dados da transferência", sale.transferInfo ?? ""],
           ["Garantia", sale.warrantyDays ? `${sale.warrantyDays} dias${sale.warrantyCoverage ? ` · ${sale.warrantyCoverage}` : ""}` : ""],
@@ -1342,11 +1342,15 @@ function ExitTab({ v, onOpenVehicle }: { v: VehicleFull; onOpenVehicle: (id: str
               label: "Veículo na troca",
               lines: [
                 <span key="v">
-                  <b>{money(t.cost)}</b> - {t.brand} {t.model}{t.color ? `, ${t.color}` : ""}, ano fab/mod: {t.manufactureYear ? `${t.manufactureYear}/` : ""}{t.year}
+                  <b>{money(sapi.tradeInCredit(t))}</b> - {t.brand} {t.model}{t.color ? `, ${t.color}` : ""}, ano fab/mod: {t.manufactureYear ? `${t.manufactureYear}/` : ""}{t.year}
                   {t.plate ? `, placa: ${t.plate}` : ""}{t.renavam ? `, Renavam: ${t.renavam}` : ""}{t.chassis ? `, chassi: ${t.chassis}` : ""}{t.km != null ? `, km: ${Number(t.km).toLocaleString("pt-BR")}` : ""}
                   {" - "}<button onClick={() => onOpenVehicle(t.id)} style={{ border: 0, background: "transparent", color: C.blue, cursor: "pointer", padding: 0, fontSize: 14, textDecoration: "underline" }}>Ver veículo</button>
                 </span>,
-                <span key="e"><b>Valor de entrada:</b> {money(t.cost)}</span>,
+                <span key="e"><b>Valor de entrada:</b> {money(sapi.tradeInCredit(t))}</span>,
+                ...(t.tradeInDebts?.length
+                  ? [<span key="a"><b>Avaliação:</b> {money(t.cost)}</span>,
+                     <span key="db" style={{ color: C.red }}><b>Débitos descontados:</b> {t.tradeInDebts.map((d) => `${d.label}${d.description ? ` (${d.description})` : ""} ${money(d.amount)}`).join(", ")}</span>]
+                  : []),
                 <span key="n"><b>Nome de:</b> {c.name}</span>,
                 <span key="d"><b>Data:</b> {dateBR(sale.soldAt)}</span>,
               ],

@@ -32,8 +32,18 @@ export interface TradeInInput {
   year: number; manufactureYear?: number;
   color?: string; plate?: string; chassis?: string; renavam?: string; fuel?: string;
   km?: number; engineCc?: number;
-  value: number; // valor da avaliação
+  value: number; // valor da avaliação (custo no estoque)
+  /** Débitos descontados da avaliação (multas, IPVA...). Abatido na venda = avaliação − débitos */
+  debts?: TradeInDebtInput[];
 }
+
+export type TradeInDebtKind = "fines" | "ipva" | "licensing" | "financing" | "other";
+export const TRADE_IN_DEBT_LABELS: Record<TradeInDebtKind, string> = {
+  fines: "Multas", ipva: "IPVA", licensing: "Licenciamento", financing: "Quitação de financiamento", other: "Outros",
+};
+export interface TradeInDebtInput { kind: TradeInDebtKind; description?: string; amount: number }
+/** Débito como fica salvo no veículo da troca */
+export interface TradeInDebt { kind: TradeInDebtKind; label: string; description: string | null; amount: number }
 
 export interface CreateSaleFullInput {
   vehicleId: string; customerId: string; sellerId?: string;
@@ -73,6 +83,8 @@ export type Checklist = Partial<Record<ChecklistKey, { done: boolean; at: string
 
 export interface SaleTradeInItem {
   id: string; brand: string; model: string; year: number; plate: string | null; cost: number | string; status: string;
+  /** Quanto foi abatido na venda (avaliação − débitos). Vendas antigas: vazio = custo */
+  tradeInValue?: number | string | null; tradeInDebts?: TradeInDebt[] | null;
   manufactureYear?: number | null; color?: string | null; chassis?: string | null; renavam?: string | null; km?: number | null; createdAt?: string;
 }
 
@@ -142,3 +154,6 @@ export const cancelReservation = (id: string, body: { refund: boolean; reason?: 
 
 export const createSaleFull = (body: CreateSaleFullInput) =>
   request<SaleFull>("/sales", { method: "POST", body });
+
+/** Valor que o veículo da troca abateu na venda */
+export const tradeInCredit = (t: Pick<SaleTradeInItem, "cost" | "tradeInValue">) => Number(t.tradeInValue ?? t.cost);

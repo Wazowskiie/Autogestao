@@ -672,9 +672,12 @@ function SaleDetailsModal({
                           ]),
                           ...tradeIns.map((t): [string, React.ReactNode] => [
                             "Veículo na troca",
-                            <span key={t.id}><b>{currency(Number(t.cost))}</b> · {t.brand} {t.model} {t.year}{t.plate ? ` · ${t.plate}` : ""}</span>,
+                            <span key={t.id}><b>{currency(sapi.tradeInCredit(t))}</b> · {t.brand} {t.model} {t.year}{t.plate ? ` · ${t.plate}` : ""}
+                              {t.tradeInDebts?.length
+                                ? ` · avaliação ${currency(Number(t.cost))} − ${t.tradeInDebts.map(d => `${d.label}${d.description ? ` (${d.description})` : ""} ${currency(d.amount)}`).join(", ")}`
+                                : ""}</span>,
                           ]),
-                          ["Total", <b key="t">{currency(payments.reduce((a, p) => a + Number(p.amount), 0) + tradeIns.reduce((a, t) => a + Number(t.cost), 0))}</b>],
+                          ["Total", <b key="t">{currency(payments.reduce((a, p) => a + Number(p.amount), 0) + tradeIns.reduce((a, t) => a + sapi.tradeInCredit(t), 0))}</b>],
                         ]} />}
                   </div>
                   <SaleAfterPanel sale={sale} canEdit={canEdit} onChange={setSale} section="financing" />
@@ -867,12 +870,19 @@ interface TradeInForm {
   key: number; type: api.VehicleType; plate: string; brand: string; model: string; version: string;
   year: string; manufactureYear: string; color: string; km: string; engineCc: string; fuel: string; value: string;
   lookup: "idle" | "loading" | "done" | "error"; lookupMessage?: string; fipe?: number | null;
+  /** Débitos do veículo (multas, IPVA...) descontados da avaliação */
+  debts: TradeInDebtForm[];
 }
+interface TradeInDebtForm { key: number; kind: sapi.TradeInDebtKind; description: string; amount: string }
+const newTradeInDebt = (): TradeInDebtForm => ({ key: formKey++, kind: "fines", description: "", amount: "" });
+const debtsTotalOf = (t: TradeInForm) => round2(t.debts.reduce((s, d) => s + num(d.amount), 0));
+/** Quanto o veículo abate na venda: avaliação − débitos */
+const tradeInCreditOf = (t: TradeInForm) => round2(num(t.value) - debtsTotalOf(t));
 
 let formKey = 1;
 const newTradeIn = (): TradeInForm => ({
   key: formKey++, type: "moto", plate: "", brand: "", model: "", version: "", year: "", manufactureYear: "",
-  color: "", km: "", engineCc: "", fuel: "", value: "", lookup: "idle",
+  color: "", km: "", engineCc: "", fuel: "", value: "", lookup: "idle", debts: [],
 });
 
 // Venda aberta a partir de um lead do CRM: cliente, veículo, vendedor e troca já preenchidos
@@ -1044,7 +1054,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
   // ---------- Contas ----------
   const priceNum = parseBRL(price);
   const costNum = parseBRL(cost);
-  const tradeInTotal = round2(tradeIns.reduce((s, t) => s + num(t.value), 0));
+  const tradeInTotal = round2(tradeIns.reduce((s, t) => s + tradeInCreditOf(t), 0));
   const paidTotal = round2(payments.reduce((s, p) => s + num(p.amount), 0));
   const remaining = Number.isFinite(priceNum) ? round2(priceNum - tradeInTotal - paidTotal) : 0;
   const feesTotal = round2(payments.reduce((s, p) => s + (isCard(p.method) ? (num(p.amount) * num(p.feePercent)) / 100 : 0), 0));
@@ -1222,6 +1232,8 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
       const y = Number(t.year);
       if (!y || y < 1950 || y > new Date().getFullYear() + 1) { setError(`Ano do veículo da troca inválido${label}.`); return; }
       if (!(num(t.value) > 0)) { setError(`Informe o valor da avaliação do veículo da troca${label}.`); return; }
+      if (t.debts.some(d => !(num(d.amount) > 0))) { setError(`Informe o valor de cada débito do veículo da troca${label}.`); return; }
+      if (t.debts.length && tradeInCreditOf(t) < 0.01) { setError(`Os débitos do veículo da troca${label} são iguais ou maiores que a avaliação.`); return; }
     }
 
     if (payments.length === 0 && tradeIns.length === 0) {
@@ -1279,6 +1291,9 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
           km: t.km ? Number(t.km.replace(/\D/g, "")) : undefined,
           engineCc: t.engineCc ? Number(t.engineCc.replace(/\D/g, "")) : undefined,
           value: round2(num(t.value)),
+          debts: t.debts.length
+            ? t.debts.map(d => ({ kind: d.kind, description: d.description.trim() || undefined, amount: round2(num(d.amount)) }))
+            : undefined,
         })),
         payments: payments.map(p => ({
           method: p.method,
@@ -1589,11 +1604,56 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                     <button type="button" onClick={() => updateTradeIn(t.key, { value: toMoneyText(t.fipe!) })} style={{ color: "#185FA5", fontWeight: 600 }}>usar como avaliação</button>
                   </p>
                 ) : null}
+
+                {/* Débitos do veículo: descontados da avaliação, a loja quita depois */}
+                <div className="rounded-lg" style={{ border: "0.5px solid rgba(0,0,0,0.1)", background: "#FAFAFA" }}>
+                  <div className="flex items-center justify-between px-3 py-2">
+                    <span style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>
+                      Débitos do veículo
+                      <span style={{ fontWeight: 400, color: "#9CA3AF" }}> · multas, IPVA, licenciamento...</span>
+                    </span>
+                    {t.debts.length < 10 && (
+                      <button type="button" onClick={() => updateTradeIn(t.key, { debts: [...t.debts, newTradeInDebt()] })}
+                        className="flex items-center gap-1" style={{ fontSize: 12, fontWeight: 500, color: "#185FA5" }}>
+                        <Plus size={13} /> Adicionar débito
+                      </button>
+                    )}
+                  </div>
+                  {t.debts.map(d => {
+                    const setDebt = (patch: Partial<TradeInDebtForm>) =>
+                      updateTradeIn(t.key, { debts: t.debts.map(x => (x.key === d.key ? { ...x, ...patch } : x)) });
+                    return (
+                      <div key={d.key} className="flex items-center gap-2 px-3 pb-2">
+                        <select value={d.kind} onChange={(e) => setDebt({ kind: e.target.value as sapi.TradeInDebtKind })}
+                          className="rounded-lg px-2 py-2" style={{ ...inputStyle, background: "#fff", width: 190 }}>
+                          {(Object.keys(sapi.TRADE_IN_DEBT_LABELS) as sapi.TradeInDebtKind[]).map(k => (
+                            <option key={k} value={k}>{sapi.TRADE_IN_DEBT_LABELS[k]}</option>
+                          ))}
+                        </select>
+                        <input value={d.description} onChange={(e) => setDebt({ description: e.target.value })} maxLength={150}
+                          placeholder="Descrição (opcional)" className="flex-1 rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
+                        <input value={d.amount} onChange={(e) => setDebt({ amount: e.target.value })} inputMode="decimal" placeholder="0,00"
+                          className="rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", width: 120 }} />
+                        <button type="button" aria-label="Remover débito" onClick={() => updateTradeIn(t.key, { debts: t.debts.filter(x => x.key !== d.key) })}
+                          style={{ color: "#DC2626" }}><Trash2 size={14} /></button>
+                      </div>
+                    );
+                  })}
+                  {t.debts.length > 0 && (
+                    <div className="px-3 py-2 space-y-0.5" style={{ borderTop: "0.5px solid rgba(0,0,0,0.08)", fontSize: 12 }}>
+                      <div className="flex justify-between" style={{ color: "#6B7280" }}><span>Avaliação</span><span>{currency(num(t.value))}</span></div>
+                      <div className="flex justify-between" style={{ color: "#DC2626" }}><span>(−) Débitos</span><span>{currency(debtsTotalOf(t))}</span></div>
+                      <div className="flex justify-between" style={{ fontWeight: 600, color: tradeInCreditOf(t) > 0 ? "#111827" : "#DC2626" }}>
+                        <span>Abatido na venda</span><span>{currency(tradeInCreditOf(t))}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
             {tradeIns.length > 0 && (
               <p className="px-4 pb-3" style={{ fontSize: 11, color: "#9CA3AF" }}>
-                Ao confirmar, cada veículo entra no Estoque com custo = avaliação. O resto dos dados você completa depois, no painel dele.
+                Ao confirmar, cada veículo entra no Estoque com custo = avaliação. Os débitos são descontados do cliente e ficam a pagar no Financeiro. O resto dos dados você completa depois, no painel dele.
               </p>
             )}
           </div>
@@ -1943,8 +2003,11 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                 <div className="flex justify-between"><span style={{ color: "#6B7280" }}>Preço da venda</span><span style={{ fontWeight: 600 }}>{currency(priceNum)}</span></div>
                 {tradeIns.map((t, i) => num(t.value) > 0 && (
                   <div key={t.key} className="flex justify-between">
-                    <span style={{ color: "#6B7280" }}>(−) Troca: {[t.brand, t.model, t.year].filter(Boolean).join(" ") || `veículo ${i + 1}`}</span>
-                    <span>{currency(num(t.value))}</span>
+                    <span style={{ color: "#6B7280" }}>
+                      (−) Troca: {[t.brand, t.model, t.year].filter(Boolean).join(" ") || `veículo ${i + 1}`}
+                      {t.debts.length > 0 && ` (avaliação ${currency(num(t.value))} − débitos ${currency(debtsTotalOf(t))})`}
+                    </span>
+                    <span>{currency(tradeInCreditOf(t))}</span>
                   </div>
                 ))}
                 {payments.map(p => num(p.amount) > 0 && (

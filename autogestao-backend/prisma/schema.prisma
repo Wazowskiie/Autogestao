@@ -214,6 +214,9 @@ model Vehicle {
   optionals       String[]      @default([])
   createdById     String?       @map("created_by_id")
   tradeInSaleId   String?       @map("trade_in_sale_id")
+  // Veículo da troca: valor abatido na venda (avaliação − débitos) e os débitos descontados
+  tradeInValue    Decimal?      @map("trade_in_value") @db.Decimal(12, 2)
+  tradeInDebts    Json?         @map("trade_in_debts")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
   financialTransactions FinancialTransaction[]
