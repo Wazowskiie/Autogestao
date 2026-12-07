@@ -8,6 +8,7 @@ import { PeriodPicker, type Period } from "./PeriodPicker";
 import { VehicleDetailsModal, type VehicleDetails, type Tab as DetailsTab } from "./VehicleDetailsModal";
 import * as api from "../../lib/api";
 import * as dv from "../../lib/vehicle-details-api";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 // ---------- Configuração por tipo de veículo ----------
 const TYPE_OPTIONS = [
@@ -456,8 +457,8 @@ function DocStatusEditor({ value, onChange }: { value: DocStatus; onChange: (v: 
                   className="rounded-lg px-2.5 py-1.5" style={{ ...inputStyle, background: "#fff", width: 130 }} />
               )}
               {d.key === "fines" && item.status === "pending" && (
-                <input value={item.amount ? String(item.amount).replace(".", ",") : ""} inputMode="decimal" placeholder="Valor das multas (R$)"
-                  onChange={(e) => { const n = Number(e.target.value.replace(/[^\d,]/g, "").replace(",", ".")); set("fines", { amount: Number.isFinite(n) && n > 0 ? n : null }); }}
+                <input value={moneyInputText(item.amount)} inputMode="decimal" placeholder="Valor das multas (R$)"
+                  onChange={(e) => { const n = parseMoney(maskMoney(e.target.value)); set("fines", { amount: Number.isFinite(n) && n > 0 ? n : null }); }}
                   className="rounded-lg px-2.5 py-1.5" style={{ ...inputStyle, background: "#fff", width: 170 }} />
               )}
             </div>
@@ -645,7 +646,7 @@ function DebtsModal({ initial, onClose, onSave }: { initial: DebtRow[]; onClose:
             <div key={i} className="grid gap-2 items-center" style={{ gridTemplateColumns: "130px 1fr 120px 32px" }}>
               <input type="date" value={r.date} onChange={(e) => update(i, { date: e.target.value })} className="rounded-lg px-2 py-2" style={inputStyle} />
               <input placeholder="Ex: IPVA 2026, multa..." value={r.description} onChange={(e) => update(i, { description: e.target.value })} className="rounded-lg px-3 py-2" style={inputStyle} />
-              <input placeholder="0,00" inputMode="decimal" value={r.amount} onChange={(e) => update(i, { amount: e.target.value })} className="rounded-lg px-3 py-2" style={inputStyle} />
+              <input placeholder="0,00" inputMode="decimal" value={r.amount} onChange={(e) => update(i, { amount: maskMoney(e.target.value) })} className="rounded-lg px-3 py-2" style={inputStyle} />
               <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} title="Remover" style={{ color: "#DC2626" }}><Trash2 size={16} /></button>
             </div>
           ))}
@@ -1056,7 +1057,7 @@ function VehicleFormModal({ initial, onClose, onSaved }: { initial: api.Vehicle 
                     <div style={{ fontSize: 15, fontWeight: 700, color: "#0F1923" }}>{currency(lookupResult.fipe.value)}</div>
                     <div style={{ fontSize: 11, color: "#9CA3AF" }}>{lookupResult.fipe.label}</div>
                   </div>
-                  <button type="button" onClick={() => setPrice(String(lookupResult.fipe!.value))}
+                  <button type="button" onClick={() => setPrice(moneyInputText(lookupResult.fipe!.value))}
                     className="px-3 py-1.5 rounded-lg" style={{ fontSize: 12, fontWeight: 500, color: "#185FA5", background: "#EBF2FA", whiteSpace: "nowrap" }}>
                     Usar no preço de venda
                   </button>
@@ -1286,10 +1287,10 @@ function VehicleFormModal({ initial, onClose, onSaved }: { initial: api.Vehicle 
             <p style={sectionTitleStyle}>Valores</p>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Valor de entrada (privado) *">
-                <input placeholder="Ex: 25.000,00" value={cost} inputMode="decimal" onChange={(e) => setCost(e.target.value)} className="w-full rounded-lg px-3 py-2.5" style={{ ...inputStyle, background: "#FEF3C7" }} />
+                <input placeholder="Ex: 25.000,00" value={cost} inputMode="decimal" onChange={(e) => setCost(maskMoney(e.target.value))} className="w-full rounded-lg px-3 py-2.5" style={{ ...inputStyle, background: "#FEF3C7" }} />
               </Field>
               <Field label="Valor da quitação">
-                <input placeholder="0,00" value={payoff} inputMode="decimal" onChange={(e) => setPayoff(e.target.value)} disabled={loadingEntry} className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                <input placeholder="0,00" value={payoff} inputMode="decimal" onChange={(e) => setPayoff(maskMoney(e.target.value))} disabled={loadingEntry} className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
               </Field>
               <Field label="Valor de débitos">
                 <div className="flex gap-2">
@@ -1320,7 +1321,7 @@ function VehicleFormModal({ initial, onClose, onSaved }: { initial: api.Vehicle 
                 </Field>
               )}
               <Field label="Valor para venda *">
-                <input placeholder="Ex: 30.000,00" value={price} inputMode="decimal" onChange={(e) => setPrice(e.target.value)} className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
+                <input placeholder="Ex: 30.000,00" value={price} inputMode="decimal" onChange={(e) => setPrice(maskMoney(e.target.value))} className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
               </Field>
             </div>
             {liveMargin !== null && (

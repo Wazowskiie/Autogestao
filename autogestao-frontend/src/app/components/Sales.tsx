@@ -10,6 +10,7 @@ import { CancelSaleModal, SaleAfterPanel } from "./SaleAfterPanel";
 import { VehicleDetailsModal, C as VC, Badge, Btn, InfoRows } from "./VehicleDetailsModal";
 import * as dv from "../../lib/vehicle-details-api";
 import { PeriodPicker, monthPeriod, type Period } from "./PeriodPicker";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 function currency(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -1511,13 +1512,13 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
             {!isSeller && (
             <div>
               <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Custo *</label>
-              <input placeholder="0,00" value={cost} onChange={(e) => setCost(e.target.value)} inputMode="decimal"
+              <input placeholder="0,00" value={cost} onChange={(e) => setCost(maskMoney(e.target.value))} inputMode="decimal"
                 className="w-full rounded-lg px-3 py-2.5" style={{ ...inputStyle, background: "#FEF3C7" }} />
             </div>
             )}
             <div>
               <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Preço de venda *</label>
-              <input placeholder="0,00" value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal"
+              <input placeholder="0,00" value={price} onChange={(e) => setPrice(maskMoney(e.target.value))} inputMode="decimal"
                 className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
             </div>
           </div>
@@ -1595,7 +1596,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                     <input value={t.km} inputMode="numeric" onChange={(e) => updateTradeIn(t.key, { km: e.target.value })} placeholder="0"
                       className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} /></div>
                   <div><label style={smallLabel}>Avaliação *</label>
-                    <input value={t.value} inputMode="decimal" onChange={(e) => updateTradeIn(t.key, { value: e.target.value })} placeholder="0,00"
+                    <input value={t.value} inputMode="decimal" onChange={(e) => updateTradeIn(t.key, { value: maskMoney(e.target.value) })} placeholder="0,00"
                       className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#FEF3C7" }} /></div>
                 </div>
                 {t.fipe ? (
@@ -1632,7 +1633,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                         </select>
                         <input value={d.description} onChange={(e) => setDebt({ description: e.target.value })} maxLength={150}
                           placeholder="Descrição (opcional)" className="flex-1 rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
-                        <input value={d.amount} onChange={(e) => setDebt({ amount: e.target.value })} inputMode="decimal" placeholder="0,00"
+                        <input value={d.amount} onChange={(e) => setDebt({ amount: maskMoney(e.target.value) })} inputMode="decimal" placeholder="0,00"
                           className="rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", width: 120 }} />
                         <button type="button" aria-label="Remover débito" onClick={() => updateTradeIn(t.key, { debts: t.debts.filter(x => x.key !== d.key) })}
                           style={{ color: "#DC2626" }}><Trash2 size={14} /></button>
@@ -1700,7 +1701,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                       </div>
                       <div style={{ flex: 1 }}>
                         <label style={smallLabel}>{p.method === "promissory" ? "Valor parcelado" : p.key === entryKey ? "Valor (entrada)" : "Valor"}</label>
-                        <input value={p.amount} inputMode="decimal" placeholder="0,00" onChange={(e) => updatePayment(p.key, { amount: e.target.value })}
+                        <input value={p.amount} inputMode="decimal" placeholder="0,00" onChange={(e) => updatePayment(p.key, { amount: maskMoney(e.target.value) })}
                           readOnly={p.method === "deposit"}
                           className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: p.method === "deposit" ? "#F3F4F6" : "#fff" }} />
                       </div>
@@ -1731,7 +1732,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                         <div>
                           <label style={smallLabel}>Parcela cobrada do cliente</label>
                           <input value={p.installmentAmount ?? ""} inputMode="decimal" placeholder={perInstallment > 0 ? toMoneyText(round2(perInstallment)) : "0,00"}
-                            onChange={(e) => updatePayment(p.key, { installmentAmount: e.target.value })}
+                            onChange={(e) => updatePayment(p.key, { installmentAmount: maskMoney(e.target.value) })}
                             className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
                         </div>
                         <div>
@@ -1755,7 +1756,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                         </div>
                         <div>
                           <label style={smallLabel}>Retorno (o banco paga à loja)</label>
-                          <input value={p.returnAmount ?? ""} inputMode="decimal" placeholder="0,00" onChange={(e) => updatePayment(p.key, { returnAmount: e.target.value })}
+                          <input value={p.returnAmount ?? ""} inputMode="decimal" placeholder="0,00" onChange={(e) => updatePayment(p.key, { returnAmount: maskMoney(e.target.value) })}
                             className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
                         </div>
                         <p className="col-span-2" style={{ fontSize: 11, color: "#9CA3AF" }}>A ficha começa "Em análise". Quando o banco aprovar ou depositar, atualize na própria venda.</p>
@@ -1796,7 +1797,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                           value={entryFocused ? entryText : (downPayment > 0 ? toMoneyText(downPayment) : "")}
                           onFocus={() => { setEntryFocused(true); setEntryText(downPayment > 0 ? toMoneyText(downPayment) : ""); }}
                           onBlur={() => setEntryFocused(false)}
-                          onChange={(e) => { setEntryText(e.target.value); applyEntry(num(e.target.value)); }}
+                          onChange={(e) => { const t = maskMoney(e.target.value); setEntryText(t); applyEntry(num(t)); }}
                           style={{ width: "100%", fontSize: 13, fontWeight: 700, color: "#0F1923", border: "none", outline: "none", padding: 0, background: "transparent" }} />
                       </label>
                       <div className="rounded-lg px-3 py-2" style={{ background: "#EBF2FA", border: "1px solid #185FA5" }}>
@@ -1970,7 +1971,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                   {ref && (
                     <div className="grid gap-2 mt-2" style={{ gridTemplateColumns: "1fr 130px auto" }}>
                       <input value={ref.description} onChange={(e) => setExp(ref.key, { description: e.target.value })} placeholder="Quem indicou" className="rounded-lg px-3 py-2.5" style={inputStyle} />
-                      <input value={ref.amount} onChange={(e) => setExp(ref.key, { amount: e.target.value })} placeholder="Valor (R$)" inputMode="decimal" className="rounded-lg px-3 py-2.5" style={inputStyle} />
+                      <input value={ref.amount} onChange={(e) => setExp(ref.key, { amount: maskMoney(e.target.value) })} placeholder="Valor (R$)" inputMode="decimal" className="rounded-lg px-3 py-2.5" style={inputStyle} />
                       <button type="button" onClick={() => removeExp(ref.key)} style={{ fontSize: 12, color: "#DC2626" }}>Remover</button>
                     </div>
                   )}
@@ -1987,7 +1988,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                   {promos.map(x => (
                     <div key={x.key} className="grid gap-2 mt-2" style={{ gridTemplateColumns: "1fr 130px auto" }}>
                       <input value={x.description} onChange={(e) => setExp(x.key, { description: e.target.value })} placeholder="Ex.: Capacete de brinde" className="rounded-lg px-3 py-2.5" style={inputStyle} />
-                      <input value={x.amount} onChange={(e) => setExp(x.key, { amount: e.target.value })} placeholder="Custo (R$)" inputMode="decimal" className="rounded-lg px-3 py-2.5" style={inputStyle} />
+                      <input value={x.amount} onChange={(e) => setExp(x.key, { amount: maskMoney(e.target.value) })} placeholder="Custo (R$)" inputMode="decimal" className="rounded-lg px-3 py-2.5" style={inputStyle} />
                       <button type="button" onClick={() => removeExp(x.key)} style={{ fontSize: 12, color: "#DC2626" }}>Remover</button>
                     </div>
                   ))}

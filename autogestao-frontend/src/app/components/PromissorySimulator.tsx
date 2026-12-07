@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Calculator, Check, Copy, AlertTriangle } from "lucide-react";
 import * as api from "../../lib/api";
 import { request } from "../../lib/api";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 interface Option { installments: number; rate: number; installmentValue: number; total: number; fits: boolean }
 interface Simulation {
@@ -13,7 +14,7 @@ interface Simulation {
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 /** "1.234,56" ou "1234.56" -> 1234.56 */
-const parse = (t: string) => { const s = t.replace(/[^\d,.-]/g, ""); const n = Number(s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s); return Number.isFinite(n) ? n : NaN; };
+const parse = (t: string) => parseMoney(t);
 /** "Honda CG 160 2020 · placa ABC1D23": a placa separa motos iguais do estoque */
 const vehicleLabel = (v: api.Vehicle) =>
   [[v.brand, v.model, v.year].filter(Boolean).join(" "), v.plate ? `placa ${v.plate.toUpperCase()}` : "sem placa"].join(" · ");
@@ -30,9 +31,26 @@ export function PromissorySimulator() {
   const [sim, setSim] = useState<Simulation | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [plateText, setPlateText] = useState("");
 
   useEffect(() => { api.listVehicles({ status: "stock", pageSize: 200 }).then((r) => setVehicles(r.items)).catch(() => setVehicles([])); }, []);
   const vehicle = vehicles.find((v) => v.id === vehicleId);
+  // Placa digitada: acha a moto do estoque (separa motos do mesmo modelo)
+  const plateKey = plateText.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const plateMatch = plateKey.length === 7 ? vehicles.find((v) => (v.plate ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") === plateKey) : undefined;
+  const changePlate = (text: string) => {
+    const t = text.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 8);
+    setPlateText(t);
+    const key = t.replace(/-/g, "");
+    const found = key.length === 7 ? vehicles.find((v) => (v.plate ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") === key) : undefined;
+    if (found) setVehicleId(found.id);
+    else if (vehicle) setVehicleId("");
+  };
+  const chooseVehicle = (id: string) => {
+    setVehicleId(id);
+    const v = vehicles.find((x) => x.id === id);
+    setPlateText(v?.plate ? v.plate.toUpperCase() : "");
+  };
   const price = vehicle ? Number(vehicle.price) : parse(priceText);
   const down = downText.trim() ? parse(downText) : undefined;
   const target = targetText.trim() ? parse(targetText) : undefined;
@@ -50,7 +68,8 @@ export function PromissorySimulator() {
     return () => clearTimeout(t);
   }, [price, down, target]);
 
-  const vehicleName = vehicle ? vehicleLabel(vehicle) : "";
+  // Valor digitado com placa de fora do estoque: a placa vai no texto do cliente mesmo assim
+  const vehicleName = vehicle ? vehicleLabel(vehicle) : plateKey ? `Placa ${plateText}` : "";
   const summary = useMemo(() => {
     if (!sim) return "";
     const o = sim.best;
@@ -82,8 +101,18 @@ export function PromissorySimulator() {
           {/* ===== Dados ===== */}
           <div className="p-5 space-y-4" style={card}>
             <div>
+              <label style={label}>Placa</label>
+              <input value={plateText} onChange={(e) => changePlate(e.target.value)} placeholder="ABC1D23" maxLength={8}
+                style={{ ...input, textTransform: "uppercase", letterSpacing: 1.5, fontWeight: 600 }} />
+              {plateKey.length === 7 && (
+                <p style={{ fontSize: 12, marginTop: 4, color: plateMatch ? "#27500A" : "#6B7280" }}>
+                  {plateMatch ? `✓ ${vehicleLabel(plateMatch)}` : "Nenhum veículo do estoque com essa placa. Digite o valor abaixo."}
+                </p>
+              )}
+            </div>
+            <div>
               <label style={label}>Veículo</label>
-              <select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} style={input}>
+              <select value={vehicleId} onChange={(e) => chooseVehicle(e.target.value)} style={input}>
                 <option value="">Digitar o valor</option>
                 {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleLabel(v)} · {brl(Number(v.price))}</option>)}
               </select>
@@ -91,12 +120,12 @@ export function PromissorySimulator() {
             {!vehicle && (
               <div>
                 <label style={label}>Valor do veículo</label>
-                <input value={priceText} onChange={(e) => setPriceText(e.target.value)} inputMode="decimal" placeholder="Ex.: 23.900" style={input} />
+                <input value={priceText} onChange={(e) => setPriceText(maskMoney(e.target.value))} inputMode="decimal" placeholder="Ex.: 23.900" style={input} />
               </div>
             )}
             <div>
               <label style={label}>Entrada</label>
-              <input value={downText} onChange={(e) => setDownText(e.target.value)} inputMode="decimal"
+              <input value={downText} onChange={(e) => setDownText(maskMoney(e.target.value))} inputMode="decimal"
                 placeholder={sim?.minDownPayment ? `${brl(sim.minDownPayment)} (mínimo da loja)` : "Valor da entrada"} style={input} />
               <p style={{ fontSize: 12, color: "#6B7280", marginTop: 4 }}>
                 {sim?.minDownPercent ? `Entrada mínima da loja: ${sim.minDownPercent}% (${brl(sim.minDownPayment)}). Em branco, usa o mínimo.` : "Dinheiro, PIX, cartão ou troca."}
@@ -104,7 +133,7 @@ export function PromissorySimulator() {
             </div>
             <div>
               <label style={label}>Parcela que o cliente quer pagar</label>
-              <input value={targetText} onChange={(e) => setTargetText(e.target.value)} inputMode="decimal" placeholder="Ex.: 600" style={{ ...input, borderColor: "#185FA5", borderWidth: 2 }} />
+              <input value={targetText} onChange={(e) => setTargetText(maskMoney(e.target.value))} inputMode="decimal" placeholder="Ex.: 600" style={{ ...input, borderColor: "#185FA5", borderWidth: 2 }} />
             </div>
           </div>
 

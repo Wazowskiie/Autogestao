@@ -9,6 +9,7 @@ import { launchEmbeddedSignup, loadSdk } from "../../lib/meta-embedded-signup";
 import { useAuth } from "../../lib/auth-context";
 import { usePlan } from "../../lib/plan-context";
 import { navItems, sellerNavItems } from "./Sidebar";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 type Tab = "loja" | "usuarios" | "juros" | "fiscal" | "integracoes" | "conta";
 
@@ -1005,7 +1006,7 @@ function CommissionRulesCard({ canEdit, store, onSaved }: { canEdit: boolean; st
 
 // Hat-trick: bônus para o vendedor que fizer 3 vendas no mesmo dia
 function HatTrickCard({ canEdit, store, onSaved }: { canEdit: boolean; store: s.StoreInfo; onSaved: (d: s.SettingsData) => void }) {
-  const [value, setValue] = useState(String(store.hatTrickBonus ?? 200).replace(".", ","));
+  const [value, setValue] = useState(moneyInputText(store.hatTrickBonus ?? 200, true));
   const [saving, setSaving] = useState(false);
   const n = useNotice();
   const save = async () => {
@@ -1021,7 +1022,7 @@ function HatTrickCard({ canEdit, store, onSaved }: { canEdit: boolean; store: s.
       {n.el && <div style={{ marginBottom: 12 }}>{n.el}</div>}
       <div className="flex items-center gap-2 flex-wrap">
         <span style={{ fontSize: 14, color: "#374151" }}>Valor por hat-trick: R$</span>
-        <input style={{ ...inputStyle, width: 110, textAlign: "right" }} inputMode="decimal" disabled={!canEdit} value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d,.]/g, ""))} />
+        <input style={{ ...inputStyle, width: 110, textAlign: "right" }} inputMode="decimal" disabled={!canEdit} value={value} onChange={(e) => setValue(maskMoney(e.target.value))} />
         {canEdit && <button onClick={save} disabled={saving} style={{ ...primaryBtn, opacity: saving ? 0.6 : 1 }}>{saving ? "Salvando..." : "Salvar"}</button>}
       </div>
       <p style={{ fontSize: 12, color: "#6B7280", marginTop: 8 }}>Coloque 0 para desligar.</p>

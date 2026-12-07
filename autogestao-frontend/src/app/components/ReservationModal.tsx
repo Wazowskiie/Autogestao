@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import { Bookmark, Loader2, Search, X } from "lucide-react";
 import * as api from "../../lib/api";
 import * as sapi from "../../lib/sales-api";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 function parseBRL(value: string) {
-  const v = value.trim().replace(/[R$\s]/g, "");
-  if (!v) return 0;
-  const num = Number(v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v);
+  if (!value.trim()) return 0;
+  const num = parseMoney(value);
   return Number.isFinite(num) ? num : NaN;
 }
 function localDate(offsetDays = 0) {
@@ -174,7 +174,7 @@ export function ReservationModal({ vehicle, canManage, onClose, onChanged, prese
                 )}
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><label style={lbl}>Valor do sinal</label><input value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="0,00" inputMode="decimal" style={input} /></div>
+                <div><label style={lbl}>Valor do sinal</label><input value={deposit} onChange={(e) => setDeposit(maskMoney(e.target.value))} placeholder="0,00" inputMode="decimal" style={input} /></div>
                 <div><label style={lbl}>Pago em</label>
                   <select value={method} onChange={(e) => setMethod(e.target.value)} style={input} disabled={!(parseBRL(deposit) > 0)}>
                     {METHODS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}

@@ -5,9 +5,10 @@ import * as crm from '../../../lib/crm-api';
 import * as api from '../../../lib/api';
 import { money } from './common';
 import { WhatsAppSender } from './WhatsAppSender';
+import { maskMoney, parseMoney, moneyInputText } from "../../../lib/money";
 
 const TYPES = [['moto', 'Moto'], ['car', 'Carro'], ['truck', 'Utilitário'], ['other', 'Outros']];
-const num = (v: string) => { const t = v.trim().replace(/[R$\s]/g, ''); if (!t) return undefined; const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return Number.isFinite(n) ? n : NaN; };
+const num = (v: string) => { if (!v.trim()) return undefined; const n = parseMoney(v); return Number.isFinite(n) ? n : NaN; };
 const moneyText = (v?: number | null) => (v ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '');
 
 // ---------------- Troca ----------------
@@ -63,8 +64,8 @@ export function TradeInTab({ lead, onSaved }: { lead: crm.CrmLead; onSaved: (l: 
       <label>Ano<input value={year} maxLength={4} inputMode="numeric" onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))} disabled={disabled} /></label>
       <label>Km<input value={km} inputMode="numeric" onChange={(e) => setKm(e.target.value)} disabled={disabled} /></label>
       <label>Cor<input value={color} onChange={(e) => setColor(e.target.value)} disabled={disabled} /></label>
-      <label>Quanto o cliente quer (R$)<input value={expected} inputMode="decimal" onChange={(e) => setExpected(e.target.value)} placeholder="0,00" disabled={disabled} /></label>
-      <label>Avaliação da loja (R$)<input value={evaluated} inputMode="decimal" onChange={(e) => setEvaluated(e.target.value)} placeholder="0,00" disabled={disabled} /></label>
+      <label>Quanto o cliente quer (R$)<input value={expected} inputMode="decimal" onChange={(e) => setExpected(maskMoney(e.target.value))} placeholder="0,00" disabled={disabled} /></label>
+      <label>Avaliação da loja (R$)<input value={evaluated} inputMode="decimal" onChange={(e) => setEvaluated(maskMoney(e.target.value))} placeholder="0,00" disabled={disabled} /></label>
     </div>
     {fipe ? <small>Tabela FIPE: <b>{money(fipe)}</b> <button type="button" className="crm-link" onClick={() => setEvaluated(moneyText(fipe))}>usar como avaliação</button></small> : null}
     <label>Observações<textarea rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Estado, documentação, multas, dívida..." disabled={disabled} /></label>
@@ -120,7 +121,7 @@ export function WishesTab({ lead, onChanged }: { lead: crm.CrmLead; onChanged: (
         <label>Modelo<input value={model} onChange={(e) => setModel(e.target.value)} placeholder="CG 160" /></label>
         <label>Ano de<input value={yearMin} maxLength={4} inputMode="numeric" onChange={(e) => setYearMin(e.target.value.replace(/\D/g, ''))} placeholder="2020" /></label>
         <label>Ano até<input value={yearMax} maxLength={4} inputMode="numeric" onChange={(e) => setYearMax(e.target.value.replace(/\D/g, ''))} placeholder="2024" /></label>
-        <label>Preço até (R$)<input value={price} inputMode="decimal" onChange={(e) => setPrice(e.target.value)} placeholder="15.000,00" /></label>
+        <label>Preço até (R$)<input value={price} inputMode="decimal" onChange={(e) => setPrice(maskMoney(e.target.value))} placeholder="15.000,00" /></label>
         <label>Km até<input value={kmMax} inputMode="numeric" onChange={(e) => setKmMax(e.target.value)} placeholder="30.000" /></label>
       </div>
       <label>Observação<input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} placeholder="Ex: só cor preta, precisa ter partida elétrica" /></label>

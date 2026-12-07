@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Phone, X, Clock, Thermometer, Calendar, DollarSign } from "lucide-react";
 import * as api from "../../lib/api";
+import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
 const STAGE_CONFIG: Record<api.LeadStage, { label: string; color: string; bg: string }> = {
   new:         { label: "Novo",          color: "#185FA5", bg: "#EBF2FA" },
@@ -275,7 +276,7 @@ function NewLeadModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
         assignedSellerId: assignedSellerId || undefined,
         source: source || undefined,
         temperature: (temperature as api.LeadTemperature) || undefined,
-        budget: budget ? Number(budget) : undefined,
+        budget: budget ? parseMoney(budget) : undefined,
         paymentIntent: paymentIntent || undefined,
         nextActionDate: nextActionDate || undefined,
         nextActionNote: nextActionNote || undefined,
@@ -344,7 +345,7 @@ function NewLeadModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Orçamento disponível</label>
-                  <input placeholder="0,00" value={budget} onChange={(e) => setBudget(e.target.value)}
+                  <input placeholder="0,00" value={budget} inputMode="decimal" onChange={(e) => setBudget(maskMoney(e.target.value))}
                     className="w-full rounded-lg px-3 py-2.5" style={inputStyle} />
                 </div>
                 <div>
