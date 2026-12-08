@@ -231,6 +231,10 @@ export class CreateSaleDto {
   // O valor muda de ano para ano, então é digitado na venda.
   @IsOptional() @IsNumber({}, { message: 'Taxa de alienação inválida' }) @Min(0) @Max(100000) @Type(() => Number)
   alienationFee?: number;
+
+  // Vencimento da promissória da taxa de alienação (AAAA-MM-DD)
+  @IsOptional() @IsDateString({}, { message: 'Data de vencimento da alienação inválida' })
+  alienationDueDate?: string;
 }
 
 // Edição completa da venda (dono/administrador): os mesmos dados da venda nova

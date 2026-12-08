@@ -34,10 +34,10 @@ const notesFor = (saleId, n = 8, amount = 740) => prisma.promissoryNote.createMa
 });
 const txs = (saleId) => prisma.financialTransaction.findMany({ where: { saleId } });
 
-test('taxa de alienação: fica gravada, entra no caixa e não mexe no preço nem no pagamento', async () => {
+test('taxa de alienação: promissória própria, fica a receber no vencimento e não mexe no preço', async () => {
   const v = await moto('CG 125 FAN');
   const sale = await sales.create(shop.id, owner.id, {
-    vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, alienationFee: 400,
+    vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, alienationFee: 400, alienationDueDate: '2027-01-10',
     payments: [{ method: 'pix', amount: 6000 }, { method: 'promissory', amount: 3900 }],
   }, actor());
   assert.equal(Number(sale.alienationFee), 400);
@@ -45,15 +45,39 @@ test('taxa de alienação: fica gravada, entra no caixa e não mexe no preço ne
   const fee = (await txs(sale.id)).filter((t) => t.category === 'Taxa de alienação');
   assert.equal(fee.length, 1);
   assert.equal(Number(fee[0].amount), 400);
-  assert.equal(fee[0].paid, true);
+  assert.equal(fee[0].paid, false, 'a receber até o vencimento');
+  assert.equal(fee[0].date.toISOString().slice(0, 10), '2027-01-10');
   const docs = await sales.documents(shop.id, sale.id);
   assert.equal(docs.alienationFee, 400);
+  assert.equal(new Date(docs.alienationDueDate).toISOString().slice(0, 10), '2027-01-10');
+  assert.equal(docs.alienationPaid, false);
+});
+
+test('taxa de alienação sem vencimento é recusada', async () => {
+  const v = await moto('Fan 160');
+  await assert.rejects(sales.create(shop.id, owner.id, {
+    vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, alienationFee: 400,
+    payments: [{ method: 'pix', amount: 6000 }, { method: 'promissory', amount: 3900 }],
+  }, actor()), /vencimento/);
+});
+
+test('alienação já recebida continua recebida na edição e não pode mudar de valor', async () => {
+  const v = await moto('Start 160');
+  const base = { vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, alienationFee: 400, alienationDueDate: '2027-01-10',
+    payments: [{ method: 'pix', amount: 6000 }, { method: 'promissory', amount: 3900 }] };
+  const sale = await sales.create(shop.id, owner.id, base, actor());
+  await prisma.financialTransaction.updateMany({ where: { saleId: sale.id, category: 'Taxa de alienação' }, data: { paid: true, paidAt: new Date() } });
+  await sales.replace(shop.id, sale.id, owner.id, { ...base, price: 10000, payments: [{ method: 'pix', amount: 6100 }, { method: 'promissory', amount: 3900 }] }, actor());
+  const fee = (await txs(sale.id)).filter((t) => t.category === 'Taxa de alienação');
+  assert.equal(fee.length, 1);
+  assert.equal(fee[0].paid, true);
+  await assert.rejects(sales.replace(shop.id, sale.id, owner.id, { ...base, alienationFee: 500 }, actor()), /já foi recebida/);
 });
 
 test('taxa de alienação é ignorada em venda sem promissória', async () => {
   const v = await moto('Biz');
   const sale = await sales.create(shop.id, owner.id, {
-    vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, alienationFee: 400,
+    vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, alienationFee: 400, alienationDueDate: '2027-01-10',
     payments: [{ method: 'pix', amount: 9900 }],
   }, actor());
   assert.equal(Number(sale.alienationFee), 0);
@@ -63,13 +87,13 @@ test('taxa de alienação é ignorada em venda sem promissória', async () => {
 test('edição completa: mesmo contrato, valores, cliente, vendedor e pagamentos novos, sem lançamentos duplicados', async () => {
   const v = await moto('Pop 110');
   const sale = await sales.create(shop.id, owner.id, {
-    vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, alienationFee: 400,
+    vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, alienationFee: 400, alienationDueDate: '2027-01-10',
     payments: [{ method: 'pix', amount: 6000 }, { method: 'promissory', amount: 3900 }],
   }, actor());
   await notesFor(sale.id);
 
   const edited = await sales.replace(shop.id, sale.id, owner.id, {
-    vehicleId: v.id, customerId: cliente2.id, sellerId: seller2.id, price: 10500, cost: 7200, alienationFee: 450,
+    vehicleId: v.id, customerId: cliente2.id, sellerId: seller2.id, price: 10500, cost: 7200, alienationFee: 450, alienationDueDate: '2027-01-15',
     soldAt: '2026-12-03', notes: 'Placa por conta da loja',
     payments: [{ method: 'cash', amount: 6600 }, { method: 'promissory', amount: 3900 }],
     keepPromissoryNotes: true,

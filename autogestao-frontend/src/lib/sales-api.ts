@@ -60,8 +60,10 @@ export interface CreateSaleFullInput {
   warrantyCoverage?: string;
   transferInfo?: string;
   leadId?: string;
-  /** Taxa de alienação (venda com promissórias), paga à parte junto da entrada */
+  /** Taxa de alienação (venda com promissórias): vira uma promissória própria */
   alienationFee?: number;
+  /** Vencimento da promissória da alienação (AAAA-MM-DD) */
+  alienationDueDate?: string;
 }
 
 export interface SalePaymentItem {
@@ -105,7 +107,7 @@ export type SaleFull = Sale & {
   commissionRate?: number | string | null; commissionAmount?: number | string; commissionPaidAt?: string | null;
   warrantyDays?: number | null; warrantyCoverage?: string | null;
   deliveryChecklist?: Checklist | null;
-  alienationFee?: number | string; editedAt?: string | null;
+  alienationFee?: number | string; alienationDueDate?: string | null; editedAt?: string | null;
   vehicleId?: string; customerId?: string;
   transferInfo?: string | null;
 };

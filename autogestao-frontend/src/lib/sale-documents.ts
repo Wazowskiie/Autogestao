@@ -9,8 +9,10 @@ export interface SaleDocuments {
   /** Hora do registro da venda (vendas antigas não têm) */
   createdAt?: string | null;
   price: number;
-  /** Taxa de alienação (venda com promissórias), paga à parte junto da entrada */
+  /** Taxa de alienação (venda com promissórias): promissória própria */
   alienationFee?: number;
+  alienationDueDate?: string | null;
+  alienationPaid?: boolean;
   notes: string | null;
   transferInfo?: string | null;
   seller: string;
@@ -324,7 +326,8 @@ function contractPayLine(doc: SaleDocuments, p: SaleDocuments["payments"][number
     ? `<table class="dues">${Array.from({ length: Math.ceil(notes.length / 4) }, (_, r) => `<tr>${notes.slice(r * 4, r * 4 + 4).map((x) => `<td><b>${x.number}ª</b> ${shortDate(x.dueDate)} · ${brl(x.amount)}</td>`).join("")}</tr>`).join("")}</table>`
     : "";
   // Venda com promissórias: a taxa de alienação vai junto delas
-  const fee = p.method === "promissory" && (doc.alienationFee ?? 0) > 0 ? `<div style="margin-top:3px"><b>+ Taxa de alienação:</b> ${brl(doc.alienationFee!)}</div>` : "";
+  const fee = p.method === "promissory" && (doc.alienationFee ?? 0) > 0
+    ? `<div style="margin-top:3px"><b>+ Taxa de alienação:</b> ${brl(doc.alienationFee!)}${doc.alienationDueDate ? ` · promissória com vencimento em ${shortDate(doc.alienationDueDate)}` : ""}</div>` : "";
   return `<div class="pay">${head}${extra.length ? `<br><span class="words">${extra.join(" · ")}</span>` : ""}${grid}${fee}</div>`;
 }
 
@@ -461,6 +464,8 @@ function promissoryCover(doc: SaleDocuments) {
           <span>Contrato</span><b>${esc(doc.contractNumber)}</b>
           ${all.length ? `<span>Parcelas</span><b>${same ? `${all.length}x de ${brl(all[0].amount)}` : `${all.length} parcelas`}</b>` : ""}
           ${all.length ? `<span>Vencimentos</span><b>${shortDate(all[0].dueDate)}<br>a ${shortDate(all[all.length - 1].dueDate)}</b>` : ""}
+          ${(doc.alienationFee ?? 0) > 0 ? `<span>Alienação</span><b>${brl(doc.alienationFee!)}${doc.alienationDueDate ? `<br>vence ${shortDate(doc.alienationDueDate)}` : ""}</b>` : ""}
+          <span>Vendedor(a)</span><b>${esc(doc.seller)}</b>
         </div>
       </td>
       <td class="cv-body">
@@ -485,14 +490,20 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
   const s = doc.dealership, c = doc.customer;
   const notes = doc.promissoryNotes.filter((n) => !opts.onlyOpen || !n.paid);
   const issueDate = longDate(doc.soldAt);
+  // Promissória da taxa de alienação: vem logo depois da capa
+  const feeNote = (doc.alienationFee ?? 0) > 0
+    ? { id: "alienation", number: 0, total: 0, amount: doc.alienationFee!, dueDate: doc.alienationDueDate ?? doc.soldAt, paid: !!doc.alienationPaid, paidAt: null }
+    : null;
   const card = (n: SaleDocuments["promissoryNotes"][number]) => {
     const { d, m, y } = dateParts(n.dueDate);
+    const isFee = n.number === 0; // promissória da taxa de alienação
+    const label = isFee ? "Alienação" : `${n.number}/${n.total}`;
     return `
     <div class="np"><table class="np-wrap"><tr>
       <td class="np-stub">
         <div class="np-stub-title">CANHOTO</div>
         <div class="np-stub-store">${esc(s.name)}</div>
-        <div><span class="np-label">Parcela</span> <b>${n.number}/${n.total}</b></div>
+        <div><span class="np-label">${isFee ? "Referente" : "Parcela"}</span> <b>${isFee ? "Taxa de alienação" : label}</b></div>
         <div><span class="np-label">Vencimento</span><br><b>${shortDate(n.dueDate)}</b></div>
         <div><span class="np-label">Valor</span><br><b class="np-stub-value">${brl(n.amount)}</b></div>
         <div><span class="np-label">Cliente</span><br>${esc(c.name)}</div>
@@ -504,7 +515,7 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
       <td class="np-main">
       <div class="np-wm">${esc(s.name)}</div>
       <div class="np-head">
-        <div><span class="np-label">Nº</span> <b>${n.number}/${n.total}</b></div>
+        <div><span class="np-label">${isFee ? "" : "Nº"}</span> <b>${label}</b></div>
         <div class="np-title">NOTA PROMISSÓRIA<div class="np-store">${esc(s.name)}${s.cnpj ? ` · CNPJ ${esc(formatDoc(s.cnpj))}` : ""}</div></div>
         <div><span class="np-label">Vencimento</span> <b>${shortDate(n.dueDate)}</b></div>
         <div class="np-value">${brl(n.amount)}</div>
@@ -512,7 +523,7 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
       <p>Ao(s) <b>${d}</b> dia(s) do mês de <b>${MONTHS[m]}</b> do ano de <b>${y}</b>, pagarei por esta única via de <b>NOTA PROMISSÓRIA</b>
       a <b>${esc(s.name)}</b>, CNPJ ${fill(formatDoc(s.cnpj), 140)}, ou à sua ordem, a quantia de
       <b>${esc(moneyInWords(n.amount).toUpperCase())}</b>, em moeda corrente deste país.</p>
-      <p>Pagável em ${fill(cityState(s), 120)}. &nbsp; Referente ao contrato nº ${esc(doc.contractNumber)}.</p>
+      <p>Pagável em ${fill(cityState(s), 120)}. &nbsp; Referente ${isFee ? "à taxa de alienação do" : "ao"} contrato nº ${esc(doc.contractNumber)}.</p>
       <div class="np-foot">
         <div class="np-emit">
           <div><span class="np-label">Emitente:</span> ${esc(c.name)}</div>
@@ -534,7 +545,7 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
     </div>`;
   };
   return notes.length
-    ? `<div class="np-list">${promissoryCover(doc)}${notes.map(card).join("")}</div>`
+    ? `<div class="np-list">${promissoryCover(doc)}${feeNote && (!opts.onlyOpen || !feeNote.paid) ? card(feeNote) : ""}${notes.map(card).join("")}</div>`
     : `<p class="center" style="margin-top:40px">Esta venda não tem promissórias ${opts.onlyOpen ? "em aberto" : "cadastradas"}.</p>`;
 }
 
@@ -743,8 +754,7 @@ function receiptBody(doc: SaleDocuments, noWarranty = false) {
   const now = doc.payments.filter((p) => RECEIVED_NOW.includes(p.method));
   const later = doc.payments.filter((p) => !RECEIVED_NOW.includes(p.method));
   const tradeTotal = doc.tradeIns.reduce((a, t) => a + t.value, 0);
-  // A taxa de alienação é paga junto da entrada, então entra no total recebido
-  const received = now.reduce((a, p) => a + p.amount, 0) + tradeTotal + (doc.alienationFee ?? 0);
+  const received = now.reduce((a, p) => a + p.amount, 0) + tradeTotal;
   return `
   ${head(doc, `RECIBO DE VENDA${noWarranty ? " – SEM GARANTIA" : ""}`, "")}
   <p class="center" style="font-size:18px;font-weight:bold;margin:10px 0 16px">${brl(received)}</p>
@@ -753,10 +763,10 @@ function receiptBody(doc: SaleDocuments, noWarranty = false) {
     <tr><th>Forma</th><th style="width:28%">Valor</th></tr>
     ${now.map((p) => `<tr><td>${esc(paymentName(p))}</td><td>${brl(p.amount)}</td></tr>`).join("")}
     ${doc.tradeIns.map((t) => `<tr><td>Veículo na troca: ${esc(`${t.brand} ${t.model} ${t.year}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""}${tradeDebtsText(t)}</td><td>${brl(t.value)}</td></tr>`).join("")}
-    ${(doc.alienationFee ?? 0) > 0 ? `<tr><td>Taxa de alienação</td><td>${brl(doc.alienationFee!)}</td></tr>` : ""}
     <tr><th>Total recebido</th><th>${brl(received)}</th></tr>
   </table>
   ${later.length ? `<p>Restante do preço total de ${brl(doc.price)}: ${later.map((p) => `${esc(paymentName(p))} de ${brl(p.amount)}`).join("; ")}, a ser recebido conforme o contrato.</p>` : `<p>Com este pagamento, o preço total de ${brl(doc.price)} está quitado.</p>`}
+  ${(doc.alienationFee ?? 0) > 0 ? `<p>Taxa de alienação de ${brl(doc.alienationFee!)} em nota promissória${doc.alienationDueDate ? ` com vencimento em ${shortDate(doc.alienationDueDate)}` : ""}.</p>` : ""}
   ${noWarranty ? `<p><b>Veículo vendido na modalidade REPASSE, no estado em que se encontra, SEM GARANTIA da loja.</b> O comprador declara que vistoriou o veículo e que está ciente e de acordo com a não garantia.</p>` : ""}
   <p>Para clareza, firmamos o presente recibo.</p>
   ${placeDate(doc)}
