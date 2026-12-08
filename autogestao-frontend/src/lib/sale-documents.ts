@@ -23,6 +23,8 @@ export interface SaleDocuments {
   checklist?: Record<string, { done: boolean; at: string | null } | undefined>;
   dealership: {
     name: string; cnpj: string | null; phone: string | null; logoUrl: string | null;
+    /** Cor da loja (Configurações): usada nos detalhes do contrato */
+    primaryColor?: string | null;
     street: string | null; number: string | null; district: string | null; zip: string | null;
     city: string | null; state: string | null;
   };
@@ -99,7 +101,9 @@ function storeAddress(s: SaleDocuments["dealership"]) {
   return parts.join(" – ");
 }
 const cityState = (s: SaleDocuments["dealership"]) => (s.city ? `${s.city}${s.state ? `/${s.state}` : ""}` : "");
-const modelName = (v: { model: string; version: string | null }) => `${v.model}${v.version ? ` ${v.version}` : ""}`;
+// Não repete a versão quando ela já está no nome do modelo ("CB300F TWISTER ABS" + "ABS")
+const modelName = (v: { model: string; version: string | null }) =>
+  `${v.model}${v.version && !v.model.toUpperCase().includes(v.version.trim().toUpperCase()) ? ` ${v.version}` : ""}`;
 const yearFabMod = (v: { year: number; manufactureYear: number | null }) => `${v.manufactureYear ?? v.year}/${v.year}`;
 
 // ---------------- Valor por extenso ----------------
@@ -243,120 +247,178 @@ ${autoPrint ? `<script>window.addEventListener("load",function(){setTimeout(func
 
 // ---------------- Contrato de venda (modelo da loja) ----------------
 
-/** Uma forma de pagamento no formato do contrato da loja */
-function contractPaymentBlock(doc: SaleDocuments, p: SaleDocuments["payments"][number]) {
-  const notes = doc.promissoryNotes;
-  const lines: string[] = [];
-  let title = `${esc(PAYMENT_NAMES[p.method] ?? p.method)}${p.bank ? ` – ${esc(p.bank)}` : ""} ${brl(p.amount)}`;
-  let total: number | null = null;
-  if (p.method === "card_credit" && p.installments && p.installments > 1) {
-    const per = p.installmentAmount ?? Math.round((p.amount / p.installments) * 100) / 100;
-    title += ` em ${p.installments} parcelas de ${brl(per)}`;
-    if (p.installmentAmount) total = Math.round(p.installmentAmount * p.installments * 100) / 100;
-  }
-  if (p.method === "promissory" && notes.length) {
-    title += ` em ${notes.length} parcela(s)`;
-    total = notes.reduce((a, n) => a + n.amount, 0);
-  }
-  lines.push(title);
-  lines.push(`Data: ${shortDate(p.paymentDate ?? doc.soldAt)}`);
-  const desc = [total !== null ? `TOTAL DE ${num2(total)}` : null, p.notes ? esc(p.notes) : null].filter(Boolean).join(" – ");
-  if (desc) lines.push(`Descrição: ${desc}`);
-  if (p.method === "promissory" && notes.length) {
-    lines.push(`Vencimentos: ${notes.map((n) => `${n.number}ª ${shortDate(n.dueDate)} (${brl(n.amount)})`).join("; ")}`);
-  }
-  return `<p style="margin-bottom:10px">${lines.join("<br>")}</p>`;
-}
-
 type ContractVariant = "default" | "noWarranty" | "photos";
 
-function contractBody(doc: SaleDocuments, variant: ContractVariant) {
+/** Cor da loja (hex) ou o azul padrão; e a mesma cor bem clarinha, para fundos */
+function brandColors(s: SaleDocuments["dealership"]) {
+  const raw = (s.primaryColor ?? "").trim();
+  const hex = /^#([0-9a-f]{6})$/i.test(raw) ? raw : /^#([0-9a-f]{3})$/i.test(raw) ? `#${raw.slice(1).split("").map((c) => c + c).join("")}` : "#185FA5";
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return { main: hex, soft: `rgba(${r},${g},${b},0.08)`, line: `rgba(${r},${g},${b},0.35)` };
+}
+
+/** Visual do contrato: títulos com barra de cor, quadros leves (pouca tinta e legível em preto e branco) */
+function contractCss(s: SaleDocuments["dealership"]) {
+  const c = brandColors(s);
+  return `
+  @page { size: A4; margin: 10mm 12mm; }
+  .ct { font-family: Arial, Helvetica, sans-serif; font-size: 11px; line-height: 1.38; color: #1f2937; }
+  .ct p { margin: 0 0 6px; }
+  .ct table { margin: 0; }
+  .ct td, .ct th { border: 0; padding: 0; font-size: 11px; }
+  .ct .top { border-bottom: 3px solid ${c.main}; padding-bottom: 6px; margin-bottom: 8px; }
+  .ct .top td { vertical-align: middle; }
+  .ct .store-name { font-size: 20px; font-weight: bold; color: ${c.main}; }
+  .ct .store-sub { font-size: 10px; color: #6b7280; }
+  .ct .meta { text-align: right; font-size: 11px; color: #4b5563; line-height: 1.6; }
+  .ct .meta b { color: #111827; font-size: 13px; }
+  .ct h1 { font-size: 16px; letter-spacing: .6px; margin: 2px 0 2px; color: #111827; }
+  .ct .intro { text-align: center; color: #4b5563; margin-bottom: 6px; font-size: 10.5px; }
+  .ct .sec { margin: 0 0 5px; break-inside: avoid; page-break-inside: avoid; }
+  .ct h2.ct-h { font-size: 11.5px; text-transform: uppercase; letter-spacing: .4px; color: #111827; margin: 0 0 4px;
+    padding: 3px 8px; border-left: 4px solid ${c.main}; background: ${c.soft}; }
+  .ct h2.ct-h .n { color: ${c.main}; margin-right: 4px; }
+  .ct .parties td.party { width: 49%; vertical-align: top; border: 1px solid ${c.line}; border-radius: 6px; padding: 6px 10px; }
+  .ct .parties td.gap { width: 2%; }
+  .ct .party-h { font-size: 10.5px; font-weight: bold; letter-spacing: .5px; color: ${c.main}; margin-bottom: 4px; }
+  .ct .grid td { padding: 1px 8px; border-bottom: 1px solid #eef0f3; }
+  .ct .grid td.k { color: #6b7280; width: 17%; white-space: nowrap; }
+  .ct .grid td.v { font-weight: bold; width: 33%; }
+  .ct .price td { vertical-align: top; }
+  .ct .price .big { font-size: 22px; font-weight: bold; color: ${c.main}; line-height: 1.2; }
+  .ct .price .words { color: #6b7280; font-size: 10.5px; }
+  .ct .price td.split { border-left: 1px solid #e5e7eb; padding-left: 12px; }
+  .ct .pay { margin: 0 0 5px; padding-left: 10px; border-left: 2px solid ${c.line}; }
+  .ct table.dues { margin-top: 3px; }
+  .ct table.dues td { font-size: 10px; padding: 1px 6px 1px 0; color: #374151; white-space: nowrap; }
+  .ct .clause p { text-align: justify; font-size: 10.3px; line-height: 1.32; margin-bottom: 2px; }
+  .ct .when { margin: 6px 0 0; }
+  .ct .closing { break-inside: avoid; page-break-inside: avoid; }
+  .ct table.signs { margin-top: 22px; }
+  .ct table.signs td { padding: 0; }
+  .ct .sign-line { font-size: 11px; }
+  .ct .sign-line b { font-size: 12px; }
+  .ct .end { border-top: 3px solid ${c.main}; margin-top: 4px; }
+  .ct .tradebox td, .ct .tradebox th { border: 1px solid #e5e7eb; padding: 3px 6px; font-size: 11px; }
+  .ct .tradebox th { background: #f9fafb; color: #4b5563; }`;
+}
+
+/** Uma forma de pagamento no contrato novo: nome em destaque e, nas promissórias, os vencimentos em grade */
+function contractPayLine(doc: SaleDocuments, p: SaleDocuments["payments"][number]) {
+  const notes = p.method === "promissory" ? doc.promissoryNotes : [];
+  let head = `<b>${esc(PAYMENT_NAMES[p.method] ?? p.method)}${p.bank ? ` – ${esc(p.bank)}` : ""}:</b> ${brl(p.amount)}`;
+  const extra: string[] = [];
+  if (p.method === "card_credit" && p.installments && p.installments > 1) {
+    const per = p.installmentAmount ?? Math.round((p.amount / p.installments) * 100) / 100;
+    head += ` em ${p.installments}x de ${brl(per)}`;
+    if (p.installmentAmount) extra.push(`Total no cartão: ${brl(Math.round(p.installmentAmount * p.installments * 100) / 100)}`);
+  }
+  if (notes.length) {
+    const total = notes.reduce((a, x) => a + x.amount, 0);
+    head += ` em ${notes.length} parcela(s) · total com juros ${brl(total)}`;
+  } else {
+    extra.push(`Data: ${shortDate(p.paymentDate ?? doc.soldAt)}`);
+  }
+  if (p.notes) extra.push(esc(p.notes));
+  const grid = notes.length
+    ? `<table class="dues">${Array.from({ length: Math.ceil(notes.length / 4) }, (_, r) => `<tr>${notes.slice(r * 4, r * 4 + 4).map((x) => `<td><b>${x.number}ª</b> ${shortDate(x.dueDate)} · ${brl(x.amount)}</td>`).join("")}</tr>`).join("")}</table>`
+    : "";
+  return `<div class="pay">${head}${extra.length ? `<br><span class="words">${extra.join(" · ")}</span>` : ""}${grid}</div>`;
+}
+
+function contractBody(doc: SaleDocuments, variant: ContractVariant): [string, string] {
   const s = doc.dealership, c = doc.customer, v = doc.vehicle;
   const hour = timeOf(doc.createdAt);
-  const field = (label: string, value: string) => `<tr><td>${label}:</td><td>${value}</td></tr>`;
-  const extraClauses: string[] = [];
+  const { d, m, y } = dateParts(doc.soldAt);
+  const place = cityState(s);
+  let n = 0;
+  const sec = (title: string, inner: string, numbered = true) =>
+    `<div class="sec${numbered ? " clause" : ""}"><h2 class="ct-h">${numbered ? `<span class="n">${++n}.</span>` : ""}${title}</h2>${inner}</div>`;
+  const kv = (k: string, val: string) => `<td class="k">${k}</td><td class="v">${val}</td>`;
+
+  // As cláusulas são montadas na hora de entrar no texto, para a numeração seguir a ordem das seções
+  const clauses = (): string[] => {
+  const list: string[] = [
+    sec("Da responsabilidade civil e criminal", `<p>A partir desta data e hora, o COMPRADOR se responsabiliza por quaisquer danos, seja no âmbito civil ou criminal, decorrente da utilização do veículo ora adquirido, inclusive multas e pontuações na CNH decorrentes de tais infrações, sejam elas de âmbito Municipal, Estadual e ou Federal, bem como, fica responsável também, nos mesmos termos acima, até a presente data e hora, por eventual veículo dado na compra do objeto do presente, respondendo ainda o comprador, pela evicção e eventuais vícios redibitórios do mesmo.</p>`),
+    sec("Infrações e multas", `<p>A Loja não se responsabiliza, por identificar e informar as multas nos veículos e motocicletas, essa responsabilidade é inteiramente do proprietário comprador, verificar o registro de autuação de multas, para indicar o condutor infrator. Caso ocorrendo registros e não seja indicado o condutor, a multa será duplicada por os órgãos do SENATRAN (DETRAN, DNIT, AMC, PRF e ÓRGÃOS MUNICIPAIS).</p>`),
+    sec("Da transferência do bem", `<p>O comprador se compromete em custear todas as taxas de cartório e DETRAN após a quitação da mesma.</p>`),
+    sec("Lei Geral de Proteção de Dados", `<p>A empresa VENDEDORA em questão, está em conformidade com a Lei 13.709/2018 – LGPD, protegendo os direitos fundamentais de liberdade e de privacidade e o livre desenvolvimento da personalidade da pessoa natural no que diz respeito às operações realizadas com os dados pessoais armazenados de forma física ou digital ora fornecidos para o fim de elaborar este documento e realizar os trâmites necessários para a perfeita prestação de serviços contratada em questão. Em respeito ao artigo 7º, inciso I e artigo 8º, § 1º da aludida Lei, tais dados serão utilizados somente, e tão somente, com a finalidade de manutenção necessária para este contrato, estando o titular autorizando e dando sua ciência de fornecimento para este fim específico.</p>`),
+    sec("Da desistência", `<p>Em caso de desistência de ambas as partes nos primeiros trinta dias após a compra, haverá uma perca de 20% do valor total do bem, após os trintas dias será feito um cálculo em cima do prazo em que o cliente está com o veículos. Obs: Em casos de devolução, a empresa tem até 30 dias a contar da desistência para fazer o estorno do valor. Somente será concordado a devolução mediante a entrega do veículo a empresa.</p>`),
+  ];
   if (variant === "noWarranty") {
-    extraClauses.push(`<h2>6ª CLÁUSULA – DA NÃO GARANTIA</h2>
-  <p>O veículo objeto deste contrato é vendido na modalidade REPASSE, no estado em que se encontra, SEM GARANTIA da loja e sem checklist de entrega. O COMPRADOR declara que vistoriou o veículo, que o adquire ciente e de acordo com o seu estado de conservação e funcionamento, e que concorda integralmente com a não garantia da loja.</p>`);
+    list.push(sec("Da não garantia", `<p>O veículo objeto deste contrato é vendido na modalidade REPASSE, no estado em que se encontra, SEM GARANTIA da loja e sem checklist de entrega. O COMPRADOR declara que vistoriou o veículo, que o adquire ciente e de acordo com o seu estado de conservação e funcionamento, e que concorda integralmente com a não garantia da loja.</p>`));
   } else if (doc.warrantyDays) {
-    extraClauses.push(`<h2>6ª CLÁUSULA – DA GARANTIA</h2>
-  <p>A VENDEDORA concede garantia de ${doc.warrantyDays} (${integerWords(doc.warrantyDays)}) dias, de ${shortDate(doc.soldAt)} até ${shortDate(plusDays(doc.soldAt, doc.warrantyDays))}, cobrindo: ${esc(doc.warrantyCoverage || "defeitos de funcionamento")}, nas condições do Certificado de Garantia que acompanha este contrato.</p>`);
+    list.push(sec("Da garantia", `<p>A VENDEDORA concede garantia de ${doc.warrantyDays} (${integerWords(doc.warrantyDays)}) dias, de ${shortDate(doc.soldAt)} até ${shortDate(plusDays(doc.soldAt, doc.warrantyDays))}, cobrindo: ${esc(doc.warrantyCoverage || "defeitos de funcionamento")}, nas condições do Certificado de Garantia que acompanha este contrato.</p>`));
   }
+  return list;
+  };
+
+  // Formas de pagamento, uma por bloco
+  const payLines = [
+    ...doc.tradeIns.map((t) => `<div class="pay"><b>Veículo na troca:</b> ${esc(`${t.brand} ${modelName(t)} ${yearFabMod(t)}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""} – <b>${brl(t.value)}</b>${tradeDebtsText(t)}</div>`),
+    ...doc.payments.map((p) => contractPayLine(doc, p)),
+    ...((doc.alienationFee ?? 0) > 0 ? [`<div class="pay"><b>Taxa de alienação:</b> ${brl(doc.alienationFee!)}, paga à vista, à parte do preço do veículo</div>`] : []),
+  ];
+
   const photos = (v.photos ?? []).slice(0, 6);
+  const body = `<div class="ct">
+  ${canceledBanner(doc)}
+  <table class="top"><tr>
+    <td>${s.logoUrl ? `<img src="${esc(s.logoUrl)}" style="max-height:58px;max-width:220px" alt="">` : `<div class="store-name">${esc(s.name)}</div>`}
+      ${s.phone || place ? `<div class="store-sub">${[place, s.phone ? formatPhone(s.phone) : null].filter(Boolean).map((x) => esc(x)).join(" · ")}</div>` : ""}</td>
+    <td class="meta"><b>Contrato nº ${esc(doc.contractNumber)}</b><br>${place ? `${esc(place)}, ` : ""}${longDate(doc.soldAt)}${hour ? ` às ${esc(hour)}` : ""}<br>Vendedor(a): ${esc(doc.seller)}</td>
+  </tr></table>
 
-  return `
-  ${logo(s)}${canceledBanner(doc)}
-  <h1>CONTRATO DE COMPRA E VENDA</h1>
-  <p class="center muted">Contrato nº ${esc(doc.contractNumber)}</p>
+  <h1 class="center">CONTRATO DE COMPRA E VENDA</h1>
+  <p class="intro">Pelo presente instrumento particular, as partes abaixo qualificadas resolvem celebrar o presente Contrato de Compra e Venda de veículo, na forma e termos a seguir expostos:</p>
 
-  <h2>VENDEDOR:</h2>
-  <p>${esc(s.name)}, pessoa jurídica de direito privado, inscrita no CNPJ ${fill(formatDoc(s.cnpj), 150)}, com sede em ${fill(cityState(s), 120)}, na ${fill(s.street, 200)}, nº ${fill(s.number, 50)} bairro ${fill(s.district, 120)}.</p>
+  <table class="parties sec"><tr>
+    <td class="party"><div class="party-h">VENDEDOR</div>
+      <b>${esc(s.name)}</b>, pessoa jurídica de direito privado, inscrita no CNPJ ${fill(formatDoc(s.cnpj), 150)}, com sede em ${fill(place, 120)}, na ${fill(s.street, 180)}, nº ${fill(s.number, 50)}, bairro ${fill(s.district, 120)}.</td>
+    <td class="gap"></td>
+    <td class="party"><div class="party-h">COMPRADOR</div>
+      <b>${esc(c.name)}</b>, RG/IE nº ${fill(c.rg, 110)}, inscrito(a) no CPF/CNPJ sob o nº ${fill(formatDoc(c.document), 130)}, com endereço em ${fill(c.address, 260)}, telefone ${fill(formatPhone(c.phone), 110)}.</td>
+  </tr></table>
 
-  <h2>COMPRADOR:</h2>
-  <p>${esc(c.name)} RG/IE nº. ${fill(c.rg, 110)} e inscrito no CPF/CNPJ sob o nº. ${fill(formatDoc(c.document), 130)}, com endereço em ${fill(c.address, 300)}, telefone: ${fill(formatPhone(c.phone), 110)}.</p>
+  ${sec("Do objeto", `<p>O presente contrato tem por objeto a compra e venda do(a) ${vehicleKind(v.type)} abaixo descrito(a):</p>
+    <table class="grid">
+      <tr>${kv("Marca", esc(v.brand.toUpperCase()))}${kv("Ano fab./mod.", yearFabMod(v))}</tr>
+      <tr>${kv("Modelo", esc(modelName(v).toUpperCase()))}${kv("Km", v.km ? v.km.toLocaleString("pt-BR") : blank(80))}</tr>
+      <tr>${kv("Cor", fill(v.color?.toUpperCase(), 100))}${kv("Placa", fill(formatPlate(v.plate), 100))}</tr>
+      <tr>${kv("Combustível", fill(fuelName(v.fuel), 100))}${kv("Renavam", fill(v.renavam, 120))}</tr>
+      <tr>${kv("Data da venda", shortDate(doc.soldAt))}${kv("Chassi", fill(v.chassis, 160))}</tr>
+    </table>
+    ${doc.tradeIns.length ? `<p style="margin-top:8px"><b>Veículo(s) recebido(s) na troca:</b></p>${doc.tradeIns.map((t) => vehicleTable(t).replace("<table>", '<table class="tradebox">')).join("")}` : ""}`)}
 
-  <p>As partes acima referidas e qualificadas resolvem entabular a presente compra e venda na forma e termos a seguir expostos:</p>
+  ${doc.notes ? sec("Observações da venda", `<p>${esc(doc.notes).replace(/\n/g, "<br>")}</p>`) : ""}
 
-  <h2>DO OBJETO</h2>
-  <table class="fields">
-    ${field("Marca", esc(v.brand.toUpperCase()))}
-    ${field("Modelo", esc(modelName(v).toUpperCase()))}
-    ${field("Cor", fill(v.color?.toUpperCase(), 100))}
-    ${field("Combustível", fill(fuelName(v.fuel), 100))}
-    ${field("Vendedor", esc(doc.seller.toUpperCase()))}
-    ${field("Data da venda", shortDate(doc.soldAt))}
-    ${field("Ano Fab/Mod", yearFabMod(v))}
-    ${field("Km", v.km ? v.km.toLocaleString("pt-BR") : blank(80))}
-    ${field("Placa", fill(formatPlate(v.plate), 100))}
-    ${field("Renavam", fill(v.renavam, 120))}
-    ${field("Chassi", fill(v.chassis, 160))}
-    ${field("Hora", fill(hour, 80))}
-  </table>
-  ${doc.tradeIns.length ? `<p><b>Veículo(s) recebido(s) na troca:</b></p>${doc.tradeIns.map((t) => vehicleTable(t)).join("")}` : ""}
+  ${sec("Do preço e forma de pagamento", `<table class="price"><tr>
+      <td style="width:38%"><div class="words">Valor da venda</div><div class="big">${brl(doc.price)}</div><div class="words">(${moneyInWords(doc.price)})</div></td>
+      <td class="split"><div class="words" style="margin-bottom:4px">O pagamento se dará da seguinte forma:</div>${payLines.join("")}</td>
+    </tr></table>`)}
 
-  ${doc.notes ? `<h2>OBSERVAÇÕES DE VENDA</h2><p>${esc(doc.notes).replace(/\n/g, "<br>")}</p>` : ""}
+  ${sec("Da documentação", `<p>Dados da transferência: ${fill(doc.transferInfo, 200)}</p>`)}
 
-  <h2>DO PREÇO E FORMA DE PAGAMENTO</h2>
-  <p>${brl(doc.price)} valor da venda</p>
-  <p>O pagamento se dará da seguinte forma:</p>
-  ${doc.tradeIns.map((t) => `<p style="margin-bottom:10px">Veículo na troca ${esc(`${t.brand} ${modelName(t)} ${yearFabMod(t)}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""} ${brl(t.value)}${tradeDebtsText(t)}<br>Data: ${shortDate(doc.soldAt)}</p>`).join("")}
-  ${(doc.alienationFee ?? 0) > 0 ? `<p style="margin-bottom:10px">Taxa de alienação ${brl(doc.alienationFee!)}, paga à vista, à parte do preço do veículo<br>Data: ${shortDate(doc.soldAt)}</p>` : ""}
-  ${doc.payments.map((p) => contractPaymentBlock(doc, p)).join("")}
+  ${clauses().join("")}
 
-  <h2>DOCUMENTAÇÃO</h2>
-  <p>Dados da transferencia: ${fill(doc.transferInfo, 200)}</p>
-
-  <h2>1ª CLÁUSULA - DA RESPONSABILIDADE CIVIL E CRIMINAL</h2>
-  <p>A partir desta data e hora, o COMPRADOR se responsabiliza por quaisquer danos, seja no âmbito civil ou criminal, decorrente da utilização do veículo ora adquirido, inclusive multas e pontuações na CNH decorrentes de tais infrações, sejam elas de âmbito Municipal, Estadual e ou Federal, bem como, fica responsável também, nos mesmos termos acima, até a presente data e hora , por eventual veículo dado na compra do objeto do presente, respondendo ainda o comprador, pela evicção e eventuais vícios redibitórios do mesmo.</p>
-
-  <h2>2ª CLÁUSULA - INFRAÇÕES E MULTAS</h2>
-  <p>A Loja não se responsabiliza, por identificar e informar as multas nos veículos e motocicletas, essa responsabilidade é inteiramente do proprietário comprador, verificar o registro de autuação de multas, para indicar o condutor infrator . Caso ocorrendo registros e não seja indicado o condutor , a multa será duplicada por os órgãos do SENATRAN (DETRAN,DNIT, AMC,PRF e ORGÃOS MUNICIPAIS).</p>
-
-  <h2>3ª CLÁUSULA – DA TRANSFERÊNCIA DO BEM</h2>
-  <p>O comprador se compromete em custear todas as taxas de cartório e DETRAN após a quitação da mesma.</p>
-
-  <h2>4ª CLÁUSULA - LEI GERAL DE PROTEÇÃO DE DADOS</h2>
-  <p>A empresa VENDEDORA em questão, está em conformidade com a Lei 13.709/2018 – LGPD, protegendo os direitos fundamentais de liberdade e de privacidade e o livre desenvolvimento da personalidade da pessoa natural no que diz respeito às operações realizadas com os dados pessoais armazenados de forma física ou digital ora fornecidos para o fim de elaborar este documento e realizar os trâmites necessários para a perfeita prestação de serviços contratada em questão. Em respeito ao artigo 7º, inciso I e artigo 8º, § 1º da aludida Lei, tais dados serão utilizados somente, e tão somente, com a finalidade de manutenção necessária para este contrato, estando o titular autorizando e dando sua ciência de fornecimento para este fim específico;</p>
-
-  <h2>5ª CLÁUSULA – DA DESISTÊNCIA</h2>
-  <p>Em caso de desistência de ambas as partes nos primeiros trinta dias após a compra, haverá uma perca de 20% do valor total do bem, após os trintas dias será feito um cálculo em cima do prazo em que o cliente está com o veículos. Obs: Em casos de devolução, a empresa tem até 30 dias a contar da desistência para fazer o estorno do valor. Somente será concordado a devolução mediante a entrega do veículo a empresa.</p>
-  ${extraClauses.join("")}
-
-  <p style="margin-top:18px">Dia ${dateParts(doc.soldAt).d} de ${cap(MONTHS[dateParts(doc.soldAt).m])} de ${dateParts(doc.soldAt).y}.</p>
-
-  <table class="signs" style="width:60%">
-    <tr><td class="sign-cell"><div class="sign-line">${esc(c.name)}<br>${fill(formatDoc(c.document), 120)}</div></td></tr>
-    <tr><td class="sign-cell"><div class="sign-line">${esc(s.name)}<br>${fill(formatDoc(s.cnpj), 140)}</div></td></tr>
-  </table>
+  <div class="closing">
+  <p class="when">${place ? `${esc(place)}, ` : ""}${d} de ${MONTHS[m]} de ${y}.</p>
+  ${signs(
+    [`<b>${esc(s.name)}</b>`, `${s.cnpj ? `CNPJ ${esc(formatDoc(s.cnpj))}<br>` : ""}VENDEDOR`],
+    [`<b>${esc(c.name)}</b>`, `${c.document ? `${docLabel(c.document)} ${esc(formatDoc(c.document))}<br>` : ""}COMPRADOR(A)`],
+  )}
+  <div class="end"></div>
+  </div>
   ${variant === "photos" ? `
   <div class="page-break"></div>
-  <h2>FOTOS DO VEÍCULO NA DATA DA VENDA</h2>
-  <p class="muted">${esc(`${v.brand} ${modelName(v)}`)} – placa ${fill(formatPlate(v.plate), 90)} – contrato nº ${esc(doc.contractNumber)}</p>
+  ${sec("Fotos do veículo na data da venda", `<p class="muted">${esc(`${v.brand} ${modelName(v)}`)} – placa ${fill(formatPlate(v.plate), 90)} – contrato nº ${esc(doc.contractNumber)}</p>
   ${photos.length
     ? `<table class="photos">${Array.from({ length: Math.ceil(photos.length / 2) }, (_, i) => `<tr>${photos.slice(i * 2, i * 2 + 2).map((u) => `<td><img src="${esc(u)}" alt=""></td>`).join("")}</tr>`).join("")}</table>`
     : `<p>Este veículo ainda não tem fotos cadastradas. Adicione em Estoque → Dados do veículo → Mídias.</p>`}
-  <p style="margin-top:12px">As partes declaram que as fotos acima retratam o estado do veículo no momento da venda.</p>
-  ${signs(buyerSign(c), storeSign(s))}` : ""}`;
+  <p style="margin-top:12px">As partes declaram que as fotos acima retratam o estado do veículo no momento da venda.</p>`, false)}
+  ${signs(buyerSign(c), storeSign(s))}` : ""}
+  </div>`;
+  return [body, contractCss(s)];
 }
 
 // ---------------- Promissórias e duplicatas ----------------
@@ -385,10 +447,24 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
   const card = (n: SaleDocuments["promissoryNotes"][number]) => {
     const { d, m, y } = dateParts(n.dueDate);
     return `
-    <div class="np">
+    <div class="np"><table class="np-wrap"><tr>
+      <td class="np-stub">
+        <div class="np-stub-title">CANHOTO</div>
+        <div class="np-stub-store">${esc(s.name)}</div>
+        <div><span class="np-label">Parcela</span> <b>${n.number}/${n.total}</b></div>
+        <div><span class="np-label">Vencimento</span><br><b>${shortDate(n.dueDate)}</b></div>
+        <div><span class="np-label">Valor</span><br><b class="np-stub-value">${brl(n.amount)}</b></div>
+        <div><span class="np-label">Cliente</span><br>${esc(c.name)}</div>
+        <div><span class="np-label">Contrato</span> ${esc(doc.contractNumber)}</div>
+        <div class="np-stub-paid"><span class="np-label">Pago em</span> ____/____/______</div>
+        <div class="np-stub-sign">Visto</div>
+      </td>
+      <td class="np-cut"><span>✂</span></td>
+      <td class="np-main">
+      <div class="np-wm">${esc(s.name)}</div>
       <div class="np-head">
         <div><span class="np-label">Nº</span> <b>${n.number}/${n.total}</b></div>
-        <div class="np-title">NOTA PROMISSÓRIA</div>
+        <div class="np-title">NOTA PROMISSÓRIA<div class="np-store">${esc(s.name)}${s.cnpj ? ` · CNPJ ${esc(formatDoc(s.cnpj))}` : ""}</div></div>
         <div><span class="np-label">Vencimento</span> <b>${shortDate(n.dueDate)}</b></div>
         <div class="np-value">${brl(n.amount)}</div>
       </div>
@@ -408,16 +484,60 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
       <div class="np-foot np-aval">
         <div class="np-emit">
           <div><span class="np-label">Avalista:</span> ${blank(230)}</div>
-          <div><span class="np-label">CPF:</span> ${blank(130)} &nbsp; <span class="np-label">Endereço:</span> ${blank(150)}</div>
+          <div style="white-space:nowrap"><span class="np-label">CPF:</span> ${blank(80)} &nbsp; <span class="np-label">Endereço:</span> ${blank(90)}</div>
         </div>
         <div class="np-sign"><div>Assinatura do avalista (opcional)</div></div>
       </div>
+      </td></tr></table>
       ${n.paid ? `<div class="np-paid">PAGA${n.paidAt ? ` em ${shortDate(n.paidAt)}` : ""}</div>` : ""}
     </div>`;
   };
   return notes.length
     ? notes.map(card).join("")
     : `<p class="center" style="margin-top:40px">Esta venda não tem promissórias ${opts.onlyOpen ? "em aberto" : "cadastradas"}.</p>`;
+}
+
+/** Promissórias com a cor da loja, no mesmo estilo do contrato (texto da nota não muda) */
+function npCss(s: SaleDocuments["dealership"]) {
+  const c = brandColors(s);
+  return `${NP_CSS}
+  .np { font-family: Arial, Helvetica, sans-serif; border: 1px solid ${c.line}; border-top: 4px solid ${c.main}; border-radius: 6px; padding: 10px 14px; }
+  .np p { font-size: 11.5px; line-height: 1.5; }
+  .np-head { border-bottom: 1px solid #e5e7eb; }
+  .np-title { color: ${c.main}; font-size: 15px; letter-spacing: 1.5px; }
+  .np-store { font-size: 10px; color: #6b7280; font-weight: normal; letter-spacing: 0; }
+  .np-value { border: 1.5px solid ${c.main}; color: ${c.main}; border-radius: 4px; background: ${c.soft}; }
+  .np-label { color: #6b7280; }
+  .np-sign div { border-top-color: #374151; }
+  /* Canhoto: fica com a loja, destacado na linha pontilhada */
+  .np { padding: 0; overflow: hidden; min-height: 0; }
+  /* a tabela ocupa a nota inteira, para o canhoto ir até embaixo */
+  table.np-wrap { width: 100%; height: 81mm; border-collapse: collapse; margin: 0; table-layout: fixed; }
+  table.np-wrap td { border: 0; padding: 0; vertical-align: top; }
+  table.np-wrap td.np-stub { width: 36mm; padding: 8px 8px 6px 10px; background: ${c.soft}; font-size: 9.5px; line-height: 1.3; color: #1f2937; }
+  td.np-stub > div { margin-bottom: 3px; }
+  .np-stub-title { font-weight: bold; letter-spacing: 1.5px; color: ${c.main}; font-size: 10px; }
+  .np-stub-store { font-weight: bold; font-size: 10.5px; }
+  .np-stub-value { color: ${c.main}; font-size: 12px; }
+  .np-stub-paid { margin-top: 6px; }
+  .np-stub-sign { border-top: 1px solid #6b7280; margin-top: 12px; padding-top: 2px; text-align: center; color: #6b7280; }
+  td.np-cut { width: 12px; border-left: 1.5px dashed #9ca3af; position: relative; }
+  td.np-cut span { position: absolute; top: 4px; left: -8px; font-size: 13px; color: #6b7280; background: #fff; line-height: 1; }
+  table.np-wrap td.np-main { position: relative; padding: 10px 12px 8px 8px; overflow: hidden; }
+  td.np-main .np-head { gap: 10px; }
+  td.np-main .np-value { white-space: nowrap; }
+  td.np-main .blank { max-width: 100%; }
+  td.np-main p { margin: 0 0 5px; line-height: 1.42; }
+  td.np-main .np-head { padding-bottom: 4px; margin-bottom: 6px; }
+  td.np-main .np-emit { line-height: 1.5; }
+  td.np-main .np-foot { margin-top: 4px; }
+  td.np-main .np-sign div { margin-top: 26px; }
+  td.np-main .np-aval { padding-top: 4px; }
+  td.np-main .np-aval .np-sign div { margin-top: 18px; }
+  /* Nome da loja bem clarinho no fundo da nota */
+  .np-wm { position: absolute; left: 0; right: 0; top: 42%; text-align: center; transform: rotate(-12deg); font-size: 42px; font-weight: bold;
+    letter-spacing: 3px; color: ${c.main}; opacity: 0.06; white-space: nowrap; pointer-events: none; z-index: 0; text-transform: uppercase; }
+  td.np-main > *:not(.np-wm) { position: relative; z-index: 1; }`;
 }
 
 /** Duplicata de venda: uma por parcela a prazo (promissórias) ou uma só com o valor a receber */
@@ -786,7 +906,7 @@ export const SALE_PRINTS: SalePrint[] = [
   { id: "envelope", title: "Envelope de saída", build: envelopeBody },
   { id: "poa-communication", title: "Procuração de Comunicação de Venda", build: powerOfAttorneyCommunicationBody },
   { id: "poa-sale", title: "Procuração na venda", build: powerOfAttorneySaleBody },
-  { id: "promissory", title: "Promissória", build: (d) => [promissoryBody(d), NP_CSS], unavailable: needsNotes },
+  { id: "promissory", title: "Promissória", build: (d) => [promissoryBody(d), npCss(d.dealership)], unavailable: needsNotes },
   { id: "delivery", title: "Protocolo de entrega de veículo e documentos", build: deliveryProtocolBody },
   { id: "receipt", title: "Recibo de venda", build: (d) => receiptBody(d) },
   { id: "receipt-no-warranty", title: "Recibo de venda sem garantia", build: (d) => receiptBody(d, true) },
@@ -811,7 +931,9 @@ function wordHtml(title: string, body: string, css: string) {
   const plain = body
     .replace(/<span class="blank" style="min-width:(\d+)px"><\/span>/g, (_, w) => "_".repeat(Math.max(4, Math.round(Number(w) / 7))))
     .replace(/<span class="box">(.*?)<\/span>/g, (_, x) => `[${x === "&nbsp;" ? "&nbsp;&nbsp;" : x}]`)
-    .replace(/<div class="copy">.*?<\/div>/g, "");
+    .replace(/<div class="copy">.*?<\/div>/g, "")
+    .replace(/<div class="np-wm">.*?<\/div>/g, "")
+    .replace(/<td class="np-cut"><span>✂<\/span><\/td>/g, '<td class="np-cut" style="border-left:1px dashed #999;width:8pt"></td>');
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
 <head><meta charset="utf-8"><title>${esc(title)}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
@@ -828,6 +950,7 @@ function wordHtml(title: string, body: string, css: string) {
   .center { text-align: center; } .muted { color: #555; font-size: 10pt; }
   .np, .np-head, .np-foot { display: block; }
   ${css.includes(".np ") ? ".np { border: 1.5px solid #222; padding: 8pt; margin-bottom: 10pt; } .np-paid { color: #047857; font-weight: bold; }" : ""}
+  ${css.includes(".ct ") ? css : ""}
 </style></head>
 <body><div class="WordSection1">${plain}</div></body></html>`;
 }
@@ -887,7 +1010,7 @@ export async function openSaleDocument(saleId: string, kind: SaleDocumentKind, o
     try {
       const doc = await getSaleDocuments(saleId);
       win.document.open();
-      win.document.write(shell(`Promissórias em aberto – ${doc.customer.name} – contrato ${doc.contractNumber}`, promissoryBody(doc, opts), NP_CSS));
+      win.document.write(shell(`Promissórias em aberto – ${doc.customer.name} – contrato ${doc.contractNumber}`, promissoryBody(doc, opts), npCss(doc.dealership)));
       win.document.close();
     } catch (e) { win.close(); throw e; }
     return;
@@ -955,7 +1078,7 @@ export async function salePrintPdf(printId: string, doc: SaleDocuments): Promise
         image: { type: "jpeg", quality: 0.92 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-        pagebreak: { mode: ["css", "legacy"], before: ".page-break", avoid: ["p", "tr", ".np", "table.signs", "h2", "table.fields"] },
+        pagebreak: { mode: ["css", "legacy"], before: ".page-break", avoid: ["p", "tr", ".np", "table.signs", "h2", "table.fields", ".sec", "table.parties", ".closing"] },
       })
       .from(host.querySelector(".sp-root") as HTMLElement)
       .outputPdf("blob");

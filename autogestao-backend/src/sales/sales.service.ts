@@ -145,7 +145,7 @@ export class SalesService {
       warrantyCoverage: sale.warrantyCoverage,
       checklist: (sale.deliveryChecklist ?? {}) as Record<string, { done: boolean; at: string | null }>,
       dealership: {
-        name: d.name, cnpj: d.cnpj, phone: d.phone, logoUrl: d.logoUrl,
+        name: d.name, cnpj: d.cnpj, phone: d.phone, logoUrl: d.logoUrl, primaryColor: d.primaryColor,
         street: d.focusNfeLogradouro, number: d.focusNfeNumero, district: d.focusNfeBairro, zip: d.focusNfeCep,
         city: d.focusNfeMunicipio || d.city, state: d.focusNfeUf || d.state,
       },
