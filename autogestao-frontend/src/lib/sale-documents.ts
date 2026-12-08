@@ -323,7 +323,9 @@ function contractPayLine(doc: SaleDocuments, p: SaleDocuments["payments"][number
   const grid = notes.length
     ? `<table class="dues">${Array.from({ length: Math.ceil(notes.length / 4) }, (_, r) => `<tr>${notes.slice(r * 4, r * 4 + 4).map((x) => `<td><b>${x.number}ª</b> ${shortDate(x.dueDate)} · ${brl(x.amount)}</td>`).join("")}</tr>`).join("")}</table>`
     : "";
-  return `<div class="pay">${head}${extra.length ? `<br><span class="words">${extra.join(" · ")}</span>` : ""}${grid}</div>`;
+  // Venda com promissórias: a taxa de alienação vai junto delas
+  const fee = p.method === "promissory" && (doc.alienationFee ?? 0) > 0 ? `<div style="margin-top:3px"><b>+ Taxa de alienação:</b> ${brl(doc.alienationFee!)}</div>` : "";
+  return `<div class="pay">${head}${extra.length ? `<br><span class="words">${extra.join(" · ")}</span>` : ""}${grid}${fee}</div>`;
 }
 
 function contractBody(doc: SaleDocuments, variant: ContractVariant): [string, string] {
@@ -357,7 +359,8 @@ function contractBody(doc: SaleDocuments, variant: ContractVariant): [string, st
   const payLines = [
     ...doc.tradeIns.map((t) => `<div class="pay"><b>Veículo na troca:</b> ${esc(`${t.brand} ${modelName(t)} ${yearFabMod(t)}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""} – <b>${brl(t.value)}</b>${tradeDebtsText(t)}</div>`),
     ...doc.payments.map((p) => contractPayLine(doc, p)),
-    ...((doc.alienationFee ?? 0) > 0 ? [`<div class="pay"><b>Taxa de alienação:</b> ${brl(doc.alienationFee!)}, paga à vista, à parte do preço do veículo</div>`] : []),
+    // Sem linha de promissórias (caso raro), a taxa aparece sozinha
+    ...((doc.alienationFee ?? 0) > 0 && !doc.payments.some((p) => p.method === "promissory") ? [`<div class="pay"><b>Taxa de alienação:</b> ${brl(doc.alienationFee!)}</div>`] : []),
   ];
 
   const photos = (v.photos ?? []).slice(0, 6);
@@ -688,7 +691,7 @@ function receiptBody(doc: SaleDocuments, noWarranty = false) {
     <tr><th>Forma</th><th style="width:28%">Valor</th></tr>
     ${now.map((p) => `<tr><td>${esc(paymentName(p))}</td><td>${brl(p.amount)}</td></tr>`).join("")}
     ${doc.tradeIns.map((t) => `<tr><td>Veículo na troca: ${esc(`${t.brand} ${t.model} ${t.year}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""}${tradeDebtsText(t)}</td><td>${brl(t.value)}</td></tr>`).join("")}
-    ${(doc.alienationFee ?? 0) > 0 ? `<tr><td>Taxa de alienação (à parte do preço do veículo)</td><td>${brl(doc.alienationFee!)}</td></tr>` : ""}
+    ${(doc.alienationFee ?? 0) > 0 ? `<tr><td>Taxa de alienação</td><td>${brl(doc.alienationFee!)}</td></tr>` : ""}
     <tr><th>Total recebido</th><th>${brl(received)}</th></tr>
   </table>
   ${later.length ? `<p>Restante do preço total de ${brl(doc.price)}: ${later.map((p) => `${esc(paymentName(p))} de ${brl(p.amount)}`).join("; ")}, a ser recebido conforme o contrato.</p>` : `<p>Com este pagamento, o preço total de ${brl(doc.price)} está quitado.</p>`}
