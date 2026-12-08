@@ -447,7 +447,21 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
   const card = (n: SaleDocuments["promissoryNotes"][number]) => {
     const { d, m, y } = dateParts(n.dueDate);
     return `
-    <div class="np">
+    <div class="np"><table class="np-wrap"><tr>
+      <td class="np-stub">
+        <div class="np-stub-title">CANHOTO</div>
+        <div class="np-stub-store">${esc(s.name)}</div>
+        <div><span class="np-label">Parcela</span> <b>${n.number}/${n.total}</b></div>
+        <div><span class="np-label">Vencimento</span><br><b>${shortDate(n.dueDate)}</b></div>
+        <div><span class="np-label">Valor</span><br><b class="np-stub-value">${brl(n.amount)}</b></div>
+        <div><span class="np-label">Cliente</span><br>${esc(c.name)}</div>
+        <div><span class="np-label">Contrato</span> ${esc(doc.contractNumber)}</div>
+        <div class="np-stub-paid"><span class="np-label">Pago em</span> ____/____/______</div>
+        <div class="np-stub-sign">Visto</div>
+      </td>
+      <td class="np-cut"><span>✂</span></td>
+      <td class="np-main">
+      <div class="np-wm">${esc(s.name)}</div>
       <div class="np-head">
         <div><span class="np-label">Nº</span> <b>${n.number}/${n.total}</b></div>
         <div class="np-title">NOTA PROMISSÓRIA<div class="np-store">${esc(s.name)}${s.cnpj ? ` · CNPJ ${esc(formatDoc(s.cnpj))}` : ""}</div></div>
@@ -470,10 +484,11 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
       <div class="np-foot np-aval">
         <div class="np-emit">
           <div><span class="np-label">Avalista:</span> ${blank(230)}</div>
-          <div><span class="np-label">CPF:</span> ${blank(130)} &nbsp; <span class="np-label">Endereço:</span> ${blank(150)}</div>
+          <div style="white-space:nowrap"><span class="np-label">CPF:</span> ${blank(80)} &nbsp; <span class="np-label">Endereço:</span> ${blank(90)}</div>
         </div>
         <div class="np-sign"><div>Assinatura do avalista (opcional)</div></div>
       </div>
+      </td></tr></table>
       ${n.paid ? `<div class="np-paid">PAGA${n.paidAt ? ` em ${shortDate(n.paidAt)}` : ""}</div>` : ""}
     </div>`;
   };
@@ -493,7 +508,36 @@ function npCss(s: SaleDocuments["dealership"]) {
   .np-store { font-size: 10px; color: #6b7280; font-weight: normal; letter-spacing: 0; }
   .np-value { border: 1.5px solid ${c.main}; color: ${c.main}; border-radius: 4px; background: ${c.soft}; }
   .np-label { color: #6b7280; }
-  .np-sign div { border-top-color: #374151; }`;
+  .np-sign div { border-top-color: #374151; }
+  /* Canhoto: fica com a loja, destacado na linha pontilhada */
+  .np { padding: 0; overflow: hidden; min-height: 0; }
+  /* a tabela ocupa a nota inteira, para o canhoto ir até embaixo */
+  table.np-wrap { width: 100%; height: 81mm; border-collapse: collapse; margin: 0; table-layout: fixed; }
+  table.np-wrap td { border: 0; padding: 0; vertical-align: top; }
+  table.np-wrap td.np-stub { width: 36mm; padding: 8px 8px 6px 10px; background: ${c.soft}; font-size: 9.5px; line-height: 1.3; color: #1f2937; }
+  td.np-stub > div { margin-bottom: 3px; }
+  .np-stub-title { font-weight: bold; letter-spacing: 1.5px; color: ${c.main}; font-size: 10px; }
+  .np-stub-store { font-weight: bold; font-size: 10.5px; }
+  .np-stub-value { color: ${c.main}; font-size: 12px; }
+  .np-stub-paid { margin-top: 6px; }
+  .np-stub-sign { border-top: 1px solid #6b7280; margin-top: 12px; padding-top: 2px; text-align: center; color: #6b7280; }
+  td.np-cut { width: 12px; border-left: 1.5px dashed #9ca3af; position: relative; }
+  td.np-cut span { position: absolute; top: 4px; left: -8px; font-size: 13px; color: #6b7280; background: #fff; line-height: 1; }
+  table.np-wrap td.np-main { position: relative; padding: 10px 12px 8px 8px; overflow: hidden; }
+  td.np-main .np-head { gap: 10px; }
+  td.np-main .np-value { white-space: nowrap; }
+  td.np-main .blank { max-width: 100%; }
+  td.np-main p { margin: 0 0 5px; line-height: 1.42; }
+  td.np-main .np-head { padding-bottom: 4px; margin-bottom: 6px; }
+  td.np-main .np-emit { line-height: 1.5; }
+  td.np-main .np-foot { margin-top: 4px; }
+  td.np-main .np-sign div { margin-top: 26px; }
+  td.np-main .np-aval { padding-top: 4px; }
+  td.np-main .np-aval .np-sign div { margin-top: 18px; }
+  /* Nome da loja bem clarinho no fundo da nota */
+  .np-wm { position: absolute; left: 0; right: 0; top: 42%; text-align: center; transform: rotate(-12deg); font-size: 42px; font-weight: bold;
+    letter-spacing: 3px; color: ${c.main}; opacity: 0.06; white-space: nowrap; pointer-events: none; z-index: 0; text-transform: uppercase; }
+  td.np-main > *:not(.np-wm) { position: relative; z-index: 1; }`;
 }
 
 /** Duplicata de venda: uma por parcela a prazo (promissórias) ou uma só com o valor a receber */
@@ -887,7 +931,9 @@ function wordHtml(title: string, body: string, css: string) {
   const plain = body
     .replace(/<span class="blank" style="min-width:(\d+)px"><\/span>/g, (_, w) => "_".repeat(Math.max(4, Math.round(Number(w) / 7))))
     .replace(/<span class="box">(.*?)<\/span>/g, (_, x) => `[${x === "&nbsp;" ? "&nbsp;&nbsp;" : x}]`)
-    .replace(/<div class="copy">.*?<\/div>/g, "");
+    .replace(/<div class="copy">.*?<\/div>/g, "")
+    .replace(/<div class="np-wm">.*?<\/div>/g, "")
+    .replace(/<td class="np-cut"><span>✂<\/span><\/td>/g, '<td class="np-cut" style="border-left:1px dashed #999;width:8pt"></td>');
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
 <head><meta charset="utf-8"><title>${esc(title)}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
