@@ -443,6 +443,44 @@ const NP_CSS = `
   .np:nth-of-type(3n) { page-break-after: always; break-after: page; }
 `;
 
+/** Capa do carnê: do tamanho de uma promissória, com cliente, moto e espaço para observação */
+function promissoryCover(doc: SaleDocuments) {
+  const s = doc.dealership, c = doc.customer, v = doc.vehicle;
+  const all = doc.promissoryNotes;
+  const same = all.length > 0 && all.every((n) => Math.abs(n.amount - all[0].amount) < 0.01);
+  // O cadastro tem o endereço num campo só: o CEP aparece se estiver nele
+  const zip = (c.address ?? "").match(/\b\d{5}-?\d{3}\b/)?.[0] ?? null;
+  const f = (label: string, value: string, span = 1) => `<td class="cv-f" colspan="${span}"><span>${label}</span><div>${value}</div></td>`;
+  return `
+    <div class="np np-cover"><table class="cv-wrap"><tr>
+      <td class="cv-band">
+        ${s.logoUrl ? `<div class="cv-logo"><img src="${esc(s.logoUrl)}" alt=""></div>` : `<div class="cv-store">${esc(s.name)}</div>`}
+        <div class="cv-big">CARNÊ</div>
+        <div class="cv-big2">de promissórias</div>
+        <div class="cv-info">
+          <span>Contrato</span><b>${esc(doc.contractNumber)}</b>
+          ${all.length ? `<span>Parcelas</span><b>${same ? `${all.length}x de ${brl(all[0].amount)}` : `${all.length} parcelas`}</b>` : ""}
+          ${all.length ? `<span>Vencimentos</span><b>${shortDate(all[0].dueDate)}<br>a ${shortDate(all[all.length - 1].dueDate)}</b>` : ""}
+        </div>
+      </td>
+      <td class="cv-body">
+        <div class="np-wm">${esc(s.name)}</div>
+        <div class="cv-sec">Cliente</div>
+        <table class="cv-grid">
+          <tr>${f("Nome", `<b>${esc(c.name)}</b>`, 3)}</tr>
+          <tr>${f(docLabel(c.document), fill(formatDoc(c.document), 120))}${f("Telefone", fill(formatPhone(c.phone), 110))}${f("CEP", fill(zip, 80))}</tr>
+          <tr>${f("Endereço", fill(c.address, 300), 3)}</tr>
+        </table>
+        <div class="cv-sec">Moto</div>
+        <table class="cv-grid">
+          <tr>${f("Modelo", `<b>${esc(`${v.brand} ${modelName(v)}`.toUpperCase())}</b>`, 2)}${f("Placa", `<b>${fill(formatPlate(v.plate), 90)}</b>`)}</tr>
+          <tr>${f("Renavam", fill(v.renavam, 110))}${f("Cor", fill(v.color?.toUpperCase(), 80))}${f("Ano / Km", `${yearFabMod(v)} · ${v.km ? `${v.km.toLocaleString("pt-BR")} km` : blank(60)}`)}</tr>
+        </table>
+        <div class="cv-obs"><span>Observações</span><div class="cv-line"></div><div class="cv-line"></div></div>
+      </td>
+    </tr></table></div>`;
+}
+
 function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
   const s = doc.dealership, c = doc.customer;
   const notes = doc.promissoryNotes.filter((n) => !opts.onlyOpen || !n.paid);
@@ -496,7 +534,7 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
     </div>`;
   };
   return notes.length
-    ? notes.map(card).join("")
+    ? `<div class="np-list">${promissoryCover(doc)}${notes.map(card).join("")}</div>`
     : `<p class="center" style="margin-top:40px">Esta venda não tem promissórias ${opts.onlyOpen ? "em aberto" : "cadastradas"}.</p>`;
 }
 
@@ -540,7 +578,31 @@ function npCss(s: SaleDocuments["dealership"]) {
   /* Nome da loja bem clarinho no fundo da nota */
   .np-wm { position: absolute; left: 0; right: 0; top: 42%; text-align: center; transform: rotate(-12deg); font-size: 42px; font-weight: bold;
     letter-spacing: 3px; color: ${c.main}; opacity: 0.06; white-space: nowrap; pointer-events: none; z-index: 0; text-transform: uppercase; }
-  td.np-main > *:not(.np-wm) { position: relative; z-index: 1; }`;
+  td.np-main > *:not(.np-wm) { position: relative; z-index: 1; }
+  /* Capa do carnê: mesmo tamanho de uma promissória */
+  .np-cover { border-top-width: 1px; }
+  .np-cover table { margin: 0; }
+  .np-cover td { border: 0; padding: 0; vertical-align: top; }
+  table.cv-wrap { width: 100%; height: 81mm; border-collapse: collapse; table-layout: fixed; }
+  table.cv-wrap td.cv-band { width: 46mm; background: ${c.main}; color: #fff; padding: 14px 12px; position: relative; }
+  .cv-logo { background: #fff; border-radius: 6px; padding: 5px 6px; display: inline-block; margin-bottom: 10px; }
+  .cv-logo img { max-height: 34px; max-width: 140px; display: block; }
+  .cv-store { font-size: 15px; font-weight: bold; line-height: 1.15; margin-bottom: 12px; }
+  .cv-big { font-size: 30px; font-weight: bold; letter-spacing: 3px; line-height: 1; }
+  .cv-big2 { font-size: 12px; letter-spacing: 1px; opacity: .9; margin-bottom: 12px; }
+  .cv-info { border-top: 1px solid rgba(255,255,255,.45); padding-top: 8px; font-size: 11px; line-height: 1.3; }
+  .cv-info span { display: block; font-size: 9px; letter-spacing: .8px; text-transform: uppercase; opacity: .8; margin-top: 5px; }
+  .cv-info b { display: block; font-size: 11.5px; }
+  table.cv-wrap td.cv-body { position: relative; padding: 12px 16px 10px; overflow: hidden; }
+  td.cv-body > *:not(.np-wm) { position: relative; z-index: 1; }
+  .cv-sec { font-size: 10px; font-weight: bold; letter-spacing: 1.2px; text-transform: uppercase; color: ${c.main}; border-bottom: 1.5px solid ${c.main}; padding-bottom: 2px; margin: 0 0 2px; }
+  table.cv-grid { width: 100%; table-layout: fixed; margin-bottom: 8px; }
+  table.cv-grid td.cv-f { padding: 4px 8px 3px 0; border-bottom: 1px solid #e5e7eb; }
+  td.cv-f span { display: block; font-size: 8.5px; letter-spacing: .6px; text-transform: uppercase; color: #6b7280; }
+  td.cv-f div { font-size: 11.5px; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cv-obs { margin-top: 2px; background: ${c.soft}; border-radius: 6px; padding: 5px 10px 6px; }
+  .cv-obs span { font-size: 8.5px; letter-spacing: .6px; text-transform: uppercase; color: #6b7280; }
+  .cv-line { border-bottom: 1px solid #9ca3af; height: 16px; }`;
 }
 
 /** Duplicata de venda: uma por parcela a prazo (promissórias) ou uma só com o valor a receber */
