@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, OnModuleDestroy, OnModuleInit 
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PgWorkshopSource, SourceWorkOrder, WorkshopSource } from './workshop.source';
+import { recomputeProfitForVehicle } from '../sales/sale-profit';
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 /** ABC-1D23, abc1d23 e ABC 1D23 viram ABC1D23 */
@@ -158,6 +159,8 @@ export class WorkshopService implements OnModuleInit, OnModuleDestroy {
           data: { dealershipId, externalId: wo.id, code: wo.code, vehicleId: vehicle.id, plate: wo.plate, finishedAt: wo.finishedAt,
             total: r2(lines.reduce((t, l) => t + l.amount, 0)), lines: lines as unknown as Prisma.InputJsonValue, expenseIds },
         });
+        // OS de moto já vendida (ex.: voltou para um ajuste): o lucro da venda é recalculado
+        await recomputeProfitForVehicle(tx, vehicle.id);
       });
       imported++;
     }
@@ -170,7 +173,9 @@ export class WorkshopService implements OnModuleInit, OnModuleDestroy {
       await tx.vehicleExpense.deleteMany({ where: { id: { in: exps.map((e) => e.id) } } });
       const txIds = exps.map((e) => e.financialTransactionId).filter((x): x is string => !!x);
       if (txIds.length) await tx.financialTransaction.deleteMany({ where: { id: { in: txIds }, dealershipId } });
-      await tx.workshopWorkOrder.update({ where: { id: workOrderId }, data: { revertedAt: new Date() } });
+      const wo = await tx.workshopWorkOrder.update({ where: { id: workOrderId }, data: { revertedAt: new Date() } });
+      // OS cancelada: o lucro da venda da moto volta a não contar esses gastos
+      if (wo.vehicleId) await recomputeProfitForVehicle(tx, wo.vehicleId);
     });
   }
 }

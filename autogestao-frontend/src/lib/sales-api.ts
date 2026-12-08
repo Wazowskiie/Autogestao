@@ -74,6 +74,12 @@ export interface SalePaymentItem {
   paymentDate?: string | null; notes?: string | null;
 }
 
+/** Gasto lançado na moto (oficina, peças...) que entra no lucro da venda */
+export interface VehicleCostItem { id: string; date: string; description: string; supplier: string | null; amount: number | string; status: string; createdByName: string | null }
+/** Gastos lançados na moto da venda (vêm junto com o veículo; o vendedor não recebe) */
+export const vehicleCostsOf = (sale: { vehicle?: unknown }): VehicleCostItem[] =>
+  ((sale.vehicle as { expenses?: VehicleCostItem[] } | undefined)?.expenses) ?? [];
+
 export interface SaleExpenseItem { id: string; description: string; amount: number | string; date: string; paid: boolean; kind?: SaleExpenseKind }
 
 export type ChecklistKey = "atpv" | "communication" | "transfer" | "keys" | "manual" | "documents";

@@ -7,6 +7,7 @@ import {
 } from './dto/vehicle-details.dto';
 import { parseNfeXml } from './nfe-xml.parser';
 import { StorageService, UploadedFileLike } from './storage.service';
+import { recomputeProfitForVehicle } from '../sales/sale-profit';
 
 type Tx = Prisma.TransactionClient;
 
@@ -299,6 +300,8 @@ export class VehicleDetailsService {
           financialTransactionId, createdByName,
         },
       });
+      // Moto já vendida: o lucro da venda acompanha os gastos lançados nela
+      await recomputeProfitForVehicle(tx, vehicleId);
     });
     return this.listExpenses(dealershipId, vehicleId);
   }
@@ -338,6 +341,8 @@ export class VehicleDetailsService {
           },
         });
       }
+      // Moto já vendida: o lucro da venda acompanha os gastos lançados nela
+      await recomputeProfitForVehicle(tx, vehicleId);
     });
     return this.listExpenses(dealershipId, vehicleId);
   }
@@ -363,6 +368,8 @@ export class VehicleDetailsService {
           financialTransactionId, createdByName: budget.createdByName,
         },
       });
+      // Moto já vendida: o lucro da venda acompanha os gastos lançados nela
+      await recomputeProfitForVehicle(tx, vehicleId);
     });
     return this.listExpenses(dealershipId, vehicleId);
   }
@@ -376,6 +383,8 @@ export class VehicleDetailsService {
       if (expense.financialTransactionId) {
         await tx.financialTransaction.deleteMany({ where: { id: expense.financialTransactionId, dealershipId } });
       }
+      // Moto já vendida: o lucro da venda acompanha os gastos lançados nela
+      await recomputeProfitForVehicle(tx, vehicleId);
     });
     return this.listExpenses(dealershipId, vehicleId);
   }

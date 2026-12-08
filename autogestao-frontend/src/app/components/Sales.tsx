@@ -1067,6 +1067,16 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
     }
   }
 
+  // Gastos lançados na moto (oficina, peças...): também saem do lucro
+  const [vehicleCostsTotal, setVehicleCostsTotal] = useState(0);
+  useEffect(() => {
+    setVehicleCostsTotal(0);
+    if (!vehicleId || isSeller) return;
+    let alive = true;
+    dv.listExpenses(vehicleId).then((r) => { if (alive) setVehicleCostsTotal(Number(r.totals.addedToCost) || 0); }).catch(() => {});
+    return () => { alive = false; };
+  }, [vehicleId, isSeller]);
+
   // ---------- Contas ----------
   const priceNum = parseBRL(price);
   const costNum = parseBRL(cost);
@@ -1094,7 +1104,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
   const autoCommission = Number.isFinite(priceNum) ? round2((priceNum * commissionRate) / 100) : 0;
   const commissionAmount = commissionText !== null ? num(commissionText) : autoCommission;
   const profit = Number.isFinite(priceNum) && Number.isFinite(costNum)
-    ? round2(priceNum - costNum - feesTotal - expensesTotal - commissionAmount + returnsTotal) : null;
+    ? round2(priceNum - costNum - vehicleCostsTotal - feesTotal - expensesTotal - commissionAmount + returnsTotal) : null;
   const liveMargin = profit !== null && costNum > 0 ? (profit / costNum) * 100 : null;
 
   // Promissórias: a taxa incide sobre o valor da linha "Promissórias"
@@ -2109,8 +2119,9 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
           {!isSeller && liveMargin !== null && profit !== null && (
             <div className="px-3 py-2 rounded-lg" style={{ background: profit >= 0 ? "#EAF3DE" : "#FEE2E2", fontSize: 13, color: profit >= 0 ? "#27500A" : "#DC2626" }}>
               Margem: <strong>{liveMargin.toFixed(1)}%</strong> · Lucro real: {currency(profit)}
-              {(feesTotal > 0 || expensesTotal > 0 || commissionAmount > 0 || returnsTotal > 0) && (
+              {(vehicleCostsTotal > 0 || feesTotal > 0 || expensesTotal > 0 || commissionAmount > 0 || returnsTotal > 0) && (
                 <span style={{ color: "#6B7280" }}> ({[
+                  vehicleCostsTotal > 0 ? `− gastos na moto ${currency(vehicleCostsTotal)}` : null,
                   feesTotal > 0 ? `− taxa cartão ${currency(feesTotal)}` : null,
                   expensesTotal > 0 ? `− despesas ${currency(expensesTotal)}` : null,
                   commissionAmount > 0 ? `− comissão ${currency(commissionAmount)}` : null,
