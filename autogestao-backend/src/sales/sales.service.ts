@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateSaleDto, EXPENSE_CATEGORY, SaleExpenseKind, TRADE_IN_DEBT_NAMES } from './dto/create-sale.dto';
+import { CreateSaleDto, EXPENSE_CATEGORY, ReplaceSaleDto, SaleExpenseKind, TRADE_IN_DEBT_NAMES } from './dto/create-sale.dto';
 import { hatTricksBySeller } from './hat-trick';
 import { QuerySaleDto } from './dto/query-sale.dto';
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type';
@@ -16,7 +16,7 @@ const SALE_INCLUDE = {
   customer: true,
   seller: { select: { id: true, name: true } },
   // Veículos que entraram como parte do pagamento
-  tradeIns: { select: { id: true, brand: true, model: true, year: true, manufactureYear: true, plate: true, color: true, chassis: true, renavam: true, km: true, cost: true, tradeInValue: true, tradeInDebts: true, status: true, createdAt: true } },
+  tradeIns: { select: { id: true, type: true, brand: true, model: true, version: true, year: true, manufactureYear: true, plate: true, color: true, chassis: true, renavam: true, km: true, fuel: true, engineCc: true, cost: true, tradeInValue: true, tradeInDebts: true, status: true, createdAt: true } },
   // Formas de pagamento (PIX, dinheiro, cartão...)
   payments: { orderBy: { createdAt: 'asc' } },
   expenses: { orderBy: { date: 'asc' } },
@@ -132,6 +132,8 @@ export class SalesService {
       // Hora do registro da venda (vendas antigas não têm)
       createdAt: sale.createdAt,
       price: Number(sale.price),
+      // Taxa de alienação (venda com promissórias), paga à parte
+      alienationFee: Number(sale.alienationFee),
       notes: sale.notes,
       transferInfo: sale.transferInfo,
       seller: sale.seller.name,
@@ -177,23 +179,66 @@ export class SalesService {
   }
 
   async create(dealershipId: string, userId: string, dto: CreateSaleDto, actor?: AuthenticatedUser) {
+    // Venda nova: id de veículo da troca só vale na edição
+    for (const t of dto.tradeIns ?? []) delete t.id;
+    return this.saveSale(dealershipId, userId, dto, actor);
+  }
+
+  /**
+   * Edição completa (dono/administrador): refaz a venda com os dados novos, mantendo o número do contrato.
+   * Pagamentos, despesas e lançamentos são refeitos; veículos da troca são atualizados no lugar.
+   * Fica como estava: sinal da reserva, comissão já paga e débitos da troca já pagos.
+   */
+  async replace(dealershipId: string, id: string, userId: string, dto: ReplaceSaleDto, actor?: AuthenticatedUser) {
+    return this.saveSale(dealershipId, userId, dto, actor, id);
+  }
+
+  private async saveSale(dealershipId: string, userId: string, dto: ReplaceSaleDto, actor?: AuthenticatedUser, editId?: string) {
     if(actor?.role==='seller' && dto.sellerId && dto.sellerId!==userId) throw new ForbiddenException('Vendedor pode registrar vendas somente para si');
+    const existing = editId
+      ? await this.prisma.sale.findFirst({
+          where: { id: editId, dealershipId },
+          include: {
+            tradeIns: { select: { id: true, status: true, brand: true, model: true, cost: true, price: true } },
+            promissoryNotes: { select: { paid: true } },
+          },
+        })
+      : null;
+    if (editId) {
+      if (!existing) throw new NotFoundException('Venda não encontrada');
+      if (existing.status !== 'active') throw new BadRequestException('Venda cancelada não pode ser editada.');
+      if (existing.promissoryNotes.some((n) => n.paid)) {
+        throw new BadRequestException('Esta venda já tem promissória paga. Estorne o pagamento das parcelas antes de editar.');
+      }
+      const soldTrade = existing.tradeIns.find((t) => t.status === 'sold');
+      if (soldTrade) throw new BadRequestException(`Não é possível editar: o veículo da troca (${soldTrade.brand} ${soldTrade.model}) já foi vendido.`);
+      const tradeIds = new Set(existing.tradeIns.map((t) => t.id));
+      if ((dto.tradeIns ?? []).some((t) => t.id && !tradeIds.has(t.id))) throw new BadRequestException('Veículo da troca não pertence a esta venda.');
+    }
     const seller=await this.prisma.user.findFirst({where:{id:dto.sellerId??userId,dealershipId,active:true},select:{id:true,name:true,commissionRate:true,commissionRatePromissory:true,commissionRateFinancing:true}});
     if(!seller) throw new NotFoundException('Vendedor não encontrado');
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: dto.vehicleId, dealershipId },
     });
     if (!vehicle) throw new NotFoundException('Veículo não encontrado');
-    if (vehicle.status === 'sold') throw new BadRequestException('Este veículo já foi vendido');
+    if (vehicle.status === 'sold' && vehicle.id !== existing?.vehicleId) throw new BadRequestException('Este veículo já foi vendido');
     // O vendedor não vê nem informa o custo: vale sempre o custo cadastrado no veículo
     // e a comissão segue o percentual do cadastro (o vendedor não define a própria comissão).
     // Despesas da venda mexem no Financeiro: também ficam com o dono/admin
     if (isSeller(actor)) { dto.cost = Number(vehicle.cost); dto.commissionAmount = undefined; dto.expenses = undefined; }
 
-    const reservation = await this.prisma.vehicleReservation.findFirst({
-      where: { dealershipId, vehicleId: dto.vehicleId, status: 'active' },
-      include: { customer: { select: { id: true, name: true } } },
-    });
+    // Na edição, vale a reserva que já virou esta venda (o sinal continua nela)
+    const reservation =
+      (existing
+        ? await this.prisma.vehicleReservation.findFirst({
+            where: { dealershipId, saleId: existing.id, vehicleId: dto.vehicleId },
+            include: { customer: { select: { id: true, name: true } } },
+          })
+        : null) ??
+      (await this.prisma.vehicleReservation.findFirst({
+        where: { dealershipId, vehicleId: dto.vehicleId, status: 'active' },
+        include: { customer: { select: { id: true, name: true } } },
+      }));
     if (reservation && reservation.customerId !== dto.customerId) {
       throw new BadRequestException(`Este veículo está reservado para ${reservation.customer.name}. Cancele a reserva antes de vender para outro cliente.`);
     }
@@ -305,40 +350,78 @@ export class SalesService {
     const shopRules = parseCommissionRules((await this.prisma.dealership.findUnique({ where: { id: dealershipId }, select: { commissionRules: true } }))?.commissionRules);
     const downPercent = promissory && dto.price > 0 ? ((dto.price - promissory.amount) / dto.price) * 100 : 100;
     const commissionRate = shopRules ? commissionRateByRules(shopRules, kind, downPercent) : commissionRateFor(seller, kind);
-    const commissionAmount = dto.commissionAmount != null
-      ? round2(Number(dto.commissionAmount))
-      : round2((dto.price * commissionRate) / 100);
+    // Comissão já paga ao vendedor não muda na edição
+    const keepCommission = !!existing?.commissionPaidAt;
+    const commissionAmount = keepCommission
+      ? round2(Number(existing!.commissionAmount))
+      : dto.commissionAmount != null
+        ? round2(Number(dto.commissionAmount))
+        : round2((dto.price * commissionRate) / 100);
+    // Taxa de alienação: só em venda com promissórias, paga à parte (fora do preço do veículo)
+    const alienationFee = promissory ? round2(Number(dto.alienationFee ?? 0)) : 0;
     const returnsTotal = round2(payments.reduce((t, p) => t + p.returnAmount, 0));
 
     const profit = round2(dto.price - dto.cost - feesTotal - expensesTotal - commissionAmount + returnsTotal);
     const margin = dto.cost > 0 ? (profit / dto.cost) * 100 : 0;
     const soldAt = parseDateOnly(dto.soldAt);
-    const contractNumber = await this.generateContractNumber(dealershipId);
+    const contractNumber = existing?.contractNumber ?? (await this.generateContractNumber(dealershipId));
     const customerFirstName = customer.name.split(' ')[0];
 
+    // Débitos da troca já pagos pela loja: continuam como estão na edição
+    let paidDebtTxs: { id: string; vehicleId: string | null; amount: Prisma.Decimal; description: string | null }[] = [];
+
     const sale = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.sale.create({
-        data: {
-          dealershipId,
-          vehicleId: dto.vehicleId,
-          customerId: dto.customerId,
-          sellerId: dto.sellerId ?? userId,
-          price: dto.price,
-          cost: dto.cost,
-          profit,
-          margin,
-          tradeInValue,
-          contractNumber,
-          paymentMethod,
-          notes: dto.notes,
-          soldAt,
-          commissionRate: dto.commissionAmount != null ? null : commissionRate,
-          commissionAmount,
-          warrantyDays: dto.warrantyDays ?? null,
-          warrantyCoverage: dto.warrantyCoverage?.trim() || null,
-          transferInfo: dto.transferInfo?.trim() || null,
-        },
-      });
+      const saleData = {
+        vehicleId: dto.vehicleId,
+        customerId: dto.customerId,
+        sellerId: dto.sellerId ?? (existing ? existing.sellerId : userId),
+        price: dto.price,
+        cost: dto.cost,
+        profit,
+        margin,
+        tradeInValue,
+        paymentMethod,
+        notes: dto.notes,
+        soldAt,
+        alienationFee,
+        warrantyDays: dto.warrantyDays ?? null,
+        warrantyCoverage: dto.warrantyCoverage?.trim() || null,
+        transferInfo: dto.transferInfo?.trim() || null,
+        ...(keepCommission ? {} : { commissionRate: dto.commissionAmount != null ? null : commissionRate, commissionAmount }),
+      };
+
+      let created;
+      if (existing) {
+        // Desfaz o que a venda gerou, menos o que precisa continuar (sinal, comissão paga, débitos pagos)
+        paidDebtTxs = await tx.financialTransaction.findMany({
+          where: { saleId: existing.id, category: 'Débitos de veículo da troca', paid: true },
+          select: { id: true, vehicleId: true, amount: true, description: true },
+        });
+        const movable = [reservation?.financialTransactionId, keepCommission ? existing.commissionTransactionId : null]
+          .filter((x): x is string => !!x);
+        const keepIds = [...movable, ...paidDebtTxs.map((t) => t.id)];
+        await tx.salePayment.deleteMany({ where: { saleId: existing.id } });
+        await tx.saleExpense.deleteMany({ where: { saleId: existing.id } });
+        await tx.financialTransaction.deleteMany({ where: { saleId: existing.id, id: { notIn: keepIds } } });
+        if (dto.keepPromissoryNotes) {
+          await tx.promissoryNote.updateMany({ where: { saleId: existing.id }, data: { customerId: dto.customerId } });
+        } else {
+          await tx.promissoryNote.deleteMany({ where: { saleId: existing.id } });
+        }
+        const keptTrades = new Set(tradeIns.map((t) => t.id).filter(Boolean));
+        const removedTrades = existing.tradeIns.filter((t) => !keptTrades.has(t.id)).map((t) => t.id);
+        if (removedTrades.length) await tx.vehicle.deleteMany({ where: { id: { in: removedTrades } } });
+        if (existing.vehicleId !== dto.vehicleId) {
+          await tx.vehicle.update({ where: { id: existing.vehicleId }, data: { status: 'available' } });
+          if (movable.length) await tx.financialTransaction.updateMany({ where: { id: { in: movable } }, data: { vehicleId: dto.vehicleId } });
+        }
+        created = await tx.sale.update({
+          where: { id: existing.id },
+          data: { ...saleData, editedAt: new Date(), editedById: userId, ...(keepCommission ? {} : { commissionTransactionId: null }) },
+        });
+      } else {
+        created = await tx.sale.create({ data: { dealershipId, contractNumber, ...saleData } });
+      }
 
       await tx.vehicle.update({
         where: { id: dto.vehicleId },
@@ -430,6 +513,17 @@ export class SalesService {
         }
       }
 
+      // Taxa de alienação: entra no caixa junto da entrada, fora do preço do veículo
+      if (alienationFee > 0) {
+        await tx.financialTransaction.create({
+          data: {
+            dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
+            type: 'revenue', category: 'Taxa de alienação', amount: alienationFee, date: soldAt, paidAt: soldAt,
+            description: `Taxa de alienação — venda ${contractNumber} (${customer.name})`,
+          },
+        });
+      }
+
       // Despesas da venda
       for (const e of expenses) {
         const date = e.date ?? soldAt;
@@ -445,8 +539,8 @@ export class SalesService {
         });
       }
 
-      // Comissão do vendedor: fica a pagar no Financeiro
-      if (commissionAmount > 0) {
+      // Comissão do vendedor: fica a pagar no Financeiro (a já paga continua como está)
+      if (commissionAmount > 0 && !keepCommission) {
         const t = await tx.financialTransaction.create({
           data: {
             dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
@@ -457,14 +551,14 @@ export class SalesService {
         await tx.sale.update({ where: { id: created.id }, data: { commissionTransactionId: t.id } });
       }
 
-      // CRM: o lead deste cliente vai para "Ganhos" ligado à venda
-      const lead = dto.leadId
+      // CRM: o lead deste cliente vai para "Ganhos" ligado à venda (só na venda nova)
+      const lead = existing ? null : dto.leadId
         ? await tx.lead.findFirst({ where: { id: dto.leadId, dealershipId } })
         : await tx.lead.findFirst({
             where: { dealershipId, customerId: dto.customerId, archivedAt: null, saleId: null, stage: { in: ['new', 'contacted', 'negotiating'] }, OR: [{ vehicleId: dto.vehicleId }, { vehicleId: null }] },
             orderBy: { updatedAt: 'desc' },
           });
-      if (dto.leadId && (!lead || lead.customerId !== dto.customerId)) throw new BadRequestException('Este lead não é do cliente da venda.');
+      if (!existing && dto.leadId && (!lead || lead.customerId !== dto.customerId)) throw new BadRequestException('Este lead não é do cliente da venda.');
       if (lead && !lead.saleId) {
         await tx.lead.update({
           where: { id: lead.id },
@@ -477,7 +571,7 @@ export class SalesService {
       }
 
       // A reserva vira venda
-      if (reservation) {
+      if (reservation && reservation.status === 'active') {
         await tx.vehicleReservation.update({
           where: { id: reservation.id },
           data: { status: 'converted', saleId: created.id, closedAt: new Date() },
@@ -488,7 +582,33 @@ export class SalesService {
       // Assim o saldo do financeiro mostra só o dinheiro que entrou de verdade
       // (preço da venda − valor pago pelos veículos da troca).
       for (const t of tradeIns) {
-        const tradeVehicle = await tx.vehicle.create({
+        const oldTrade = t.id ? existing?.tradeIns.find((x) => x.id === t.id) : undefined;
+        const opt = <T,>(v: T | undefined, f: (x: T) => unknown) => (v === undefined ? undefined : f(v));
+        const tradeVehicle = oldTrade
+          ? await tx.vehicle.update({
+              where: { id: oldTrade.id },
+              data: {
+                type: t.type,
+                brand: t.brand.trim(),
+                model: t.model.trim(),
+                version: t.version?.trim() || null,
+                year: t.year,
+                manufactureYear: opt(t.manufactureYear, (x) => x ?? null) as number | null | undefined,
+                km: t.km ?? 0,
+                color: t.color?.trim() || null,
+                plate: normalizePlate(t.plate),
+                chassis: opt(t.chassis, (x) => x?.trim().toUpperCase() || null) as string | null | undefined,
+                renavam: opt(t.renavam, (x) => x?.replace(/\D/g, '') || null) as string | null | undefined,
+                fuel: opt(t.fuel, (x) => x?.trim() || null) as string | null | undefined,
+                engineCc: opt(t.engineCc, (x) => x ?? null) as number | null | undefined,
+                cost: t.evaluation,
+                // Preço de venda ainda igual ao custo antigo = não foi ajustado: acompanha a nova avaliação
+                ...(Number(oldTrade.price) === Number(oldTrade.cost) ? { price: t.evaluation } : {}),
+                tradeInValue: t.credit,
+                tradeInDebts: t.debts.length ? t.debts : Prisma.DbNull,
+              },
+            })
+          : await tx.vehicle.create({
           data: {
             dealershipId,
             createdById: userId,
@@ -533,8 +653,12 @@ export class SalesService {
           },
         });
 
-        // Débitos descontados do cliente: a loja quita depois (fica a pagar no Financeiro)
+        // Débitos descontados do cliente: a loja quita depois (fica a pagar no Financeiro).
+        // Na edição, débito que a loja já pagou continua lançado e não é criado de novo.
+        const paidPool = paidDebtTxs.filter((x) => x.vehicleId === tradeVehicle.id);
         for (const d of t.debts) {
+          const paidIdx = paidPool.findIndex((x) => Math.abs(Number(x.amount) - d.amount) < 0.005 && (x.description ?? '').startsWith(d.label));
+          if (paidIdx >= 0) { paidPool.splice(paidIdx, 1); continue; }
           await tx.financialTransaction.create({
             data: {
               dealershipId,

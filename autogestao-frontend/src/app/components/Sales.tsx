@@ -400,8 +400,8 @@ export function Sales() {
       )}
 
       {editingSale && (
-        <EditSaleModal
-          sale={editingSale}
+        <EditSaleLoader
+          saleId={editingSale.id}
           onClose={() => setEditingSale(null)}
           onSaved={() => { setEditingSale(null); fetchSales(); }}
         />
@@ -679,6 +679,9 @@ function SaleDetailsModal({
                                 : ""}</span>,
                           ]),
                           ["Total", <b key="t">{currency(payments.reduce((a, p) => a + Number(p.amount), 0) + tradeIns.reduce((a, t) => a + sapi.tradeInCredit(t), 0))}</b>],
+                          ...(Number(sale.alienationFee ?? 0) > 0
+                            ? [["Taxa de alienação", <span key="al"><b>{currency(Number(sale.alienationFee))}</b> · paga à parte, fora do preço do veículo</span>] as [string, React.ReactNode]]
+                            : []),
                         ]} />}
                   </div>
                   <SaleAfterPanel sale={sale} canEdit={canEdit} onChange={setSale} section="financing" />
@@ -733,87 +736,48 @@ function SecLabel({ children }: { children: React.ReactNode }) {
  * veículo e cliente não são editáveis depois de criada a venda (mexeria em estoque, financeiro
  * e cálculo de margem já lançados). Por isso o formulário se limita a esses dois campos.
  */
-function EditSaleModal({ sale, onClose, onSaved }: { sale: api.Sale; onClose: () => void; onSaved: () => void }) {
-  const hasSplitPayments = !!(sale as sapi.SaleFull).payments?.length;
-  const [paymentMethod, setPaymentMethod] = useState(hasSplitPayments ? "" : sale.paymentMethod ?? "");
-  const [notes, setNotes] = useState(sale.notes ?? "");
-  const [saving, setSaving] = useState(false);
+/** Edição completa: carrega a venda e as promissórias e abre o formulário de venda já preenchido */
+function EditSaleLoader({ saleId, onClose, onSaved }: { saleId: string; onClose: () => void; onSaved: () => void }) {
+  const [data, setData] = useState<{ sale: sapi.SaleFull; notes: ExistingNotes | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    Promise.all([sapi.getSaleFull(saleId), api.listPromissoryNotes({ saleId })])
+      .then(([sale, list]) => {
+        const items = list.items;
+        if (items.some(n => n.paid)) {
+          setError("Esta venda já tem promissória paga. Estorne o pagamento das parcelas antes de editar.");
+          return;
+        }
+        const line = (sale.payments ?? []).find(p => p.method === "promissory");
+        const notes: ExistingNotes | null = items.length && line ? {
+          count: items.length,
+          total: Math.round(items.reduce((t, n) => t + Number(n.amount), 0) * 100) / 100,
+          installment: Number(items[0].amount),
+          firstDue: items.map(n => n.dueDate).sort()[0],
+          promissoryAmount: Number(line.amount),
+        } : null;
+        setData({ sale, notes });
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : "Erro ao carregar a venda"));
+  }, [saleId]);
 
-  const handleSubmit = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      await api.updateSale(sale.id, { paymentMethod: hasSplitPayments ? undefined : paymentMethod || undefined, notes: notes || undefined });
-      onSaved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Erro ao salvar alterações");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const fieldStyle = { border: "0.5px solid rgba(0,0,0,0.12)", fontSize: 13, outline: "none" as const, background: "#fff" };
-
+  if (data) return <NewSaleModal editSale={data.sale} existingNotes={data.notes} onClose={onClose} onSaved={() => onSaved()} />;
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50" style={{ background: "rgba(0,0,0,0.5)" }}
-      onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="w-full rounded-xl overflow-hidden" style={{ background: "#fff", maxWidth: 440, margin: 16 }}>
-        <div className="relative px-6 pt-5 pb-6" style={{ background: "#0F1923" }}>
-          <button onClick={onClose} className="absolute right-5 top-5" style={{ color: "#9CA3AF" }}><X size={20} /></button>
-          <p style={{ fontSize: 11, color: "#185FA5", fontWeight: 600, letterSpacing: 0.5, textTransform: "uppercase", marginBottom: 4 }}>
-            Vendas
-          </p>
-          <h3 style={{ color: "#fff" }}>Editar venda{sale.contractNumber ? ` ${sale.contractNumber}` : ""}</h3>
-          <p style={{ fontSize: 13, color: "#9CA3AF", marginTop: 2 }}>
-            {sale.vehicle.brand} {sale.vehicle.model} · {sale.customer.name}
-          </p>
-        </div>
-
-        <div className="px-6 py-5 flex flex-col gap-4">
-          {error && <div className="rounded-lg px-3 py-2" style={{ background: "#FEE2E2", color: "#991B1B", fontSize: 13 }}>{error}</div>}
-
-          <div className="rounded-lg px-3 py-2.5" style={{ background: "#F4F6F9", fontSize: 12, color: "#6B7280" }}>
-            Por enquanto só é possível editar a forma de pagamento e as observações. Preço, custo, veículo e cliente ficam travados
-            depois que a venda é registrada — exclua e registre novamente se precisar corrigi-los.
-          </div>
-
-          {hasSplitPayments ? (
-            <div className="rounded-lg px-3 py-2.5" style={{ background: "#F4F6F9", fontSize: 12, color: "#6B7280" }}>
-              Forma de pagamento: <strong style={{ color: "#374151" }}>{paymentSummary(sale)}</strong>. Para mudar os valores, exclua e registre a venda de novo.
-            </div>
-          ) : (
-            <div>
-              <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Forma de pagamento</label>
-              <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full rounded-lg px-3 py-2.5" style={fieldStyle}>
-                <option value="">Selecionar</option>
-                {Object.entries(PAYMENT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Observações</label>
-            <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)}
-              className="w-full rounded-lg px-3 py-2.5" style={{ ...fieldStyle, resize: "vertical" as const }} />
-          </div>
-        </div>
-
-        <div className="flex items-center justify-end gap-3 px-6 py-4" style={{ borderTop: "0.5px solid rgba(0,0,0,0.08)" }}>
-          <button onClick={onClose} className="px-5 py-2 rounded-lg"
-            style={{ border: "0.5px solid rgba(0,0,0,0.1)", fontSize: 13, color: "#374151" }}>Cancelar</button>
-          <button onClick={handleSubmit} disabled={saving} className="px-6 py-2 rounded-lg"
-            style={{ background: "#185FA5", color: "#fff", fontSize: 13, fontWeight: 500, opacity: saving ? 0.7 : 1 }}>
-            {saving ? "Salvando..." : "Salvar alterações"}
-          </button>
-        </div>
+    <div className="fixed inset-0 flex items-center justify-center z-50" style={{ background: "rgba(0,0,0,0.5)" }} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="rounded-xl px-6 py-5" style={{ background: "#fff", maxWidth: 440, margin: 16, fontSize: 14, color: "#374151" }}>
+        {error ? (
+          <>
+            <p style={{ color: "#991B1B" }}>{error}</p>
+            <div className="flex justify-end mt-4"><button onClick={onClose} className="px-4 py-2 rounded-lg" style={{ border: "0.5px solid rgba(0,0,0,0.1)" }}>Fechar</button></div>
+          </>
+        ) : (
+          <span className="flex items-center gap-2"><Loader2 size={16} className="animate-spin" /> Carregando a venda...</span>
+        )}
       </div>
     </div>
   );
 }
 
-// =====================================================================
 // Registrar venda: troca + várias formas de pagamento
 // =====================================================================
 
@@ -850,11 +814,23 @@ function rememberFee(method: string, value: string) {
   try { if (value) localStorage.setItem(`fee_${method}`, value); } catch { /* sem problema */ }
 }
 
-interface PaymentForm { key: number; method: sapi.SalePaymentMethod; amount: string; installments: string; feePercent: string; bank?: string; returnAmount?: string; installmentAmount?: string; paymentDate?: string }
-interface ExpenseForm { key: number; description: string; amount: string; paid: boolean; kind?: sapi.SaleExpenseKind }
+interface PaymentForm { key: number; method: sapi.SalePaymentMethod; amount: string; installments: string; feePercent: string; bank?: string; returnAmount?: string; installmentAmount?: string; paymentDate?: string; financingStatus?: sapi.FinancingStatus }
+interface ExpenseForm { key: number; description: string; amount: string; paid: boolean; kind?: sapi.SaleExpenseKind; date?: string }
 // Itens comuns da promoção do mês (a loja pode digitar outros)
 const PROMO_SUGGESTIONS = ["Tanque cheio", "Troca de óleo grátis", "DUT por conta da loja"];
 const isFinancing = (m: string) => m === "financing" || m === "consortium";
+
+// Última taxa de alienação usada (só neste navegador): o valor muda de ano para ano
+const ALIENATION_KEY = "autogestao.alienationFee";
+function lastAlienationFee() {
+  try { return localStorage.getItem(ALIENATION_KEY) ?? ""; } catch { return ""; }
+}
+function rememberAlienationFee(v: string) {
+  try { if (v.trim()) localStorage.setItem(ALIENATION_KEY, v.trim()); } catch { /* sem armazenamento */ }
+}
+
+/** Promissórias já geradas da venda que está sendo editada */
+interface ExistingNotes { count: number; total: number; installment: number; firstDue: string; promissoryAmount: number }
 
 // Última garantia usada (só neste navegador)
 function lastWarranty() {
@@ -868,6 +844,8 @@ function rememberWarranty(days: string, coverage: string) {
   try { localStorage.setItem("sale_warranty", JSON.stringify({ days, coverage })); } catch { /* sem problema */ }
 }
 interface TradeInForm {
+  /** Edição da venda: veículo da troca que já existe */
+  id?: string;
   key: number; type: api.VehicleType; plate: string; brand: string; model: string; version: string;
   year: string; manufactureYear: string; color: string; km: string; engineCc: string; fuel: string; value: string;
   lookup: "idle" | "loading" | "done" | "error"; lookupMessage?: string; fipe?: number | null;
@@ -893,8 +871,14 @@ export interface SalePrefill {
   tradeIn?: { type?: string; plate?: string; brand?: string; model?: string; year?: number; km?: number; color?: string; expectedValue?: number; evaluatedValue?: number } | null;
 }
 
-export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => void; onSaved: (saleId?: string) => void; prefill?: SalePrefill }) {
+export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNotes }: {
+  onClose: () => void; onSaved: (saleId?: string) => void; prefill?: SalePrefill;
+  /** Edição completa (dono/administrador): a venda já registrada */
+  editSale?: sapi.SaleFull; existingNotes?: ExistingNotes | null;
+}) {
   const auth = useAuth();
+  const editing = !!editSale;
+  const es = editSale;
   const isOwner = auth.user?.role === "owner";
   const isManager = isOwner || auth.user?.role === "admin";
   // Vendedor não vê nem informa o custo (o servidor usa o custo cadastrado no veículo)
@@ -909,13 +893,18 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
   const [sellers, setSellers] = useState<api.Seller[]>([]);
   const [interestRates, setInterestRates] = useState<any[]>([]);
 
-  const [vehicleId, setVehicleId] = useState(prefill?.vehicleId ?? "");
-  const [customerId, setCustomerId] = useState(prefill?.customer?.id ?? "");
-  const [sellerId, setSellerId] = useState(prefill?.sellerId ?? "");
-  const [price, setPrice] = useState("");
-  const [cost, setCost] = useState("");
-  const [soldAt, setSoldAt] = useState(todayISO());
-  const [notes, setNotes] = useState("");
+  const [vehicleId, setVehicleId] = useState(es?.vehicleId ?? prefill?.vehicleId ?? "");
+  const [customerId, setCustomerId] = useState(es?.customerId ?? prefill?.customer?.id ?? "");
+  const [sellerId, setSellerId] = useState(es?.sellerId ?? prefill?.sellerId ?? "");
+  const [price, setPrice] = useState(es ? toMoneyText(Number(es.price)) : "");
+  const [cost, setCost] = useState(es ? toMoneyText(Number(es.cost)) : "");
+  const [soldAt, setSoldAt] = useState(es?.soldAt ? String(es.soldAt).slice(0, 10) : todayISO());
+  const [notes, setNotes] = useState(es?.notes ?? "");
+  // Taxa de alienação (venda com promissórias): paga à parte, junto da entrada
+  const [alienationFee, setAlienationFee] = useState(() =>
+    es ? (Number(es.alienationFee ?? 0) > 0 ? toMoneyText(Number(es.alienationFee)) : "") : lastAlienationFee());
+  // Edição: mantém as promissórias já geradas enquanto o valor em promissórias não mudar
+  const [keepNotes, setKeepNotes] = useState(!!existingNotes);
 
   // Cadastro rápido de cliente novo
   const [customerQuery, setCustomerQuery] = useState("");
@@ -932,6 +921,15 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
 
   // Troca e formas de pagamento
   const [tradeIns, setTradeIns] = useState<TradeInForm[]>(() => {
+    if (es) {
+      return ((es.tradeIns ?? []) as unknown as sapi.SaleTradeInItem[]).map((t): TradeInForm => ({
+        ...newTradeIn(), id: t.id, type: (t.type as api.VehicleType) || "moto", plate: t.plate ?? "", brand: t.brand, model: t.model,
+        version: t.version ?? "", year: String(t.year), manufactureYear: t.manufactureYear ? String(t.manufactureYear) : "",
+        color: t.color ?? "", km: t.km ? String(t.km) : "", engineCc: t.engineCc ? String(t.engineCc) : "", fuel: t.fuel ?? "",
+        value: toMoneyText(Number(t.cost)),
+        debts: (t.tradeInDebts ?? []).map(d => ({ key: formKey++, kind: d.kind as sapi.TradeInDebtKind, description: d.description ?? "", amount: toMoneyText(d.amount) })),
+      }));
+    }
     const t = prefill?.tradeIn;
     if (!t || !(t.brand || t.model || t.plate)) return [];
     const value = t.evaluatedValue || t.expectedValue;
@@ -940,7 +938,14 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
       year: t.year ? String(t.year) : "", color: t.color ?? "", km: t.km ? String(t.km) : "", value: value ? toMoneyText(value) : "",
     }];
   });
-  const [payments, setPayments] = useState<PaymentForm[]>([]);
+  const [payments, setPayments] = useState<PaymentForm[]>(() => (es?.payments ?? []).map((p): PaymentForm => ({
+    key: formKey++, method: p.method, amount: toMoneyText(Number(p.amount)),
+    installments: String(p.installments ?? 1), feePercent: p.feePercent != null && Number(p.feePercent) > 0 ? String(p.feePercent).replace(".", ",") : "",
+    bank: p.bank ?? undefined, returnAmount: Number(p.returnAmount ?? 0) > 0 ? toMoneyText(Number(p.returnAmount)) : undefined,
+    installmentAmount: (p as { installmentAmount?: number | string | null }).installmentAmount != null ? toMoneyText(Number((p as { installmentAmount?: number | string }).installmentAmount)) : undefined,
+    paymentDate: p.paymentDate ? String(p.paymentDate).slice(0, 10) : undefined,
+    financingStatus: p.financingStatus ?? undefined,
+  })));
 
   // Promissórias (quando uma das formas é "Promissórias")
   const [installments, setInstallments] = useState("4");
@@ -957,11 +962,15 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
   // Reserva do veículo (o sinal entra como forma de pagamento)
   const [reservation, setReservation] = useState<sapi.Reservation | null>(null);
   // Despesas da venda, comissão e garantia
-  const [saleExpenses, setSaleExpenses] = useState<ExpenseForm[]>([]);
-  const [commissionText, setCommissionText] = useState<string | null>(null); // null = automática
-  const [warrantyDays, setWarrantyDays] = useState(() => lastWarranty().days);
-  const [warrantyCoverage, setWarrantyCoverage] = useState(() => lastWarranty().coverage);
-  const [transferInfo, setTransferInfo] = useState("Aberto cliente");
+  const [saleExpenses, setSaleExpenses] = useState<ExpenseForm[]>(() => (es?.expenses ?? []).map((e): ExpenseForm => ({
+    key: formKey++, description: e.description, amount: toMoneyText(Number(e.amount)), paid: e.paid, kind: e.kind, date: String(e.date).slice(0, 10),
+  })));
+  // null = automática. Edição: comissão digitada à mão (sem %) continua como valor fixo
+  const [commissionText, setCommissionText] = useState<string | null>(() =>
+    es && es.commissionRate == null ? toMoneyText(Number(es.commissionAmount ?? 0)) : null);
+  const [warrantyDays, setWarrantyDays] = useState(() => (es ? (es.warrantyDays ? String(es.warrantyDays) : "") : lastWarranty().days));
+  const [warrantyCoverage, setWarrantyCoverage] = useState(() => (es ? es.warrantyCoverage ?? "" : lastWarranty().coverage));
+  const [transferInfo, setTransferInfo] = useState(es ? es.transferInfo ?? "" : "Aberto cliente");
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -977,15 +986,20 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
       api.listInterestRates(),
       api.listVehicles({ status: "reserved", pageSize: 200 }).catch(() => ({ items: [] as api.Vehicle[] })),
     ]).then(([v, c, s, ir, reserved]) => {
-      setVehicles([...v.items, ...reserved.items]);
-      const pc = prefill?.customer;
+      // Edição: o veículo da venda já está vendido, então entra na lista à parte
+      const own = es?.vehicle && ![...v.items, ...reserved.items].some(x => x.id === es.vehicleId) ? [es.vehicle as api.Vehicle] : [];
+      setVehicles([...own, ...v.items, ...reserved.items]);
+      const pc = (es?.customer ?? prefill?.customer) as api.Customer | undefined;
       setCustomers(pc && !c.items.some(x => x.id === pc.id) ? [...c.items, pc as api.Customer] : c.items);
       setSellers(s);
       setInterestRates(ir);
     }).catch(() => {});
   }, []);
 
+  // Edição: ao abrir, mantém preço, custo e pagamentos da venda (só troca se o veículo mudar)
+  const keepLoadedSale = useRef(editing);
   useEffect(() => {
+    if (keepLoadedSale.current) { keepLoadedSale.current = false; return; }
     if (selectedVehicle) {
       setCost(toMoneyText(Number(selectedVehicle.cost)));
       setPrice(toMoneyText(Number(selectedVehicle.price)));
@@ -1085,6 +1099,8 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
   // Promissórias: a taxa incide sobre o valor da linha "Promissórias"
   const promissoryLine = payments.find(p => p.method === "promissory") ?? null;
   const financedAmount = promissoryLine ? num(promissoryLine.amount) : 0;
+  // Edição: promissórias já geradas continuam se o valor em promissórias for o mesmo
+  const notesKept = !!(editing && keepNotes && existingNotes && promissoryLine && Math.abs(financedAmount - existingNotes.promissoryAmount) < 0.01);
 
   // Entrada = valor do veículo − promissórias, e quanto ela representa do valor.
   // Ex.: veículo de 20.000 com 10.000 em promissórias = entrada de 10.000 = 50%
@@ -1255,7 +1271,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
         : `O pagamento passa do preço em ${currency(-remaining)}. Confira os valores.`);
       return;
     }
-    if (promissoryLine && (installmentsNum <= 0 || rate === null || totalPromissory <= 0)) {
+    if (promissoryLine && !notesKept && (installmentsNum <= 0 || rate === null || totalPromissory <= 0)) {
       setError("Confira as promissórias: número de parcelas e taxa.");
       return;
     }
@@ -1272,7 +1288,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
     setSaving(true);
     try {
       payments.filter(p => isCard(p.method)).forEach(p => rememberFee(p.method, p.feePercent));
-      const sale = await sapi.createSaleFull({
+      const input: sapi.CreateSaleFullInput = {
         vehicleId,
         customerId,
         sellerId: sellerId || undefined,
@@ -1282,6 +1298,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
         notes: notes || undefined,
         allowBelowMinDownPayment: allowBelowMin || undefined,
         tradeIns: tradeIns.map(t => ({
+          id: t.id,
           type: t.type,
           brand: t.brand.trim(), model: t.model.trim(), version: t.version.trim() || undefined,
           year: Number(t.year),
@@ -1305,17 +1322,23 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
           paymentDate: p.paymentDate || undefined,
           bank: isFinancing(p.method) && p.bank?.trim() ? p.bank.trim() : undefined,
           returnAmount: isFinancing(p.method) && num(p.returnAmount ?? "") > 0 ? round2(num(p.returnAmount ?? "")) : undefined,
+          financingStatus: isFinancing(p.method) ? p.financingStatus : undefined,
         })),
-        expenses: isSeller ? undefined : saleExpenses.filter(e => e.description.trim()).map(e => ({ description: e.description.trim(), amount: round2(num(e.amount)), paid: e.paid, kind: e.kind ?? "other" })),
+        expenses: isSeller ? undefined : saleExpenses.filter(e => e.description.trim()).map(e => ({ description: e.description.trim(), amount: round2(num(e.amount)), paid: e.paid, kind: e.kind ?? "other", date: e.date || undefined })),
         commissionAmount: commissionText !== null ? round2(num(commissionText)) : undefined,
-        leadId: prefill?.leadId,
+        leadId: editing ? undefined : prefill?.leadId,
+        alienationFee: promissoryLine && num(alienationFee) > 0 ? round2(num(alienationFee)) : undefined,
         warrantyDays: Number(warrantyDays) > 0 ? Number(warrantyDays) : undefined,
         warrantyCoverage: Number(warrantyDays) > 0 ? warrantyCoverage.trim() || undefined : undefined,
         transferInfo: transferInfo.trim() || undefined,
-      });
-      rememberWarranty(warrantyDays, warrantyCoverage);
+      };
+      const sale = editing
+        ? await sapi.replaceSaleFull(es!.id, { ...input, keepPromissoryNotes: notesKept })
+        : await sapi.createSaleFull(input);
+      if (!editing) rememberWarranty(warrantyDays, warrantyCoverage);
+      if (promissoryLine) rememberAlienationFee(alienationFee);
 
-      if (promissoryLine && totalPromissory > 0) {
+      if (promissoryLine && !notesKept && totalPromissory > 0) {
         await api.createPromissoryNotes({
           saleId: sale.id,
           customerId,
@@ -1346,11 +1369,17 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
       <div className="w-full max-h-[94vh] overflow-y-auto" style={{ background: "#fff", borderRadius: 16, maxWidth: 1040, margin: 16 }}>
         <div className="flex items-center justify-between px-6 py-4 sticky top-0"
           style={{ background: "#fff", borderBottom: "0.5px solid rgba(0,0,0,0.08)", zIndex: 2 }}>
-          <h3>Registrar Venda</h3>
+          <h3>{editing ? `Editar venda${es?.contractNumber ? ` ${es.contractNumber}` : ""}` : "Registrar Venda"}</h3>
           <button onClick={onClose} style={{ color: "#6B7280" }}><X size={20} /></button>
         </div>
 
         <div className="px-6 py-5 space-y-5">
+          {editing && (
+            <div className="rounded-lg px-3 py-2.5" style={{ background: "#FEF3C7", border: "0.5px solid #FCD34D", fontSize: 12, color: "#92400E" }}>
+              Você está editando uma venda já registrada. Ao salvar, os pagamentos, despesas e lançamentos no Financeiro desta venda são refeitos com os dados novos.
+              O número do contrato continua o mesmo{es?.commissionPaidAt ? ", e a comissão já paga ao vendedor não muda" : ""}.
+            </div>
+          )}
           {/* Veículo */}
           <div>
             <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Veículo *</label>
@@ -1784,6 +1813,31 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                     <span style={{ fontSize: 13, fontWeight: 600, color: "#185FA5" }}>Promissórias sobre {currency(financedAmount)}</span>
                   </div>
 
+                  {/* Taxa de alienação: condição da venda na promissória, paga à parte junto da entrada */}
+                  <div className="flex items-center gap-3 rounded-lg px-3 py-2" style={{ background: "#F9FAFB", border: "0.5px solid rgba(0,0,0,0.06)" }}>
+                    <div className="flex-1">
+                      <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Taxa de alienação (R$)</div>
+                      <div style={{ fontSize: 11, color: "#9CA3AF" }}>Paga à parte, junto da entrada. Não entra no preço nem nas promissórias.</div>
+                    </div>
+                    <input inputMode="decimal" placeholder="0,00" value={alienationFee} onChange={(e) => setAlienationFee(maskMoney(e.target.value))}
+                      className="rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", width: 130 }} />
+                  </div>
+
+                  {notesKept && existingNotes && (
+                    <div className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5" style={{ background: "#F7FAFD", border: "0.5px solid rgba(24,95,165,0.2)", fontSize: 12 }}>
+                      <span style={{ color: "#374151" }}>
+                        Promissórias atuais mantidas: <b>{existingNotes.count}x de {currency(existingNotes.installment)}</b> · total {currency(existingNotes.total)} · 1º vencimento {new Date(existingNotes.firstDue).toLocaleDateString("pt-BR", { timeZone: "UTC" })}
+                      </span>
+                      <button type="button" onClick={() => setKeepNotes(false)} style={{ color: "#185FA5", fontWeight: 600, whiteSpace: "nowrap" }}>Recalcular promissórias</button>
+                    </div>
+                  )}
+                  {editing && existingNotes && !notesKept && (
+                    <div className="rounded-lg px-3 py-2" style={{ background: "#FEF3C7", fontSize: 12, color: "#92400E" }}>
+                      As {existingNotes.count} promissórias atuais serão apagadas e geradas de novo com os valores abaixo.
+                      {keepNotes ? "" : <> <button type="button" onClick={() => setKeepNotes(true)} style={{ fontWeight: 600, textDecoration: "underline" }}>Manter as atuais</button></>}
+                    </div>
+                  )}
+
                   {/* Entrada e porcentagem dela sobre o valor do veículo */}
                   {Number.isFinite(priceNum) && priceNum > 0 && (
                     <div className="grid grid-cols-3 gap-2">
@@ -1860,6 +1914,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                       )}
                     </div>
                   )}
+                  {!notesKept && (<>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label style={smallLabel}>Nº de parcelas</label>
@@ -1940,6 +1995,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                       )}
                     </div>
                   )}
+                  </>)}
                 </div>
               )}
             </div>
@@ -2020,6 +2076,12 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
                     <span>{currency(num(p.amount))}</span>
                   </div>
                 ))}
+                {promissoryLine && num(alienationFee) > 0 && (
+                  <div className="flex justify-between" style={{ borderTop: "0.5px dashed rgba(0,0,0,0.1)", paddingTop: 6 }}>
+                    <span style={{ color: "#6B7280" }}>+ Taxa de alienação (paga à parte, fora do preço)</span>
+                    <span>{currency(num(alienationFee))}</span>
+                  </div>
+                )}
               </div>
               <div className="flex items-center justify-between px-4 py-3" style={{
                 background: Math.abs(remaining) < 0.01 ? "#EAF3DE" : remaining > 0 ? "#FEF3C7" : "#FEE2E2",
@@ -2063,7 +2125,7 @@ export function NewSaleModal({ onClose, onSaved, prefill }: { onClose: () => voi
           <button onClick={handleSubmit} disabled={saving || (belowMinEntry && !isManager)} className="px-6 py-2 rounded-lg"
             title={belowMinEntry && !isManager ? "Entrada abaixo do mínimo: peça ao dono ou administrador" : undefined}
             style={{ background: "#185FA5", color: "#fff", fontSize: 13, fontWeight: 500, opacity: saving || (belowMinEntry && !isManager) ? 0.5 : 1 }}>
-            {saving ? "Registrando..." : belowMinEntry && isManager ? "Liberar e confirmar venda" : "Confirmar venda"}
+            {saving ? (editing ? "Salvando..." : "Registrando...") : editing ? "Salvar alterações" : belowMinEntry && isManager ? "Liberar e confirmar venda" : "Confirmar venda"}
           </button>
         </div>
       </div>

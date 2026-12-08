@@ -115,6 +115,10 @@ export class TradeInDebtDto {
 }
 
 export class TradeInDto {
+  // Edição da venda: veículo da troca que já existe (sem id = veículo novo na troca)
+  @IsOptional() @IsUUID()
+  id?: string;
+
   @IsEnum(VehicleType) type: VehicleType;
   @IsString() @MinLength(1, { message: 'Informe a marca do veículo da troca' }) brand: string;
   @IsString() @MinLength(1, { message: 'Informe o modelo do veículo da troca' }) model: string;
@@ -222,4 +226,16 @@ export class CreateSaleDto {
   // Lead do CRM que virou esta venda (se não vier, o sistema procura o lead aberto do cliente)
   @IsOptional() @IsUUID()
   leadId?: string;
+
+  // Taxa de alienação (só em venda com promissórias): paga à parte, junto da entrada.
+  // O valor muda de ano para ano, então é digitado na venda.
+  @IsOptional() @IsNumber({}, { message: 'Taxa de alienação inválida' }) @Min(0) @Max(100000) @Type(() => Number)
+  alienationFee?: number;
+}
+
+// Edição completa da venda (dono/administrador): os mesmos dados da venda nova
+export class ReplaceSaleDto extends CreateSaleDto {
+  // true = mantém as promissórias já geradas (o valor em promissórias não mudou)
+  @IsOptional() @IsBoolean()
+  keepPromissoryNotes?: boolean;
 }

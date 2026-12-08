@@ -9,6 +9,8 @@ export interface SaleDocuments {
   /** Hora do registro da venda (vendas antigas não têm) */
   createdAt?: string | null;
   price: number;
+  /** Taxa de alienação (venda com promissórias), paga à parte junto da entrada */
+  alienationFee?: number;
   notes: string | null;
   transferInfo?: string | null;
   seller: string;
@@ -318,6 +320,7 @@ function contractBody(doc: SaleDocuments, variant: ContractVariant) {
   <p>${brl(doc.price)} valor da venda</p>
   <p>O pagamento se dará da seguinte forma:</p>
   ${doc.tradeIns.map((t) => `<p style="margin-bottom:10px">Veículo na troca ${esc(`${t.brand} ${modelName(t)} ${yearFabMod(t)}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""} ${brl(t.value)}${tradeDebtsText(t)}<br>Data: ${shortDate(doc.soldAt)}</p>`).join("")}
+  ${(doc.alienationFee ?? 0) > 0 ? `<p style="margin-bottom:10px">Taxa de alienação ${brl(doc.alienationFee!)}, paga à vista, à parte do preço do veículo<br>Data: ${shortDate(doc.soldAt)}</p>` : ""}
   ${doc.payments.map((p) => contractPaymentBlock(doc, p)).join("")}
 
   <h2>DOCUMENTAÇÃO</h2>
@@ -555,7 +558,8 @@ function receiptBody(doc: SaleDocuments, noWarranty = false) {
   const now = doc.payments.filter((p) => RECEIVED_NOW.includes(p.method));
   const later = doc.payments.filter((p) => !RECEIVED_NOW.includes(p.method));
   const tradeTotal = doc.tradeIns.reduce((a, t) => a + t.value, 0);
-  const received = now.reduce((a, p) => a + p.amount, 0) + tradeTotal;
+  // A taxa de alienação é paga junto da entrada, então entra no total recebido
+  const received = now.reduce((a, p) => a + p.amount, 0) + tradeTotal + (doc.alienationFee ?? 0);
   return `
   ${head(doc, `RECIBO DE VENDA${noWarranty ? " – SEM GARANTIA" : ""}`, "")}
   <p class="center" style="font-size:18px;font-weight:bold;margin:10px 0 16px">${brl(received)}</p>
@@ -564,6 +568,7 @@ function receiptBody(doc: SaleDocuments, noWarranty = false) {
     <tr><th>Forma</th><th style="width:28%">Valor</th></tr>
     ${now.map((p) => `<tr><td>${esc(paymentName(p))}</td><td>${brl(p.amount)}</td></tr>`).join("")}
     ${doc.tradeIns.map((t) => `<tr><td>Veículo na troca: ${esc(`${t.brand} ${t.model} ${t.year}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""}${tradeDebtsText(t)}</td><td>${brl(t.value)}</td></tr>`).join("")}
+    ${(doc.alienationFee ?? 0) > 0 ? `<tr><td>Taxa de alienação (à parte do preço do veículo)</td><td>${brl(doc.alienationFee!)}</td></tr>` : ""}
     <tr><th>Total recebido</th><th>${brl(received)}</th></tr>
   </table>
   ${later.length ? `<p>Restante do preço total de ${brl(doc.price)}: ${later.map((p) => `${esc(paymentName(p))} de ${brl(p.amount)}`).join("; ")}, a ser recebido conforme o contrato.</p>` : `<p>Com este pagamento, o preço total de ${brl(doc.price)} está quitado.</p>`}
