@@ -46,6 +46,7 @@ export function SaleAfterPanel({ sale, canEdit, onChange, section }: { sale: sap
   const fees = payments.reduce((t, p) => t + n(p.feeAmount), 0);
   const returns = payments.reduce((t, p) => t + n(p.returnAmount), 0);
   const expTotal = expenses.reduce((t, e) => t + n(e.amount), 0);
+  const vehicleCosts = sapi.vehicleCostsOf(sale).reduce((t, e) => t + n(e.amount), 0);
   const commission = n(sale.commissionAmount);
   const profit = n(sale.profit);
   // Para o vendedor o servidor não envia custo nem lucro: o bloco de resultado e as despesas somem
@@ -54,6 +55,7 @@ export function SaleAfterPanel({ sale, canEdit, onChange, section }: { sale: sap
   const rows: { label: string; value: number; sign?: "-" | "+"; strong?: boolean }[] = [
     { label: "Preço de venda", value: n(sale.price) },
     { label: "Custo do veículo", value: n(sale.cost), sign: "-" },
+    ...(vehicleCosts ? [{ label: "Gastos na moto (oficina e lançamentos)", value: vehicleCosts, sign: "-" as const }] : []),
     ...(fees ? [{ label: "Taxas de cartão", value: fees, sign: "-" as const }] : []),
     ...(expTotal ? [{ label: "Despesas da venda", value: expTotal, sign: "-" as const }] : []),
     ...(commission ? [{ label: "Comissão do vendedor", value: commission, sign: "-" as const }] : []),
@@ -110,7 +112,9 @@ function ExpensesSection({ sale, canEdit, onChange }: { sale: sapi.SaleFull; can
   const [date, setDate] = useState(localToday());
   const [paid, setPaid] = useState(true);
   const [kind, setKind] = useState<sapi.SaleExpenseKind>("other");
-  if (!canEdit && !expenses.length) return null;
+  const costs = sapi.vehicleCostsOf(sale);
+  const costsTotal = costs.reduce((t, e) => t + n(e.amount), 0);
+  if (!canEdit && !expenses.length && !costs.length) return null;
 
   const add = () => run("add", async () => {
     const value = parseBRL(amount);
@@ -122,6 +126,30 @@ function ExpensesSection({ sale, canEdit, onChange }: { sale: sapi.SaleFull; can
 
   return (
     <div>
+      {/* Gastos lançados na moto: a oficina lança sozinha; aqui só aparecem (mudar é na ficha do veículo) */}
+      {costs.length > 0 && (
+        <div style={{ marginBottom: 18 }}>
+          <div className="flex items-center justify-between" style={{ marginBottom: 4 }}>
+            <p style={{ ...label, marginBottom: 0 }}>Gastos na moto (oficina e lançamentos)</p>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#0F1923" }}>{brl(costsTotal)}</span>
+          </div>
+          <p style={{ fontSize: 11, color: "#9CA3AF", marginBottom: 8 }}>Lançados na ficha da moto e descontados do lucro desta venda. Para mudar, abra a Ficha do veículo → Lançamentos.</p>
+          <div style={box}>
+            {costs.map((e, i) => (
+              <div key={e.id} className="flex items-center gap-3 px-4 py-2" style={{ background: i % 2 ? "#FAFBFC" : "#fff", borderBottom: "0.5px solid rgba(0,0,0,0.05)" }}>
+                <div className="flex-1" style={{ minWidth: 0 }}>
+                  <p style={{ fontSize: 13, color: "#374151" }}>{e.description}</p>
+                  <p style={{ fontSize: 11, color: "#9CA3AF" }}>{dateBR(e.date)}{e.supplier ? ` · ${e.supplier}` : ""}{e.createdByName ? ` · ${e.createdByName}` : ""}</p>
+                </div>
+                <span className="px-2 py-0.5 rounded-full" style={{ fontSize: 10, fontWeight: 600, background: e.status === "paid" ? "#EAF3DE" : "#FEF3C7", color: e.status === "paid" ? "#27500A" : "#92400E" }}>
+                  {e.status === "paid" ? "Pago" : "A pagar"}
+                </span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "#0F1923", minWidth: 90, textAlign: "right" }}>{brl(n(e.amount))}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between" style={{ marginBottom: 8 }}>
         <p style={{ ...label, marginBottom: 0 }}>Despesas da venda</p>
         {canEdit && !open && <button onClick={() => setOpen(true)} style={{ fontSize: 12, color: "#185FA5", fontWeight: 500 }} className="flex items-center gap-1"><Plus size={13} /> Adicionar</button>}

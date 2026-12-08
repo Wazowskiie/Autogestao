@@ -10,7 +10,9 @@ export const isSeller = (u?: AuthenticatedUser | null) => u?.role === 'seller';
 /** Veículo sem o custo de compra */
 export function vehicleForSeller<T>(vehicle: T): T {
   if (!vehicle || typeof vehicle !== 'object') return vehicle;
-  return { ...vehicle, cost: null };
+  const v = vehicle as Record<string, unknown>;
+  // Gastos lançados na moto também são custo
+  return { ...v, cost: null, ...(Array.isArray(v.expenses) ? { expenses: [] } : {}) } as T;
 }
 
 /** Venda sem custo, lucro, margem, despesas e retorno do banco. A comissão do próprio vendedor fica. */

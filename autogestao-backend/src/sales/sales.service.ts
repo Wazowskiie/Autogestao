@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSaleDto, EXPENSE_CATEGORY, ReplaceSaleDto, SaleExpenseKind, TRADE_IN_DEBT_NAMES } from './dto/create-sale.dto';
 import { hatTricksBySeller } from './hat-trick';
+import { recomputeSaleProfit, vehicleCostsTotal } from './sale-profit';
 import { QuerySaleDto } from './dto/query-sale.dto';
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type';
 import { Prisma } from '../generated/prisma/client';
@@ -12,7 +13,17 @@ import { CancelSaleDto, ChecklistKey, SaleExpenseDto, UpdateChecklistDto, Update
 
 const SALE_INCLUDE = {
   // foto de capa para o cabeçalho da venda
-  vehicle: { include: { photos: { orderBy: { order: 'asc' as const }, take: 1 } } },
+  vehicle: {
+    include: {
+      photos: { orderBy: { order: 'asc' as const }, take: 1 },
+      // Gastos lançados na moto (oficina, peças...) que entram no lucro da venda
+      expenses: {
+        where: { kind: 'expense', addToCost: true },
+        orderBy: { date: 'asc' as const },
+        select: { id: true, date: true, description: true, supplier: true, amount: true, status: true, createdByName: true },
+      },
+    },
+  },
   customer: true,
   seller: { select: { id: true, name: true } },
   // Veículos que entraram como parte do pagamento
@@ -365,7 +376,9 @@ export class SalesService {
     const alienationDueDate = alienationFee > 0 ? parseDateOnly(dto.alienationDueDate) : null;
     const returnsTotal = round2(payments.reduce((t, p) => t + p.returnAmount, 0));
 
-    const profit = round2(dto.price - dto.cost - feesTotal - expensesTotal - commissionAmount + returnsTotal);
+    // Gastos lançados na moto (oficina, peças...) também saem do lucro
+    const vehicleCosts = await vehicleCostsTotal(this.prisma, dto.vehicleId);
+    const profit = round2(dto.price - dto.cost - vehicleCosts - feesTotal - expensesTotal - commissionAmount + returnsTotal);
     const margin = dto.cost > 0 ? (profit / dto.cost) * 100 : 0;
     const soldAt = parseDateOnly(dto.soldAt);
     const contractNumber = existing?.contractNumber ?? (await this.generateContractNumber(dealershipId));
@@ -714,13 +727,7 @@ export class SalesService {
 
   /** Lucro real = preço − custo − taxas de cartão − despesas da venda − comissão + retorno do banco */
   private async recomputeProfit(tx: Prisma.TransactionClient, saleId: string) {
-    const sale = await tx.sale.findUniqueOrThrow({ where: { id: saleId }, include: { payments: true, expenses: true } });
-    const fees = sale.payments.reduce((t, p) => t + Number(p.feeAmount), 0);
-    const returns = sale.payments.reduce((t, p) => t + Number(p.returnAmount), 0);
-    const expenses = sale.expenses.reduce((t, e) => t + Number(e.amount), 0);
-    const cost = Number(sale.cost);
-    const profit = round2(Number(sale.price) - cost - fees - expenses - Number(sale.commissionAmount) + returns);
-    await tx.sale.update({ where: { id: saleId }, data: { profit, margin: cost > 0 ? (profit / cost) * 100 : 0 } });
+    await recomputeSaleProfit(tx, saleId);
   }
 
   private label(sale: { contractNumber: string | null }) {
