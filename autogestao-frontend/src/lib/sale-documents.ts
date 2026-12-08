@@ -450,7 +450,7 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
     <div class="np">
       <div class="np-head">
         <div><span class="np-label">Nº</span> <b>${n.number}/${n.total}</b></div>
-        <div class="np-title">NOTA PROMISSÓRIA</div>
+        <div class="np-title">NOTA PROMISSÓRIA<div class="np-store">${esc(s.name)}${s.cnpj ? ` · CNPJ ${esc(formatDoc(s.cnpj))}` : ""}</div></div>
         <div><span class="np-label">Vencimento</span> <b>${shortDate(n.dueDate)}</b></div>
         <div class="np-value">${brl(n.amount)}</div>
       </div>
@@ -480,6 +480,20 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
   return notes.length
     ? notes.map(card).join("")
     : `<p class="center" style="margin-top:40px">Esta venda não tem promissórias ${opts.onlyOpen ? "em aberto" : "cadastradas"}.</p>`;
+}
+
+/** Promissórias com a cor da loja, no mesmo estilo do contrato (texto da nota não muda) */
+function npCss(s: SaleDocuments["dealership"]) {
+  const c = brandColors(s);
+  return `${NP_CSS}
+  .np { font-family: Arial, Helvetica, sans-serif; border: 1px solid ${c.line}; border-top: 4px solid ${c.main}; border-radius: 6px; padding: 10px 14px; }
+  .np p { font-size: 11.5px; line-height: 1.5; }
+  .np-head { border-bottom: 1px solid #e5e7eb; }
+  .np-title { color: ${c.main}; font-size: 15px; letter-spacing: 1.5px; }
+  .np-store { font-size: 10px; color: #6b7280; font-weight: normal; letter-spacing: 0; }
+  .np-value { border: 1.5px solid ${c.main}; color: ${c.main}; border-radius: 4px; background: ${c.soft}; }
+  .np-label { color: #6b7280; }
+  .np-sign div { border-top-color: #374151; }`;
 }
 
 /** Duplicata de venda: uma por parcela a prazo (promissórias) ou uma só com o valor a receber */
@@ -848,7 +862,7 @@ export const SALE_PRINTS: SalePrint[] = [
   { id: "envelope", title: "Envelope de saída", build: envelopeBody },
   { id: "poa-communication", title: "Procuração de Comunicação de Venda", build: powerOfAttorneyCommunicationBody },
   { id: "poa-sale", title: "Procuração na venda", build: powerOfAttorneySaleBody },
-  { id: "promissory", title: "Promissória", build: (d) => [promissoryBody(d), NP_CSS], unavailable: needsNotes },
+  { id: "promissory", title: "Promissória", build: (d) => [promissoryBody(d), npCss(d.dealership)], unavailable: needsNotes },
   { id: "delivery", title: "Protocolo de entrega de veículo e documentos", build: deliveryProtocolBody },
   { id: "receipt", title: "Recibo de venda", build: (d) => receiptBody(d) },
   { id: "receipt-no-warranty", title: "Recibo de venda sem garantia", build: (d) => receiptBody(d, true) },
@@ -950,7 +964,7 @@ export async function openSaleDocument(saleId: string, kind: SaleDocumentKind, o
     try {
       const doc = await getSaleDocuments(saleId);
       win.document.open();
-      win.document.write(shell(`Promissórias em aberto – ${doc.customer.name} – contrato ${doc.contractNumber}`, promissoryBody(doc, opts), NP_CSS));
+      win.document.write(shell(`Promissórias em aberto – ${doc.customer.name} – contrato ${doc.contractNumber}`, promissoryBody(doc, opts), npCss(doc.dealership)));
       win.document.close();
     } catch (e) { win.close(); throw e; }
     return;
