@@ -132,8 +132,10 @@ export class SalesService {
       // Hora do registro da venda (vendas antigas não têm)
       createdAt: sale.createdAt,
       price: Number(sale.price),
-      // Taxa de alienação (venda com promissórias), paga à parte
+      // Taxa de alienação (venda com promissórias): promissória própria
       alienationFee: Number(sale.alienationFee),
+      alienationDueDate: sale.alienationDueDate,
+      alienationPaid: !!(await this.prisma.financialTransaction.findFirst({ where: { saleId: sale.id, category: 'Taxa de alienação', paid: true }, select: { id: true } })),
       notes: sale.notes,
       transferInfo: sale.transferInfo,
       seller: sale.seller.name,
@@ -357,8 +359,10 @@ export class SalesService {
       : dto.commissionAmount != null
         ? round2(Number(dto.commissionAmount))
         : round2((dto.price * commissionRate) / 100);
-    // Taxa de alienação: só em venda com promissórias, paga à parte (fora do preço do veículo)
+    // Taxa de alienação: só em venda com promissórias. Vira uma promissória própria, fora do preço do veículo
     const alienationFee = promissory ? round2(Number(dto.alienationFee ?? 0)) : 0;
+    if (alienationFee > 0 && !dto.alienationDueDate) throw new BadRequestException('Informe o vencimento da promissória da taxa de alienação.');
+    const alienationDueDate = alienationFee > 0 ? parseDateOnly(dto.alienationDueDate) : null;
     const returnsTotal = round2(payments.reduce((t, p) => t + p.returnAmount, 0));
 
     const profit = round2(dto.price - dto.cost - feesTotal - expensesTotal - commissionAmount + returnsTotal);
@@ -369,6 +373,13 @@ export class SalesService {
 
     // Débitos da troca já pagos pela loja: continuam como estão na edição
     let paidDebtTxs: { id: string; vehicleId: string | null; amount: Prisma.Decimal; description: string | null }[] = [];
+    // Promissória da alienação já recebida: continua como está na edição
+    const paidAlienation = existing
+      ? await this.prisma.financialTransaction.findFirst({ where: { saleId: existing.id, category: 'Taxa de alienação', paid: true }, select: { id: true, amount: true } })
+      : null;
+    if (paidAlienation && Math.abs(Number(paidAlienation.amount) - alienationFee) >= 0.01) {
+      throw new BadRequestException(`A taxa de alienação (${brl(Number(paidAlienation.amount))}) já foi recebida. Ela não pode mudar de valor nem sair da venda.`);
+    }
 
     const sale = await this.prisma.$transaction(async (tx) => {
       const saleData = {
@@ -384,6 +395,7 @@ export class SalesService {
         notes: dto.notes,
         soldAt,
         alienationFee,
+        alienationDueDate,
         warrantyDays: dto.warrantyDays ?? null,
         warrantyCoverage: dto.warrantyCoverage?.trim() || null,
         transferInfo: dto.transferInfo?.trim() || null,
@@ -399,7 +411,7 @@ export class SalesService {
         });
         const movable = [reservation?.financialTransactionId, keepCommission ? existing.commissionTransactionId : null]
           .filter((x): x is string => !!x);
-        const keepIds = [...movable, ...paidDebtTxs.map((t) => t.id)];
+        const keepIds = [...movable, ...paidDebtTxs.map((t) => t.id), ...(paidAlienation ? [paidAlienation.id] : [])];
         await tx.salePayment.deleteMany({ where: { saleId: existing.id } });
         await tx.saleExpense.deleteMany({ where: { saleId: existing.id } });
         await tx.financialTransaction.deleteMany({ where: { saleId: existing.id, id: { notIn: keepIds } } });
@@ -513,13 +525,14 @@ export class SalesService {
         }
       }
 
-      // Taxa de alienação: entra no caixa junto da entrada, fora do preço do veículo
-      if (alienationFee > 0) {
+      // Taxa de alienação: promissória própria, fica a receber até o vencimento (fora do preço do veículo)
+      if (alienationFee > 0 && !paidAlienation) {
         await tx.financialTransaction.create({
           data: {
             dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
-            type: 'revenue', category: 'Taxa de alienação', amount: alienationFee, date: soldAt, paidAt: soldAt,
-            description: `Taxa de alienação — venda ${contractNumber} (${customer.name})`,
+            type: 'revenue', category: 'Taxa de alienação', amount: alienationFee, date: alienationDueDate ?? soldAt,
+            paid: false, paidAt: null,
+            description: `Taxa de alienação (promissória) — venda ${contractNumber} (${customer.name})`,
           },
         });
       }

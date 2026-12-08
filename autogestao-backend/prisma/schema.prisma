@@ -357,6 +357,8 @@ model Sale {
   transferInfo   String?  @map("transfer_info")
   // Taxa de alienação (venda com promissórias), paga à parte junto da entrada
   alienationFee  Decimal  @default(0) @db.Decimal(12, 2) @map("alienation_fee")
+  // Vencimento da promissória da taxa de alienação (escolhido pelo vendedor)
+  alienationDueDate DateTime? @map("alienation_due_date")
   // Última edição completa da venda (dono/administrador)
   editedAt       DateTime? @map("edited_at")
   editedById     String?   @map("edited_by_id")

@@ -680,7 +680,7 @@ function SaleDetailsModal({
                           ]),
                           ["Total", <b key="t">{currency(payments.reduce((a, p) => a + Number(p.amount), 0) + tradeIns.reduce((a, t) => a + sapi.tradeInCredit(t), 0))}</b>],
                           ...(Number(sale.alienationFee ?? 0) > 0
-                            ? [["Taxa de alienação", <span key="al"><b>{currency(Number(sale.alienationFee))}</b> · paga à parte, fora do preço do veículo</span>] as [string, React.ReactNode]]
+                            ? [["Taxa de alienação", <span key="al"><b>{currency(Number(sale.alienationFee))}</b> · promissória própria{sale.alienationDueDate ? `, vence em ${new Date(sale.alienationDueDate).toLocaleDateString("pt-BR", { timeZone: "UTC" })}` : ""}</span>] as [string, React.ReactNode]]
                             : []),
                         ]} />}
                   </div>
@@ -900,9 +900,10 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
   const [cost, setCost] = useState(es ? toMoneyText(Number(es.cost)) : "");
   const [soldAt, setSoldAt] = useState(es?.soldAt ? String(es.soldAt).slice(0, 10) : todayISO());
   const [notes, setNotes] = useState(es?.notes ?? "");
-  // Taxa de alienação (venda com promissórias): paga à parte, junto da entrada
+  // Taxa de alienação (venda com promissórias): vira uma promissória própria, com vencimento escolhido aqui
   const [alienationFee, setAlienationFee] = useState(() =>
     es ? (Number(es.alienationFee ?? 0) > 0 ? toMoneyText(Number(es.alienationFee)) : "") : lastAlienationFee());
+  const [alienationDueDate, setAlienationDueDate] = useState(es?.alienationDueDate ? String(es.alienationDueDate).slice(0, 10) : "");
   // Edição: mantém as promissórias já geradas enquanto o valor em promissórias não mudar
   const [keepNotes, setKeepNotes] = useState(!!existingNotes);
 
@@ -1271,6 +1272,10 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
         : `O pagamento passa do preço em ${currency(-remaining)}. Confira os valores.`);
       return;
     }
+    if (promissoryLine && num(alienationFee) > 0 && !alienationDueDate) {
+      setError("Informe o vencimento da promissória da taxa de alienação.");
+      return;
+    }
     if (promissoryLine && !notesKept && (installmentsNum <= 0 || rate === null || totalPromissory <= 0)) {
       setError("Confira as promissórias: número de parcelas e taxa.");
       return;
@@ -1328,6 +1333,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
         commissionAmount: commissionText !== null ? round2(num(commissionText)) : undefined,
         leadId: editing ? undefined : prefill?.leadId,
         alienationFee: promissoryLine && num(alienationFee) > 0 ? round2(num(alienationFee)) : undefined,
+        alienationDueDate: promissoryLine && num(alienationFee) > 0 ? alienationDueDate : undefined,
         warrantyDays: Number(warrantyDays) > 0 ? Number(warrantyDays) : undefined,
         warrantyCoverage: Number(warrantyDays) > 0 ? warrantyCoverage.trim() || undefined : undefined,
         transferInfo: transferInfo.trim() || undefined,
@@ -1813,14 +1819,20 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                     <span style={{ fontSize: 13, fontWeight: 600, color: "#185FA5" }}>Promissórias sobre {currency(financedAmount)}</span>
                   </div>
 
-                  {/* Taxa de alienação: condição da venda na promissória, paga à parte junto da entrada */}
+                  {/* Taxa de alienação: condição da venda na promissória. Vira uma promissória própria */}
                   <div className="flex items-center gap-3 rounded-lg px-3 py-2" style={{ background: "#F9FAFB", border: "0.5px solid rgba(0,0,0,0.06)" }}>
                     <div className="flex-1">
-                      <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Taxa de alienação (R$)</div>
-                      <div style={{ fontSize: 11, color: "#9CA3AF" }}>Paga à parte, junto da entrada. Não entra no preço nem nas promissórias.</div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: "#374151" }}>Taxa de alienação</div>
+                      <div style={{ fontSize: 11, color: "#9CA3AF" }}>Gera uma promissória própria, impressa depois da capa. Não entra no preço do veículo.</div>
                     </div>
-                    <input inputMode="decimal" placeholder="0,00" value={alienationFee} onChange={(e) => setAlienationFee(maskMoney(e.target.value))}
-                      className="rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", width: 130 }} />
+                    <label style={{ fontSize: 11, color: "#6B7280" }}>Valor (R$)
+                      <input inputMode="decimal" placeholder="0,00" value={alienationFee} onChange={(e) => setAlienationFee(maskMoney(e.target.value))}
+                        className="block rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", width: 120 }} />
+                    </label>
+                    <label style={{ fontSize: 11, color: "#6B7280" }}>Vencimento
+                      <input type="date" value={alienationDueDate} onChange={(e) => setAlienationDueDate(e.target.value)}
+                        className="block rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
+                    </label>
                   </div>
 
                   {notesKept && existingNotes && (
@@ -2078,7 +2090,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                 ))}
                 {promissoryLine && num(alienationFee) > 0 && (
                   <div className="flex justify-between" style={{ borderTop: "0.5px dashed rgba(0,0,0,0.1)", paddingTop: 6 }}>
-                    <span style={{ color: "#6B7280" }}>+ Taxa de alienação (paga à parte, fora do preço)</span>
+                    <span style={{ color: "#6B7280" }}>+ Taxa de alienação (promissória própria{alienationDueDate ? `, vence ${alienationDueDate.split("-").reverse().join("/")}` : ""})</span>
                     <span>{currency(num(alienationFee))}</span>
                   </div>
                 )}
