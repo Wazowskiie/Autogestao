@@ -27,6 +27,8 @@ export type SaleExpenseKind = "other" | "referral" | "promo";
 export interface SaleExpenseInput { description: string; amount: number; date?: string; paid?: boolean; kind?: SaleExpenseKind }
 
 export interface TradeInInput {
+  /** Edição da venda: veículo da troca que já existe */
+  id?: string;
   type: VehicleType;
   brand: string; model: string; version?: string;
   year: number; manufactureYear?: number;
@@ -58,6 +60,8 @@ export interface CreateSaleFullInput {
   warrantyCoverage?: string;
   transferInfo?: string;
   leadId?: string;
+  /** Taxa de alienação (venda com promissórias), paga à parte junto da entrada */
+  alienationFee?: number;
 }
 
 export interface SalePaymentItem {
@@ -86,6 +90,7 @@ export interface SaleTradeInItem {
   /** Quanto foi abatido na venda (avaliação − débitos). Vendas antigas: vazio = custo */
   tradeInValue?: number | string | null; tradeInDebts?: TradeInDebt[] | null;
   manufactureYear?: number | null; color?: string | null; chassis?: string | null; renavam?: string | null; km?: number | null; createdAt?: string;
+  type?: string; version?: string | null; fuel?: string | null; engineCc?: number | null;
 }
 
 /** Venda com as formas de pagamento e os veículos da troca */
@@ -100,10 +105,16 @@ export type SaleFull = Sale & {
   commissionRate?: number | string | null; commissionAmount?: number | string; commissionPaidAt?: string | null;
   warrantyDays?: number | null; warrantyCoverage?: string | null;
   deliveryChecklist?: Checklist | null;
+  alienationFee?: number | string; editedAt?: string | null;
+  vehicleId?: string; customerId?: string;
+  transferInfo?: string | null;
 };
 
 const sale = (id: string) => `/sales/${id}`;
 export const getSaleFull = (id: string) => request<SaleFull>(sale(id));
+/** Edição completa da venda (dono/administrador). keepPromissoryNotes = mantém as promissórias já geradas */
+export const replaceSaleFull = (id: string, body: CreateSaleFullInput & { keepPromissoryNotes?: boolean }) =>
+  request<SaleFull>(sale(id), { method: "PUT", body });
 export const cancelSale = (id: string, body: { reason: string; refundAmount?: number }) =>
   request<{ sale: SaleFull; returnedTradeIns: string[]; keptTradeIns: string[] }>(`${sale(id)}/cancel`, { method: "POST", body });
 export const addSaleExpense = (id: string, body: SaleExpenseInput) => request<SaleFull>(`${sale(id)}/expenses`, { method: "POST", body });

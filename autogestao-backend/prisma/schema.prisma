@@ -355,6 +355,11 @@ model Sale {
   createdAt      DateTime? @default(now()) @map("created_at")
   // "Dados da transferência" do contrato (ex.: Aberto cliente, Despachante da loja)
   transferInfo   String?  @map("transfer_info")
+  // Taxa de alienação (venda com promissórias), paga à parte junto da entrada
+  alienationFee  Decimal  @default(0) @db.Decimal(12, 2) @map("alienation_fee")
+  // Última edição completa da venda (dono/administrador)
+  editedAt       DateTime? @map("edited_at")
+  editedById     String?   @map("edited_by_id")
   // active | canceled (distrato)
   status         String   @default("active")
   canceledAt     DateTime? @map("canceled_at")

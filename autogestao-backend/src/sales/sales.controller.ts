@@ -1,8 +1,8 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
-import { CreateSaleDto } from './dto/create-sale.dto';
+import { CreateSaleDto, ReplaceSaleDto } from './dto/create-sale.dto';
 import { QuerySaleDto } from './dto/query-sale.dto';
 import { SalesService } from './sales.service';
 import { UpdateSaleDto } from './dto/update-sale.dto';
@@ -51,6 +51,13 @@ export class SalesController {
   @Post()
   create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateSaleDto) {
     return this.salesService.create(user.dealershipId, user.userId, dto, user);
+  }
+
+  // Edição completa (veículo, cliente, valores, pagamento, troca, promissórias): só dono e administrador
+  @Roles('owner', 'admin')
+  @Put(':id')
+  replace(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: ReplaceSaleDto) {
+    return this.salesService.replace(user.dealershipId, id, user.userId, dto, user);
   }
 
   // Editar e excluir só para owner e admin

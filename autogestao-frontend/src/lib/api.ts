@@ -416,8 +416,9 @@ export interface PromissoryListSummary {
 export interface PromissoryListResponse { items: PromissoryNote[]; total: number; page: number; pageSize: number; summary: PromissoryListSummary; }
 export interface CreatePromissoryInput { saleId: string; customerId: string; totalInstallments: number; totalAmount: number; firstDueDate: string; }
 
-export function listPromissoryNotes(params: { paid?: boolean; month?: string; page?: number } = {}) {
+export function listPromissoryNotes(params: { paid?: boolean; month?: string; page?: number; saleId?: string } = {}) {
   const query = new URLSearchParams();
+  if (params.saleId) query.set("saleId", params.saleId);
   if (params.paid !== undefined) query.set("paid", String(params.paid));
   if (params.month) query.set("month", params.month);
   query.set("page", String(params.page ?? 1));
