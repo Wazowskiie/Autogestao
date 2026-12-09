@@ -7,7 +7,7 @@ import * as api from "../../lib/api";
 import * as sapi from "../../lib/sales-api";
 import { useAuth } from "../../lib/auth-context";
 import { CancelSaleModal, SaleAfterPanel } from "./SaleAfterPanel";
-import { VehicleDetailsModal, C as VC, Badge, Btn, InfoRows } from "./VehicleDetailsModal";
+import { VehicleDetailsModal, VehicleExpensesPanel, C as VC, Badge, Btn, InfoRows } from "./VehicleDetailsModal";
 import * as dv from "../../lib/vehicle-details-api";
 import { PeriodPicker, monthPeriod, type Period } from "./PeriodPicker";
 import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
@@ -557,6 +557,8 @@ function SaleDetailsModal({
     { id: "sale", label: "Venda" },
     { id: "payment", label: "Pagamento" },
     ...(!(sale && (sale.profit as unknown) == null) ? [{ id: "expenses" as SaleTab, label: "Despesas" }] : []),
+    // Lançamentos da moto (os mesmos da ficha no Estoque): a oficina lança sozinha e entram no lucro
+    ...(!(sale && (sale.profit as unknown) == null) ? [{ id: "launches" as SaleTab, label: "Lançamentos" }] : []),
     { id: "commission", label: "Comissão" },
     { id: "postsale", label: "Pós-venda" },
     { id: "prints", label: "Impressos" },
@@ -702,6 +704,16 @@ function SaleDetailsModal({
               )}
 
               {tab === "expenses" && <SaleAfterPanel sale={sale} canEdit={canEdit} onChange={setSale} section="expenses" />}
+              {tab === "launches" && (sale.vehicleId ?? sale.vehicle?.id) && (
+                <div className="flex flex-col gap-3">
+                  <p style={{ fontSize: 12, color: "#6B7280" }}>
+                    Gastos e receitas desta moto (os mesmos da ficha no Estoque). As OS da oficina entram aqui sozinhas.
+                    O que estiver marcado como <b>soma ao custo</b> sai do lucro desta venda.
+                  </p>
+                  <VehicleExpensesPanel vehicleId={(sale.vehicleId ?? sale.vehicle?.id)!}
+                    onChanged={() => { sapi.getSaleFull(sale.id).then(setSale).catch(() => {}); }} />
+                </div>
+              )}
               {tab === "commission" && <SaleAfterPanel sale={sale} canEdit={canEdit} onChange={setSale} section="commission" />}
               {tab === "postsale" && <SaleAfterPanel sale={sale} canEdit={canEdit} onChange={setSale} section="postsale" />}
               {tab === "prints" && <SalePrintsPanel saleId={sale.id} />}
@@ -725,7 +737,7 @@ function SaleDetailsModal({
   );
 }
 
-type SaleTab = "sale" | "payment" | "expenses" | "commission" | "postsale" | "prints";
+type SaleTab = "sale" | "payment" | "expenses" | "launches" | "commission" | "postsale" | "prints";
 function SecLabel({ children }: { children: React.ReactNode }) {
   return <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: 1, color: VC.light, textTransform: "uppercase", marginBottom: 10 }}>{children}</div>;
 }
