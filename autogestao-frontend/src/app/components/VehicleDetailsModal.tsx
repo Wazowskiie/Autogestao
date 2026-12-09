@@ -787,9 +787,15 @@ const EXPENSE_STATUS: Record<string, { text: string; bg: string; fg: string }> =
   rejected: { text: "Recusado", bg: "#F1F5F9", fg: C.muted },
 };
 
-function ExpensesTab({ v }: { v: VehicleFull }) {
+/** Lançamentos de uma moto. Também usado na venda (aba Lançamentos); onChanged avisa quem precisa recarregar */
+export function VehicleExpensesPanel({ vehicleId, onChanged }: { vehicleId: string; onChanged?: () => void }) {
+  return <ExpensesTab v={{ id: vehicleId }} onChanged={onChanged} />;
+}
+
+function ExpensesTab({ v, onChanged }: { v: { id: string }; onChanged?: () => void }) {
   const load = useCallback(() => dv.listExpenses(v.id), [v.id]);
-  const { data, setData, error, loading } = useTabData(load);
+  const { data, setData: setLoaded, error, loading } = useTabData(load);
+  const setData = (r: dv.ExpensesResponse) => { setLoaded(r); onChanged?.(); };
   const action = useAction();
   const [showForm, setShowForm] = useState(false);
 
@@ -877,7 +883,7 @@ function ExpensesTab({ v }: { v: VehicleFull }) {
   );
 }
 
-function ExpenseForm({ v, onCancel, onSaved }: { v: VehicleFull; onCancel: () => void; onSaved: (r: dv.ExpensesResponse) => void }) {
+function ExpenseForm({ v, onCancel, onSaved }: { v: { id: string }; onCancel: () => void; onSaved: (r: dv.ExpensesResponse) => void }) {
   const [f, setF] = useState({ kind: "expense" as dv.ExpenseKind, date: today(), description: "", supplier: "", amount: "", status: "pending" as "pending" | "paid", addToCost: true });
   const action = useAction();
 
