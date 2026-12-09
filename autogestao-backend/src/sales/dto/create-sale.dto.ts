@@ -93,6 +93,10 @@ export class SalePaymentDto {
 
   @IsOptional() @IsNumber({}, { message: 'Valor do retorno inválido' }) @Min(0) @Type(() => Number)
   returnAmount?: number;
+
+  // Financiamento já pago pelo banco na hora da venda: data do depósito (AAAA-MM-DD)
+  @IsOptional() @IsDateString({}, { message: 'Data do depósito inválida' })
+  receivedAt?: string;
 }
 
 // Veículo que o cliente deu como parte do pagamento

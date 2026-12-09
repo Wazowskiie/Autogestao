@@ -249,3 +249,19 @@ test('vendedor registra venda com indicação e promoção do mês', async () =>
   const exps = await prisma.saleExpense.findMany({ where: { saleId: sale.id } });
   assert.deepEqual(exps.map((e) => e.kind).sort(), ['promo', 'referral']);
 });
+
+test('situação da ficha escolhida na venda: paga entra recebida na data do depósito; aprovada fica a receber', async () => {
+  const a = await moto('Fin A'); const b = await moto('Fin B');
+  const paga = await sales.create(shop.id, owner.id, { vehicleId: a.id, customerId: cliente.id, price: 9900, cost: 7000, soldAt: '2026-12-08',
+    payments: [{ method: 'pix', amount: 2000 }, { method: 'financing', amount: 7900, bank: 'SANTANDER', financingStatus: 'paid', receivedAt: '2026-12-09', returnAmount: 350 }] }, actor());
+  const fin = (await txs(paga.id)).filter((t) => t.category.includes('Financiamento') || t.category === 'Retorno de financiamento');
+  assert.equal(fin.length, 2);
+  assert.ok(fin.every((t) => t.paid && t.paidAt.toISOString().slice(0, 10) === '2026-12-09'));
+  assert.equal(paga.payments.find((p) => p.method === 'financing').financingStatus, 'paid');
+
+  const aprovada = await sales.create(shop.id, owner.id, { vehicleId: b.id, customerId: cliente.id, price: 9900, cost: 7000,
+    payments: [{ method: 'pix', amount: 2000 }, { method: 'financing', amount: 7900, bank: 'PAN', financingStatus: 'approved' }] }, actor());
+  const t2 = (await txs(aprovada.id)).find((t) => t.category.includes('Financiamento'));
+  assert.equal(t2.paid, false);
+  assert.equal(aprovada.payments.find((p) => p.method === 'financing').financingStatus, 'approved');
+});

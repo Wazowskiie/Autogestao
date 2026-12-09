@@ -826,7 +826,7 @@ function rememberFee(method: string, value: string) {
   try { if (value) localStorage.setItem(`fee_${method}`, value); } catch { /* sem problema */ }
 }
 
-interface PaymentForm { key: number; method: sapi.SalePaymentMethod; amount: string; installments: string; feePercent: string; bank?: string; returnAmount?: string; installmentAmount?: string; paymentDate?: string; financingStatus?: sapi.FinancingStatus }
+interface PaymentForm { key: number; method: sapi.SalePaymentMethod; amount: string; installments: string; feePercent: string; bank?: string; returnAmount?: string; installmentAmount?: string; paymentDate?: string; financingStatus?: sapi.FinancingStatus; receivedAt?: string }
 interface ExpenseForm { key: number; description: string; amount: string; paid: boolean; kind?: sapi.SaleExpenseKind; date?: string }
 // Itens comuns da promoção do mês (a loja pode digitar outros)
 const PROMO_SUGGESTIONS = ["Tanque cheio", "Troca de óleo grátis", "DUT por conta da loja"];
@@ -958,6 +958,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
     installmentAmount: (p as { installmentAmount?: number | string | null }).installmentAmount != null ? toMoneyText(Number((p as { installmentAmount?: number | string }).installmentAmount)) : undefined,
     paymentDate: p.paymentDate ? String(p.paymentDate).slice(0, 10) : undefined,
     financingStatus: p.financingStatus ?? undefined,
+    receivedAt: p.receivedAt ? String(p.receivedAt).slice(0, 10) : undefined,
   })));
 
   // Promissórias (quando uma das formas é "Promissórias")
@@ -1360,7 +1361,8 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
           paymentDate: p.paymentDate || undefined,
           bank: isFinancing(p.method) && p.bank?.trim() ? p.bank.trim() : undefined,
           returnAmount: isFinancing(p.method) && num(p.returnAmount ?? "") > 0 ? round2(num(p.returnAmount ?? "")) : undefined,
-          financingStatus: isFinancing(p.method) ? p.financingStatus : undefined,
+          financingStatus: isFinancing(p.method) ? p.financingStatus ?? "analysis" : undefined,
+          receivedAt: isFinancing(p.method) && p.financingStatus === "paid" && p.receivedAt ? p.receivedAt : undefined,
         })),
         // Vendedor também lança indicação e promoção; as demais despesas são só do dono/administrador
         expenses: saleExpenses.filter(e => e.description.trim() && (!isSeller || e.kind === "referral" || e.kind === "promo")).map(e => ({ description: e.description.trim(), amount: round2(num(e.amount)), paid: e.paid, kind: e.kind ?? "other", date: e.date || undefined })),
@@ -1834,7 +1836,26 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                           <input value={p.returnAmount ?? ""} inputMode="decimal" placeholder="0,00" onChange={(e) => updatePayment(p.key, { returnAmount: maskMoney(e.target.value) })}
                             className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
                         </div>
-                        <p className="col-span-2" style={{ fontSize: 11, color: "#9CA3AF" }}>A ficha começa "Em análise". Quando o banco aprovar ou depositar, atualize na própria venda.</p>
+                        <div>
+                          <label style={smallLabel}>Situação da ficha</label>
+                          <select value={p.financingStatus ?? "analysis"} onChange={(e) => updatePayment(p.key, { financingStatus: e.target.value as sapi.FinancingStatus })}
+                            className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }}>
+                            {(Object.keys(sapi.FINANCING_STATUS_LABELS) as sapi.FinancingStatus[]).map((k) => <option key={k} value={k}>{sapi.FINANCING_STATUS_LABELS[k]}</option>)}
+                          </select>
+                        </div>
+                        {p.financingStatus === "paid" ? (
+                          <div>
+                            <label style={smallLabel}>Data do depósito</label>
+                            <input type="date" value={p.receivedAt ?? soldAt} onChange={(e) => updatePayment(p.key, { receivedAt: e.target.value })}
+                              className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
+                          </div>
+                        ) : <div />}
+                        {p.financingStatus === "rejected" && (
+                          <p className="col-span-2" style={{ fontSize: 11, color: "#991B1B" }}>Ficha recusada: o valor não vai entrar. Combine outra forma de pagamento.</p>
+                        )}
+                        <p className="col-span-2" style={{ fontSize: 11, color: "#9CA3AF" }}>
+                          Retorno é só a comissão que o banco paga à loja (não é o valor financiado). "Paga pelo banco" já entra como recebido no Financeiro.
+                        </p>
                       </div>
                     )}
                     {(fee > 0 || perInstallment > 0 || (remaining !== 0 && Math.abs(remaining) >= 0.01)) && (
