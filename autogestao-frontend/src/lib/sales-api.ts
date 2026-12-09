@@ -20,6 +20,7 @@ export interface SalePaymentInput {
   bank?: string;            // financiamento
   financingStatus?: FinancingStatus;
   returnAmount?: number;    // retorno que o banco paga à loja
+  receivedAt?: string;      // ficha já paga: data do depósito do banco
 }
 
 /** other = despesa comum · referral = comissão por indicação (description = quem indicou) · promo = promoção do mês */

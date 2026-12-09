@@ -302,6 +302,8 @@ export class SalesService {
         bank: isFinancing ? p.bank?.trim() || null : null,
         financingStatus,
         returnAmount: isFinancing && p.returnAmount ? round2(Number(p.returnAmount)) : 0,
+        // Ficha já paga: data em que o banco depositou (sem data = dia da venda)
+        receivedAt: financingStatus === 'paid' && p.receivedAt ? parseDateOnly(p.receivedAt) : null,
       };
     });
     // Sinal da reserva: precisa entrar como forma de pagamento (já está no caixa)
@@ -488,11 +490,12 @@ export class SalesService {
           } else {
             const financingPaid = p.financingStatus === 'paid';
             const later = RECEIVED_LATER.includes(p.method) && !financingPaid;
+            const depositedAt = financingPaid ? p.receivedAt ?? soldAt : soldAt;
             const t = await tx.financialTransaction.create({
               data: {
                 dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
                 type: 'revenue', category: `Venda de veículo - ${name}`,
-                amount: p.amount, date: soldAt, paid: !later, paidAt: later ? null : soldAt,
+                amount: p.amount, date: soldAt, paid: !later, paidAt: later ? null : depositedAt,
                 description: `${saleLabel} (${name}${p.bank ? ` - ${p.bank}` : ''}${p.installments && p.installments > 1 ? ` em ${p.installments}x` : ''})`,
               },
             });
@@ -502,7 +505,7 @@ export class SalesService {
                 data: {
                   dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
                   type: 'revenue', category: 'Retorno de financiamento', amount: p.returnAmount, date: soldAt,
-                  paid: financingPaid, paidAt: financingPaid ? soldAt : null,
+                  paid: financingPaid, paidAt: financingPaid ? depositedAt : null,
                   description: `Retorno ${p.bank ?? 'do banco'} — venda ${contractNumber}`,
                 },
               });
@@ -513,7 +516,7 @@ export class SalesService {
           await tx.salePayment.create({
             data: {
               dealershipId, saleId: created.id, ...p,
-              receivedAt: p.financingStatus === 'paid' ? soldAt : null,
+              receivedAt: p.financingStatus === 'paid' ? p.receivedAt ?? soldAt : null,
               financialTransactionId, returnTransactionId,
             },
           });
