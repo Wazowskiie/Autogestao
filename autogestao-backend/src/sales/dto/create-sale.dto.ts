@@ -152,6 +152,10 @@ export class CreateSaleDto {
   @IsString()
   vehicleId: string;
 
+  // Km do veículo na hora da venda (atualiza o cadastro da moto; sai no contrato)
+  @IsOptional() @IsInt({ message: 'Km inválido' }) @Min(0) @Max(9999999) @Type(() => Number)
+  vehicleKm?: number;
+
   @IsString()
   customerId: string;
 

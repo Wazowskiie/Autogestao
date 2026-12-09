@@ -1009,6 +1009,16 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
     }).catch(() => {});
   }, []);
 
+  // Km na venda: começa com o do cadastro da moto e pode ser corrigido aqui
+  const [kmText, setKmText] = useState("");
+  const kmVehicleRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedVehicle || kmVehicleRef.current === selectedVehicle.id) return;
+    kmVehicleRef.current = selectedVehicle.id;
+    setKmText(selectedVehicle.km ? selectedVehicle.km.toLocaleString("pt-BR") : "");
+  }, [selectedVehicle]);
+  const kmNum = kmText.replace(/\D/g, "");
+
   // Edição: ao abrir, mantém preço, custo e pagamentos da venda (só troca se o veículo mudar)
   const keepLoadedSale = useRef(editing);
   useEffect(() => {
@@ -1317,6 +1327,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
       payments.filter(p => isCard(p.method)).forEach(p => rememberFee(p.method, p.feePercent));
       const input: sapi.CreateSaleFullInput = {
         vehicleId,
+        vehicleKm: kmNum ? Number(kmNum) : undefined,
         customerId,
         sellerId: sellerId || undefined,
         price: round2(priceNum),
@@ -1421,7 +1432,13 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
             {selectedVehicle && (
               <div className="mt-2 px-3 py-2 rounded-lg flex items-center gap-3" style={{ background: "#F4F6F9", fontSize: 12, color: "#6B7280" }}>
                 <Car size={14} style={{ color: "#9CA3AF" }} />
-                <span>{selectedVehicle.year} · {selectedVehicle.km.toLocaleString("pt-BR")} km{selectedVehicle.color ? ` · ${selectedVehicle.color}` : ""}</span>
+                <span>{selectedVehicle.year}{selectedVehicle.color ? ` · ${selectedVehicle.color}` : ""} ·</span>
+                <label className="flex items-center gap-1.5" title="Km da moto na hora da venda (atualiza o cadastro e sai no contrato)">
+                  <input inputMode="numeric" value={kmText} placeholder="0"
+                    onChange={(e) => { const d = e.target.value.replace(/\D/g, "").slice(0, 7); setKmText(d ? Number(d).toLocaleString("pt-BR") : ""); }}
+                    className="rounded-md px-2 py-1" style={{ width: 92, fontSize: 12, border: "0.5px solid rgba(0,0,0,0.15)", background: "#fff", color: "#111827", textAlign: "right" }} />
+                  <span>km</span>
+                </label>
                 <span style={{ marginLeft: "auto", fontWeight: 500, color: "#374151" }}>Tabela: {currency(Number(selectedVehicle.price))}</span>
               </div>
             )}

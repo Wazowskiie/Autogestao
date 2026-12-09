@@ -48,7 +48,9 @@ export interface TradeInDebtInput { kind: TradeInDebtKind; description?: string;
 export interface TradeInDebt { kind: TradeInDebtKind; label: string; description: string | null; amount: number }
 
 export interface CreateSaleFullInput {
-  vehicleId: string; customerId: string; sellerId?: string;
+  vehicleId: string;
+  /** Km na hora da venda: atualiza o cadastro da moto */
+  vehicleKm?: number; customerId: string; sellerId?: string;
   price: number; cost: number; soldAt?: string; notes?: string;
   tradeIns?: TradeInInput[];
   payments?: SalePaymentInput[];

@@ -228,3 +228,12 @@ test('venda que veio de reserva: o sinal continua ligado Ã  venda depois da ediÃ
   assert.equal(t.filter((x) => x.type === 'revenue').reduce((s, x) => s + Number(x.amount), 0), 21000);
   assert.equal(edited.payments.find((p) => p.method === 'deposit').financialTransactionId, depositTx.id);
 });
+
+test('km informado na venda (nova ou editada) atualiza o cadastro da moto', async () => {
+  const v = await moto('XRE 300');
+  const sale = await sales.create(shop.id, owner.id, { vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, vehicleKm: 18450, payments: [{ method: 'pix', amount: 9900 }] }, actor());
+  assert.equal((await prisma.vehicle.findUnique({ where: { id: v.id } })).km, 18450);
+  await sales.replace(shop.id, sale.id, owner.id, { vehicleId: v.id, customerId: cliente.id, price: 9900, cost: 7000, vehicleKm: 18500, payments: [{ method: 'pix', amount: 9900 }] }, actor());
+  assert.equal((await prisma.vehicle.findUnique({ where: { id: v.id } })).km, 18500);
+  assert.equal((await sales.documents(shop.id, sale.id)).vehicle.km, 18500);
+});
