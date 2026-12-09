@@ -74,8 +74,10 @@ test('Fechamento: hat-trick no vendedor e relatórios de financiadas, promissór
   assert.equal((await closing.monthClosing(shop.id, { month: '2026-11' })).commissions.hatTrickTotal, 0);
 });
 
-test('Vendedor não lança indicação nem promoção', async () => {
+test('Vendedor lança indicação e promoção, mas não outras despesas', async () => {
   const v = await prisma.vehicle.create({ data: { dealershipId: shop.id, brand: 'Honda', model: 'Biz', year: 2024, type: 'moto', price: 14000, cost: 10000 } });
-  const s = await sales.create(shop.id, ze.id, { vehicleId: v.id, customerId: cust.id, sellerId: ze.id, price: 14000, cost: 0, soldAt: '2026-11-20', payments: [{ method: 'pix', amount: 14000 }], expenses: [{ description: 'Amigo', amount: 900, kind: 'referral' }] }, { userId: ze.id, dealershipId: shop.id, role: 'seller' });
-  assert.equal(await prisma.saleExpense.count({ where: { saleId: s.id } }), 0);
+  const s = await sales.create(shop.id, ze.id, { vehicleId: v.id, customerId: cust.id, sellerId: ze.id, price: 14000, cost: 0, soldAt: '2026-11-20', payments: [{ method: 'pix', amount: 14000 }],
+    expenses: [{ description: 'Amigo', amount: 900, kind: 'referral' }, { description: 'Despachante', amount: 200, kind: 'other' }] }, { userId: ze.id, dealershipId: shop.id, role: 'seller' });
+  const exps = await prisma.saleExpense.findMany({ where: { saleId: s.id } });
+  assert.deepEqual(exps.map((e) => e.kind), ['referral']);
 });
