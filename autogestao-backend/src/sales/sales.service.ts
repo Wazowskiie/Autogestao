@@ -450,7 +450,8 @@ export class SalesService {
 
       await tx.vehicle.update({
         where: { id: dto.vehicleId },
-        data: { status: 'sold' },
+        // Km informado na venda atualiza o cadastro da moto (o contrato usa ele)
+        data: { status: 'sold', ...(dto.vehicleKm != null ? { km: dto.vehicleKm } : {}) },
       });
 
       const saleLabel = `Venda ${contractNumber}: ${vehicle.brand} ${vehicle.model} ${vehicle.year} — ${customer.name}`;
