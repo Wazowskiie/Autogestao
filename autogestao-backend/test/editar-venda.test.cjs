@@ -237,3 +237,15 @@ test('km informado na venda (nova ou editada) atualiza o cadastro da moto', asyn
   assert.equal((await prisma.vehicle.findUnique({ where: { id: v.id } })).km, 18500);
   assert.equal((await sales.documents(shop.id, sale.id)).vehicle.km, 18500);
 });
+
+test('vendedor registra venda com indicação e promoção do mês', async () => {
+  const v = await moto('Pop 110i');
+  const doVendedor = await prisma.customer.create({ data: { dealershipId: shop.id, name: 'Cliente do Edson', createdById: seller2.id } });
+  const sale = await sales.create(shop.id, seller2.id, {
+    vehicleId: v.id, customerId: doVendedor.id, price: 9900, cost: 0,
+    expenses: [{ description: 'TARCIANA RODRIGUES', amount: 300, kind: 'referral', paid: false }, { description: 'Tanque cheio', amount: 80, kind: 'promo', paid: true }],
+    payments: [{ method: 'pix', amount: 9900 }],
+  }, { userId: seller2.id, dealershipId: shop.id, role: 'seller' });
+  const exps = await prisma.saleExpense.findMany({ where: { saleId: sale.id } });
+  assert.deepEqual(exps.map((e) => e.kind).sort(), ['promo', 'referral']);
+});

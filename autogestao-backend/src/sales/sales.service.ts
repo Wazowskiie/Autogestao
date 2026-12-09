@@ -238,7 +238,11 @@ export class SalesService {
     // O vendedor não vê nem informa o custo: vale sempre o custo cadastrado no veículo
     // e a comissão segue o percentual do cadastro (o vendedor não define a própria comissão).
     // Despesas da venda mexem no Financeiro: também ficam com o dono/admin
-    if (isSeller(actor)) { dto.cost = Number(vehicle.cost); dto.commissionAmount = undefined; dto.expenses = undefined; }
+    // Vendedor: custo vem do cadastro e a comissão é a automática. Das despesas, só indicação e promoção do mês
+    if (isSeller(actor)) {
+      dto.cost = Number(vehicle.cost); dto.commissionAmount = undefined;
+      dto.expenses = (dto.expenses ?? []).filter((e) => e.kind === 'referral' || e.kind === 'promo');
+    }
 
     // Na edição, vale a reserva que já virou esta venda (o sinal continua nela)
     const reservation =

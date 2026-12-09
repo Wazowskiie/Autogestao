@@ -1362,7 +1362,8 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
           returnAmount: isFinancing(p.method) && num(p.returnAmount ?? "") > 0 ? round2(num(p.returnAmount ?? "")) : undefined,
           financingStatus: isFinancing(p.method) ? p.financingStatus : undefined,
         })),
-        expenses: isSeller ? undefined : saleExpenses.filter(e => e.description.trim()).map(e => ({ description: e.description.trim(), amount: round2(num(e.amount)), paid: e.paid, kind: e.kind ?? "other", date: e.date || undefined })),
+        // Vendedor também lança indicação e promoção; as demais despesas são só do dono/administrador
+        expenses: saleExpenses.filter(e => e.description.trim() && (!isSeller || e.kind === "referral" || e.kind === "promo")).map(e => ({ description: e.description.trim(), amount: round2(num(e.amount)), paid: e.paid, kind: e.kind ?? "other", date: e.date || undefined })),
         commissionAmount: commissionText !== null ? round2(num(commissionText)) : undefined,
         leadId: editing ? undefined : prefill?.leadId,
         alienationFee: promissoryLine && num(alienationFee) > 0 ? round2(num(alienationFee)) : undefined,
@@ -2061,8 +2062,8 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
             <p style={{ fontSize: 11, color: "#9CA3AF", marginTop: 4 }}>Sai em "Documentação" no contrato.</p>
           </div>
 
-          {/* Indicação e promoção do mês: custos da venda que aparecem no Fechamento (só dono e administrador) */}
-          {!isSeller && (() => {
+          {/* Indicação e promoção do mês: custos da venda que aparecem no Fechamento (o vendedor também lança) */}
+          {(() => {
             const ref = saleExpenses.find(e => e.kind === "referral");
             const promos = saleExpenses.filter(e => e.kind === "promo");
             const setExp = (key: number, patch: Partial<ExpenseForm>) => setSaleExpenses(xs => xs.map(x => x.key === key ? { ...x, ...patch } : x));
