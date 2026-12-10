@@ -294,10 +294,13 @@ function contractCss(s: SaleDocuments["dealership"]) {
   .ct table.dues { margin-top: 3px; }
   .ct table.dues td { font-size: 10px; padding: 1px 6px 1px 0; color: #374151; white-space: nowrap; }
   .ct .clause p { text-align: justify; font-size: 10.3px; line-height: 1.32; margin-bottom: 2px; }
+  .ct .terms p { margin-bottom: 4px; }
+  .ct .terms { margin-top: 6px; }
   .ct .when { margin: 6px 0 0; }
   .ct .closing { break-inside: avoid; page-break-inside: avoid; }
   .ct table.signs { margin-top: 22px; }
   .ct table.signs td { padding: 0; }
+  .ct table.signs tr + tr td.sign-cell { padding-top: 36px; }
   .ct .sign-line { font-size: 11px; }
   .ct .sign-line b { font-size: 12px; }
   .ct .end { border-top: 3px solid ${c.main}; margin-top: 4px; }
@@ -331,98 +334,155 @@ function contractPayLine(doc: SaleDocuments, p: SaleDocuments["payments"][number
   return `<div class="pay">${head}${extra.length ? `<br><span class="words">${extra.join(" · ")}</span>` : ""}${grid}${fee}</div>`;
 }
 
-function contractBody(doc: SaleDocuments, variant: ContractVariant): [string, string] {
-  const s = doc.dealership, c = doc.customer, v = doc.vehicle;
-  const hour = timeOf(doc.createdAt);
-  const { d, m, y } = dateParts(doc.soldAt);
-  const place = cityState(s);
-  let n = 0;
-  const sec = (title: string, inner: string, numbered = true) =>
-    `<div class="sec${numbered ? " clause" : ""}"><h2 class="ct-h">${numbered ? `<span class="n">${++n}.</span>` : ""}${title}</h2>${inner}</div>`;
-  const kv = (k: string, val: string) => `<td class="k">${k}</td><td class="v">${val}</td>`;
+const ORDINALS = ["PRIMEIRA", "SEGUNDA", "TERCEIRA", "QUARTA", "QUINTA", "SEXTA", "SÉTIMA", "OITAVA", "NONA", "DÉCIMA"];
+/** "Dia 04 de Dezembro de 2026." (como nos modelos da loja) */
+const dayLine = (iso: string) => { const { d, m, y } = dateParts(iso); return `Dia ${String(d).padStart(2, "0")} de ${cap(MONTHS[m])} de ${y}.`; };
+/** Valor da taxa de alienação/TCP: o da venda, ou linha em branco */
+const tcpValue = (doc: SaleDocuments) => ((doc.alienationFee ?? 0) > 0 ? brl(doc.alienationFee!) : `R$ ${blank(70)}`);
 
-  // As cláusulas são montadas na hora de entrar no texto, para a numeração seguir a ordem das seções
-  const clauses = (): string[] => {
-  const list: string[] = [
-    sec("Da responsabilidade civil e criminal", `<p>A partir desta data e hora, o COMPRADOR se responsabiliza por quaisquer danos, seja no âmbito civil ou criminal, decorrente da utilização do veículo ora adquirido, inclusive multas e pontuações na CNH decorrentes de tais infrações, sejam elas de âmbito Municipal, Estadual e ou Federal, bem como, fica responsável também, nos mesmos termos acima, até a presente data e hora, por eventual veículo dado na compra do objeto do presente, respondendo ainda o comprador, pela evicção e eventuais vícios redibitórios do mesmo.</p>`),
-    sec("Infrações e multas", `<p>A Loja não se responsabiliza, por identificar e informar as multas nos veículos e motocicletas, essa responsabilidade é inteiramente do proprietário comprador, verificar o registro de autuação de multas, para indicar o condutor infrator. Caso ocorrendo registros e não seja indicado o condutor, a multa será duplicada por os órgãos do SENATRAN (DETRAN, DNIT, AMC, PRF e ÓRGÃOS MUNICIPAIS).</p>`),
-    sec("Da transferência do bem", `<p>O comprador se compromete em custear todas as taxas de cartório e DETRAN após a quitação da mesma.</p>`),
-    sec("Lei Geral de Proteção de Dados", `<p>A empresa VENDEDORA em questão, está em conformidade com a Lei 13.709/2018 – LGPD, protegendo os direitos fundamentais de liberdade e de privacidade e o livre desenvolvimento da personalidade da pessoa natural no que diz respeito às operações realizadas com os dados pessoais armazenados de forma física ou digital ora fornecidos para o fim de elaborar este documento e realizar os trâmites necessários para a perfeita prestação de serviços contratada em questão. Em respeito ao artigo 7º, inciso I e artigo 8º, § 1º da aludida Lei, tais dados serão utilizados somente, e tão somente, com a finalidade de manutenção necessária para este contrato, estando o titular autorizando e dando sua ciência de fornecimento para este fim específico.</p>`),
-    sec("Da desistência", `<p>Em caso de desistência de ambas as partes nos primeiros trinta dias após a compra, haverá uma perca de 20% do valor total do bem, após os trintas dias será feito um cálculo em cima do prazo em que o cliente está com o veículos. Obs: Em casos de devolução, a empresa tem até 30 dias a contar da desistência para fazer o estorno do valor. Somente será concordado a devolução mediante a entrega do veículo a empresa.</p>`),
-  ];
-  if (variant === "noWarranty") {
-    list.push(sec("Da não garantia", `<p>O veículo objeto deste contrato é vendido na modalidade REPASSE, no estado em que se encontra, SEM GARANTIA da loja e sem checklist de entrega. O COMPRADOR declara que vistoriou o veículo, que o adquire ciente e de acordo com o seu estado de conservação e funcionamento, e que concorda integralmente com a não garantia da loja.</p>`));
-  } else if (doc.warrantyDays) {
-    list.push(sec("Da garantia", `<p>A VENDEDORA concede garantia de ${doc.warrantyDays} (${integerWords(doc.warrantyDays)}) dias, de ${shortDate(doc.soldAt)} até ${shortDate(plusDays(doc.soldAt, doc.warrantyDays))}, cobrindo: ${esc(doc.warrantyCoverage || "defeitos de funcionamento")}, nas condições do Certificado de Garantia que acompanha este contrato.</p>`));
-  }
-  return list;
-  };
+/** Seção do contrato. label = "1ª CLÁUSULA -" / "CLÁUSULA PRIMEIRA –" (vazio = sem número) */
+const ctSec = (label: string, title: string, inner: string, clause = true) =>
+  `<div class="sec${clause ? " clause" : ""}">${title ? `<h2 class="ct-h">${label ? `<span class="n">${label}</span> ` : ""}${title}</h2>` : ""}${inner}</div>`;
 
-  // Formas de pagamento, uma por bloco
-  const payLines = [
-    ...doc.tradeIns.map((t) => `<div class="pay"><b>Veículo na troca:</b> ${esc(`${t.brand} ${modelName(t)} ${yearFabMod(t)}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""} – <b>${brl(t.value)}</b>${tradeDebtsText(t)}</div>`),
-    ...doc.payments.map((p) => contractPayLine(doc, p)),
-    // Sem linha de promissórias (caso raro), a taxa aparece sozinha
-    ...((doc.alienationFee ?? 0) > 0 && !doc.payments.some((p) => p.method === "promissory") ? [`<div class="pay"><b>Taxa de alienação:</b> ${brl(doc.alienationFee!)}</div>`] : []),
-  ];
-
-  const photos = (v.photos ?? []).slice(0, 6);
-  const body = `<div class="ct">
-  ${canceledBanner(doc)}
+/** Cabeçalho com logo/nome da loja e nº do contrato */
+function ctTop(doc: SaleDocuments) {
+  const s = doc.dealership, place = cityState(s), hour = timeOf(doc.createdAt);
+  return `${canceledBanner(doc)}
   <table class="top"><tr>
     <td>${s.logoUrl ? `<img src="${esc(s.logoUrl)}" style="max-height:58px;max-width:220px" alt="">` : `<div class="store-name">${esc(s.name)}</div>`}
       ${s.phone || place ? `<div class="store-sub">${[place, s.phone ? formatPhone(s.phone) : null].filter(Boolean).map((x) => esc(x)).join(" · ")}</div>` : ""}</td>
     <td class="meta"><b>Contrato nº ${esc(doc.contractNumber)}</b><br>${place ? `${esc(place)}, ` : ""}${longDate(doc.soldAt)}${hour ? ` às ${esc(hour)}` : ""}<br>Vendedor(a): ${esc(doc.seller)}</td>
-  </tr></table>
+  </tr></table>`;
+}
 
-  <h1 class="center">CONTRATO DE COMPRA E VENDA</h1>
-  <p class="intro">Pelo presente instrumento particular, as partes abaixo qualificadas resolvem celebrar o presente Contrato de Compra e Venda de veículo, na forma e termos a seguir expostos:</p>
-
-  <table class="parties sec"><tr>
-    <td class="party"><div class="party-h">VENDEDOR</div>
-      <b>${esc(s.name)}</b>, pessoa jurídica de direito privado, inscrita no CNPJ ${fill(formatDoc(s.cnpj), 150)}, com sede em ${fill(place, 120)}, na ${fill(s.street, 180)}, nº ${fill(s.number, 50)}, bairro ${fill(s.district, 120)}.</td>
+/** VENDEDOR / COMPRADOR com a escrita dos modelos da loja */
+function ctParties(doc: SaleDocuments) {
+  const s = doc.dealership, c = doc.customer;
+  return `<table class="parties sec"><tr>
+    <td class="party"><div class="party-h">VENDEDOR:</div>
+      <b>${esc(s.name)}</b>, pessoa jurídica de direito privado, inscrita no CNPJ ${fill(formatDoc(s.cnpj), 150)}, com sede em ${fill(cityState(s), 120)}, na ${fill(s.street, 180)}, nº ${fill(s.number, 50)} bairro ${fill(s.district, 120)}.</td>
     <td class="gap"></td>
-    <td class="party"><div class="party-h">COMPRADOR</div>
-      <b>${esc(c.name)}</b>, RG/IE nº ${fill(c.rg, 110)}, inscrito(a) no CPF/CNPJ sob o nº ${fill(formatDoc(c.document), 130)}, com endereço em ${fill(c.address, 260)}, telefone ${fill(formatPhone(c.phone), 110)}.</td>
-  </tr></table>
+    <td class="party"><div class="party-h">COMPRADOR:</div>
+      <b>${esc(c.name)}</b> RG/IE nº. ${fill(c.rg, 110)} e inscrito no CPF/CNPJ sob o nº. ${fill(formatDoc(c.document), 130)}, com endereço em ${fill(c.address, 260)}, telefone: ${fill(formatPhone(c.phone), 110)}.</td>
+  </tr></table>`;
+}
 
-  ${sec("Do objeto", `<p>O presente contrato tem por objeto a compra e venda do(a) ${vehicleKind(v.type)} abaixo descrito(a):</p>
-    <table class="grid">
-      <tr>${kv("Marca", esc(v.brand.toUpperCase()))}${kv("Ano fab./mod.", yearFabMod(v))}</tr>
-      <tr>${kv("Modelo", esc(modelName(v).toUpperCase()))}${kv("Km", v.km ? v.km.toLocaleString("pt-BR") : blank(80))}</tr>
+/** Quadro do objeto: mesmos campos e ordem dos modelos da loja */
+function ctObjectGrid(doc: SaleDocuments, photos = false) {
+  const v = doc.vehicle, hour = timeOf(doc.createdAt);
+  const kv = (k: string, val: string) => `<td class="k">${k}:</td><td class="v">${val}</td>`;
+  return `<table class="grid">
+      <tr>${kv("Marca", esc(v.brand.toUpperCase()))}${kv("Ano Fab/Mod", yearFabMod(v))}</tr>
+      <tr>${kv("Modelo", esc(modelName(v).toUpperCase()))}${kv("Km", v.km ? String(v.km) : blank(80))}</tr>
       <tr>${kv("Cor", fill(v.color?.toUpperCase(), 100))}${kv("Placa", fill(formatPlate(v.plate), 100))}</tr>
       <tr>${kv("Combustível", fill(fuelName(v.fuel), 100))}${kv("Renavam", fill(v.renavam, 120))}</tr>
-      <tr>${kv("Data da venda", shortDate(doc.soldAt))}${kv("Chassi", fill(v.chassis, 160))}</tr>
-    </table>
-    ${doc.tradeIns.length ? `<p style="margin-top:8px"><b>Veículo(s) recebido(s) na troca:</b></p>${doc.tradeIns.map((t) => vehicleTable(t).replace("<table>", '<table class="tradebox">')).join("")}` : ""}`)}
+      <tr>${kv("Vendedor", esc(doc.seller.toUpperCase()))}${kv("Chassi", fill(v.chassis, 160))}</tr>
+      <tr>${kv("Data da venda", shortDate(doc.soldAt))}${kv("Hora", fill(hour, 80))}</tr>
+      ${photos ? `<tr>${kv("Fotos", "Anexo 1")}<td></td><td></td></tr>` : ""}
+    </table>`;
+}
 
-  ${doc.notes ? sec("Observações da venda", `<p>${esc(doc.notes).replace(/\n/g, "<br>")}</p>`) : ""}
+/** Preço e formas de pagamento (uma por bloco) */
+function ctPayment(doc: SaleDocuments) {
+  const payLines = [
+    ...doc.tradeIns.map((t) => `<div class="pay"><b>Veículo na troca:</b> ${brl(t.value)} – ${esc(`${t.brand} ${modelName(t)}`)}${t.color ? `, ${esc(t.color.toUpperCase())}` : ""}, ano fab/mod: ${yearFabMod(t)}${t.plate ? `, placa: ${esc(formatPlate(t.plate))}` : ""}${t.renavam ? `, Renavam: ${esc(t.renavam)}` : ""}${t.chassis ? `, chassi: ${esc(t.chassis)}` : ""}${t.km ? `, km: ${t.km}` : ""}${tradeDebtsText(t)}<br><span class="words">Valor líquido do veículo na troca: ${brl(t.value)}</span></div>`),
+    ...doc.payments.map((p) => contractPayLine(doc, p)),
+    ...((doc.alienationFee ?? 0) > 0 && !doc.payments.some((p) => p.method === "promissory") ? [`<div class="pay"><b>Taxa de alienação:</b> ${brl(doc.alienationFee!)}</div>`] : []),
+  ];
+  return `<table class="price"><tr>
+      <td style="width:34%"><div class="big">${brl(doc.price)}</div><div class="words">valor da venda</div><div class="words">(${moneyInWords(doc.price)})</div></td>
+      <td class="split"><div style="margin-bottom:4px">O pagamento se dará da seguinte forma:</div>${payLines.join("")}</td>
+    </tr></table>`;
+}
 
-  ${sec("Do preço e forma de pagamento", `<table class="price"><tr>
-      <td style="width:38%"><div class="words">Valor da venda</div><div class="big">${brl(doc.price)}</div><div class="words">(${moneyInWords(doc.price)})</div></td>
-      <td class="split"><div class="words" style="margin-bottom:4px">O pagamento se dará da seguinte forma:</div>${payLines.join("")}</td>
-    </tr></table>`)}
+const ctNotes = (doc: SaleDocuments) => `<p>${doc.notes ? esc(doc.notes).replace(/\n/g, "<br>") : blank(560)}</p>`;
 
-  ${sec("Da documentação", `<p>Dados da transferência: ${fill(doc.transferInfo, 200)}</p>`)}
+// Cláusulas do contrato de venda (modelo "Contrato de venda")
+const CLAUSES_DEFAULT: [string, string][] = [
+  ["DA RESPONSABILIDADE CIVIL E CRIMINAL", "A partir desta data e hora, o COMPRADOR se responsabiliza por quaisquer danos, seja no âmbito civil ou criminal, decorrente da utilização do veículo ora adquirido, inclusive multas e pontuações na CNH decorrentes de tais infrações, sejam elas de âmbito Municipal, Estadual e ou Federal, bem como, fica responsável também, nos mesmos termos acima, até a presente data e hora, por eventual veículo dado na compra do objeto do presente, respondendo ainda o comprador, pela evicção e eventuais vícios redibitórios do mesmo."],
+  ["INFRAÇÕES E MULTAS", "A Loja não se responsabiliza, por identificar e informar as multas nos veículos e motocicletas, essa responsabilidade é inteiramente do proprietário comprador, verificar o registro de autuação de multas, para indicar o condutor infrator. Caso ocorrendo registros e não seja indicado o condutor, a multa será duplicada por os órgãos do SENATRAN (DETRAN, DNIT, AMC, PRF e ORGÃOS MUNICIPAIS)."],
+  ["DA TRANSFERÊNCIA DO BEM", "O comprador se compromete em custear todas as taxas de cartório e DETRAN após a quitação da mesma."],
+  ["LEI GERAL DE PROTEÇÃO DE DADOS", "A empresa VENDEDORA em questão, está em conformidade com a Lei 13.709/2018 – LGPD, protegendo os direitos fundamentais de liberdade e de privacidade e o livre desenvolvimento da personalidade da pessoa natural no que diz respeito às operações realizadas com os dados pessoais armazenados de forma física ou digital ora fornecidos para o fim de elaborar este documento e realizar os trâmites necessários para a perfeita prestação de serviços contratada em questão. Em respeito ao artigo 7º, inciso I e artigo 8º, § 1º da aludida Lei, tais dados serão utilizados somente, e tão somente, com a finalidade de manutenção necessária para este contrato, estando o titular autorizando e dando sua ciência de fornecimento para este fim específico;"],
+  ["DA DESISTÊNCIA", "Em caso de desistência de ambas as partes nos primeiros trinta dias após a compra, haverá uma perca de 20% do valor total do bem, após os trintas dias será feito um cálculo em cima do prazo em que o cliente está com o veículos. Obs: Em casos de devolução, a empresa tem até 30 dias a contar da desistência para fazer o estorno do valor. Somente será concordado a devolução mediante a entrega do veículo a empresa."],
+];
 
-  ${clauses().join("")}
+// Termos do "Contrato de venda sem garantia" (venda na promissória)
+const termsNoWarranty = (doc: SaleDocuments) => [
+  "A venda do veículo sem acordo com a empresa, estando o cliente ainda devendo promissórias, fica sujeito a processo criminal por estelionato, caso haja acordo de venda, o primeiro comprador, fica como fiador e ainda é responsável pelo pagamento das prestações da promissória e pelos pagamentos de impostos, multas, acidentes de trânsito e demais prejuízos causados por quem estiver de posse do veículo. Respondendo também como responsável cível e criminal.",
+  "Será cobrada uma taxa de 20% após o dia do vencimento da parcela.",
+  "O comprador aceita e concorda que caso fique inadimplente por mais de sessenta dias a contar do vencimento, a loja fica no direito de colocar busca e apreensão no veículo, ficando assim como aluguel da mesma a quantia paga pelo cliente, sendo devolvido o valor que restar.",
+  "O comprador aceita e concorda que em caso de atraso de cento e vinte dias a contar do vencimento, a empresa fica no direito de encerrar o contrato com perca de 20% do valor do bem e sendo descontado com juros de mora o atraso das parcelas, sendo devolvido o valor que restar. Sendo devolvido amigavelmente, dando fim a dívida e obrigações.",
+  `No caso de vendas na promissória acima de quatro parcelas, será cobrada uma taxa de ${tcpValue(doc)} de TCP (Taxa de Compra na Promissória). Esse valor não conta como parcela. A empresa não tem a obrigação de efetuar o procedimento de alienação logo após o pagamento da taxa.`,
+  "O comprador, aceita e se compromete em levar a motocicleta ao posto do DETRAN no dia e hora que estiver marcado o agendamento de vistoria feito pela empresa, para procedimentos referentes a alienação, com adendo de que o mesmo foi avisado pela empresa dias antes. Em caso de não cumprimento desta cláusula por parte do comprador, o mesmo fica sujeito a multa por atraso de conclusão de transferência e retenção veicular de acordo com o artigo 233 do código de trânsito brasileiro (CTB). O valor pago pela empresa na vistoria, também entrará como despesa para o comprador em caso do não cumprimento deste.",
+  "No caso de alienação, caso a placa ainda não seja a MERCOSUL e o órgão responsável pela conclusão da transferência (DETRAN), requerer mudança da mesma, fica por conta do COMPRADOR a confecção da nova placa, tendo em vista que a moto ficará em posse do cliente.",
+  "O veículo tem que estar TOTALMENTE EM DIAS até o dia da vistoria, IPVA, LICENCIAMENTO SE ESTIVER VENCIDO O FINAL DA PLACA E MULTAS. Em caso de não cumprimento desta cláusula por parte do comprador, a transferência ficará em aberto implicando em retenção veicular de acordo com o artigo 233 do código de trânsito brasileiro (CTB).",
+  "Será concedido um desconto de até 20% para prazos acima de 10 parcelas, caso o cliente pague duas parcelas no mesmo mês. (Obs.: O desconto será dado de maneira decrescente.)",
+  "Em caso de desistência de ambas as partes nos primeiros trinta dias após a compra, haverá uma perca de 20% do valor total do bem. Em caso de desistência após esse período, será feito um cálculo de quitação das notas promissórias, sujeito a avaliação de caso. A empresa tem até 30 dias para fazer o estorno do valor concordado com o comprador. Somente será concordado o estorno mediante a entrega do veículo.",
+  "Caso haja inadimplência nas parcelas da promissória o documento novo, do ano vigente não será entregue ao cliente, somente via pagamento das mesmas.",
+  "Em caso de roubo, o cliente precisa fazer o boletim de ocorrência e em seguida comunicar a empresa. Caso a moto recuperada, a empresa tem por obrigação retirar a queixa de roubo do veículo em até cinco dias úteis. Caso não seja recuperada, o cliente se compromete em continuar pagando a moto, tendo em vista que a dívida é contratual.",
+  "Em caso de apreensão do veículo por natureza fiscalizatória, o comprador concorda em arcar com todas as despesas de taxas e serviços de despachante para retirar o veículo. Isentando a empresa de tais responsabilidades, tanto financeiras como burocráticas.",
+  "O comprador tem por obrigação realizar os procedimentos para a transferência do veículo em até 10 dias úteis após a quitação. Todas as despesas, incluindo DUT Eletrônico e conclusão de transferência é de responsabilidade do comprador. Caso o procedimento não seja feito por interferência ou falta de compromisso do cliente, a empresa fica no direito de fazer a comunicação de venda no nome do titular do contrato. Sem aviso prévio, tendo em vista que o mesmo foi avisado no dia da compra e na quitação.",
+  "O cliente concorda e aceita que caso a moto seja envolvida em algum processo criminal que não seja roubo ou furto da mesma, o negócio é desfeito com perca de 20% para o cliente e caso tenha parcelas pagas, fica como aluguel da mesma de forma imediata e irreversível.",
+  "O cliente concorda e aceita que em casos de multas, transferir a pontuação das penalidades e em seguida, pagar as multas até o dia do vencimento. Ficando sujeito a processo por quebra de cláusula contratual, caso não haja resolução do problema.",
+  "Após esta data a concessionária e o ex-proprietário ficam isentos de qualquer responsabilidade, seja por prejuízos cíveis ou criminais.",
+  "Estando assim acertado e concordado entre as partes, o contrato passa a valer a partir da assinatura deste contrato, podendo ser executado sob qualquer quebra de cláusula de ambas as partes, sem aviso prévio.",
+];
 
+// Cláusulas do "Contrato de venda com fotos" (TCP), a partir da terceira
+const clausesPhotos = (doc: SaleDocuments): [string, string][] => [
+  ["SOBRE A TCP", `No caso de vendas na promissória, será cobrada de forma OBRIGATÓRIA uma taxa de ${tcpValue(doc)}${(doc.alienationFee ?? 0) > 0 ? ` (${moneyInWords(doc.alienationFee!).toUpperCase()})` : ""}. Esse valor não conta como parcela e serve para retirar a moto do nome do antigo proprietário e transferir para o nome da empresa, como uma forma de alienação. A empresa não tem a obrigação de efetuar o procedimento logo após o pagamento da mesma, ficando sobre o entendimento do cliente que fica a critério da empresa quando realizar o mesmo.`],
+  ["PROCEDIMENTO DETRAN", "O comprador, aceita e se compromete em levar a motocicleta ao posto do DETRAN no dia e hora que estiver marcado o agendamento de vistoria feito pela empresa, para procedimentos referentes a alienação, com adendo de que o mesmo foi avisado pela empresa dias antes. Em caso de não cumprimento desta cláusula por parte do comprador, o mesmo fica sujeito a multa por atraso de conclusão de transferência e retenção veicular de acordo com o artigo 233 do código de trânsito brasileiro (CTB). O valor pago pela empresa na vistoria, também entrará como despesa para o comprador em caso do não cumprimento deste."],
+  ["PLACA MERCOSUL", "O cliente aceita e concorda que caso a placa ainda não seja a MERCOSUL e o órgão responsável pela conclusão da transferência (DETRAN), requerer mudança da mesma, fica por conta do COMPRADOR a confecção da nova placa, tendo em vista que a moto ficará em posse do cliente. Caso a placa já seja MERCOSUL, desconsiderar esta cláusula. Obs:. Após o procedimento, o veículo não pode circular com a placa antiga, sendo necessário a troca imediata da placa. Sujeito a retenção veicular e multa."],
+  ["DÉBITOS NO VEÍCULO", "O veículo tem que estar TOTALMENTE EM DIAS até o dia da vistoria, IPVA, LICENCIAMENTO SE ESTIVER VENCIDO O FINAL DA PLACA E MULTAS. Em caso de não cumprimento desta cláusula por parte do comprador, a transferência ficará em aberto implicando em retenção veicular de acordo com o artigo 233 do código de trânsito brasileiro (CTB). Podendo o veículo ser recolhido em fiscalizações. Caso haja, fica por conta do comprador todos os gastos com a retirada do veículo do posto de fiscalização. Obs:. Despachante e taxas."],
+  ["IPVA DO ANO VIGENTE", "O comprador aceita e concorda que em caso de procedimento de conclusão da TCP, o mesmo terá de pagar o valor total do IPVA, caso esteja parcelado deverá o cliente quitar as parcelas subsequentes até o dia da vistoria."],
+  ["FORO DE ELEIÇÃO", "Para dirimir quaisquer dúvidas decorrentes do presente, as partes estabelecem desde já, com exclusividade, o foro da Comarca da VENDEDORA, por mais privilegiado que outro possa ser. O COMPRADOR, de livre e espontânea vontade, RENUNCIA ao foro previsto no artigo 101, I do Código de Defesa do Consumidor;"],
+  ["INFRAÇÕES E MULTAS", "A Loja não se responsabiliza, por identificar e informar as multas nos veículos e motocicletas, essa responsabilidade é inteiramente do proprietário comprador, verificar o registro de autuação de multas, para indicar o condutor infrator. Caso ocorrendo registros e não seja indicado o condutor, a multa será duplicada por os órgãos do SENATRAN (DETRAN, DNIT, AMC, PRF e ORGÃOS MUNICIPAIS).<br>E, para que produza seus legais efeitos, firmo o presente termo,"],
+];
+
+const witness = (n: number): [string, string] => [`Testemunha ${n}`, "RG/CPF"];
+
+function contractBody(doc: SaleDocuments, variant: ContractVariant): [string, string] {
+  const s = doc.dealership, c = doc.customer, v = doc.vehicle;
+  const named = variant !== "default"; // "CLÁUSULA PRIMEIRA – DO OBJETO" nos modelos sem garantia e com fotos
+  const parts: string[] = [];
+
+  parts.push(ctSec(named ? "CLÁUSULA PRIMEIRA –" : "", "DO OBJETO", ctObjectGrid(doc, variant === "photos"), false));
+  if (variant === "default") parts.push(ctSec("", "OBSERVAÇÕES DE VENDA", ctNotes(doc), false));
+  parts.push(ctSec(named ? "CLÁUSULA SEGUNDA -" : "", "DO PREÇO E FORMA DE PAGAMENTO", ctPayment(doc), false));
+  if (variant !== "noWarranty") parts.push(ctSec("", "DOCUMENTAÇÃO", `<p>${variant === "photos" ? "Situação" : "Dados da transferencia"}: ${fill(doc.transferInfo, 200)}</p>`, false));
+  if (variant !== "default") parts.push(ctSec("", "OBSERVAÇÕES:", ctNotes(doc), false));
+
+  if (variant === "default") {
+    CLAUSES_DEFAULT.forEach(([t, text], i) => parts.push(ctSec(`${i + 1}ª CLÁUSULA -`, t, `<p>${text}</p>`)));
+  } else if (variant === "noWarranty") {
+    parts.push(`<div class="clause terms">${termsNoWarranty(doc).map((t) => `<p>${t}</p>`).join("")}</div>`);
+  } else {
+    clausesPhotos(doc).forEach(([t, text], i) => parts.push(ctSec(`CLÁUSULA ${ORDINALS[i + 2]} -`, t, `<p>${text}</p>`)));
+  }
+
+  const storeSig: [string, string] = [`<b>${esc(s.name)}</b>`, s.cnpj ? esc(formatDoc(s.cnpj)) : ""];
+  const buyerSig: [string, string] = [`<b>${esc(c.name)}</b>`, c.document ? esc(formatDoc(c.document)) : ""];
+  const sigs = variant === "noWarranty" ? signs(buyerSig, witness(1), storeSig) : signs(buyerSig, storeSig);
+
+  const photos = (v.photos ?? []).slice(0, 6);
+  const body = `<div class="ct">
+  ${ctTop(doc)}
+  <h1 class="center">${variant === "photos" ? "CONTRATO DE VENDA TCP - TAXA DE COMPRA NA PROMISSÓRIA" : "CONTRATO DE COMPRA E VENDA"}</h1>
+  ${ctParties(doc)}
+  <p class="intro">As partes acima referidas e qualificadas resolvem entabular a presente compra e venda na forma e termos a seguir expostos:</p>
+  ${parts.join("\n")}
   <div class="closing">
-  <p class="when">${place ? `${esc(place)}, ` : ""}${d} de ${MONTHS[m]} de ${y}.</p>
-  ${signs(
-    [`<b>${esc(s.name)}</b>`, `${s.cnpj ? `CNPJ ${esc(formatDoc(s.cnpj))}<br>` : ""}VENDEDOR`],
-    [`<b>${esc(c.name)}</b>`, `${c.document ? `${docLabel(c.document)} ${esc(formatDoc(c.document))}<br>` : ""}COMPRADOR(A)`],
-  )}
+  <p class="when">${dayLine(doc.soldAt)}</p>
+  ${sigs}
   <div class="end"></div>
   </div>
   ${variant === "photos" ? `
   <div class="page-break"></div>
-  ${sec("Fotos do veículo na data da venda", `<p class="muted">${esc(`${v.brand} ${modelName(v)}`)} – placa ${fill(formatPlate(v.plate), 90)} – contrato nº ${esc(doc.contractNumber)}</p>
+  ${ctSec("ANEXO 1 –", "FOTOS DO VEÍCULO", `<p class="muted">${esc(`${v.brand} ${modelName(v)}`)} – placa ${fill(formatPlate(v.plate), 90)} – contrato nº ${esc(doc.contractNumber)}</p>
   ${photos.length
     ? `<table class="photos">${Array.from({ length: Math.ceil(photos.length / 2) }, (_, i) => `<tr>${photos.slice(i * 2, i * 2 + 2).map((u) => `<td><img src="${esc(u)}" alt=""></td>`).join("")}</tr>`).join("")}</table>`
-    : `<p>Este veículo ainda não tem fotos cadastradas. Adicione em Estoque → Dados do veículo → Mídias.</p>`}
-  <p style="margin-top:12px">As partes declaram que as fotos acima retratam o estado do veículo no momento da venda.</p>`, false)}
-  ${signs(buyerSign(c), storeSign(s))}` : ""}
+    : `<p>Este veículo ainda não tem fotos cadastradas. Adicione em Estoque → Dados do veículo → Mídias.</p>`}`, false)}
+  ${signs(buyerSig, storeSig)}` : ""}
   </div>`;
   return [body, contractCss(s)];
 }
@@ -643,53 +703,88 @@ function duplicataBody(doc: SaleDocuments) {
 
 // ---------------- Demais impressos ----------------
 
-function warrantyBody(doc: SaleDocuments, copy = false) {
+function warrantyBody(doc: SaleDocuments, copy = false): [string, string] {
   const s = doc.dealership, c = doc.customer, v = doc.vehicle;
   const days = doc.warrantyDays ?? 0;
-  return `
+  const period = days === 90 ? "três meses" : days ? `${days} (${integerWords(days)}) dias` : blank(80);
+  const daysText = days ? `${integerWords(days)} (${days}) dias` : `${blank(80)} dias`;
+  const cl: string[] = [
+    `A empresa ${esc(s.name)} assegura ao cliente acima identificado uma garantia de ${daysText} contados a partir da data DA COMPRA ou emissão deste documento.`,
+    `Essa garantia cobre somente ${doc.warrantyCoverage ? esc(doc.warrantyCoverage) : "caixa de marcha, pistão, segmento, embreagem, biela, corrente de comando, vazamentos, campana, regulagem de válvula como um todo"}.`,
+    `Para que a garantia tenha validade o cliente terá a obrigação de realizar todas as trocas de óleo na empresa ${esc(s.name)} a cada um mil (1.000) quilômetros rodados a contar da quilometragem de saída da moto. Sendo o óleo pago pelo cliente em todas as trocas. Somente será aceito a periodicidade do óleo, com o carimbo no verso do contrato. Obs: Se o cliente não realizar todas as trocas de óleo necessárias no período de ${period} ou ultrapassar o limite informado nesse documento, a garantia não terá mais valor devido ao não cumprimento por parte do cliente. Obs: A empresa não abre aos domingos, sendo necessária a troca nos dias em que a empresa está aberta.`,
+    `A garantia da motocicleta adquirida na empresa ${esc(s.name)} não cobrirá defeitos fora dito e acordado na segunda cláusula deste documento, sendo assim, estão isentos da garantia: parte elétrica como um todo, bateria, cabos em geral, pneus, câmaras de ar, lâmpadas, vela, ignição, trava de ignição, aros, raios, bengalas, retentores, escapamento, estator do magneto que fica na carcaça lateral do motor, ou qualquer outra peça que venha a dar defeito após a saída da motocicleta da empresa.`,
+    "O vendedor terá a obrigação de realizar todos os testes possíveis no veículo, estando na presença do cliente.",
+    "Essa garantia ficará automaticamente cancelada caso seja constatado que as peças previstas na garantia sofreram reparos por pessoas não autorizadas, recebeu maus tratos ou sofreu danos decorrentes de acidentes, quedas, variações imprevistas decorrentes por má utilização da motocicleta por parte do cliente.",
+    "O CDC – Código de Defesa do Consumidor estabelece que, ao veículo apresentar defeito, o consumidor terá um prazo de até noventa dias contando a data de saída da moto para reclamar o ocorrido. A empresa tem o prazo de resolver o problema em até trinta dias. Esse direito está assegurado no artigo 18 do CDC.",
+    "O cliente entende e aceita que, em casos de defeitos que impeçam a moto de funcionar perfeitamente, a empresa não se compromete com reboque, ou emprestar uma moto reserva para o cliente.",
+    `O cliente entende e aceita que, durante os ${period} da garantia não é permitido a troca dos manetes originais por esportivas, tendo em vista que prejudica a embreagem da moto acarretando em problemas na caixa de marcha e também é proibida a retirada do filtro de ar ou a troca por um esportivo, que acarreta em problemas para o motor, caso seja detectado que um desses dois itens sofreram alterações, automaticamente a garantia é cancelada.`,
+    "O cliente fica ciente que em caso de instalação de: suporte com carregador de bateria, lâmpadas de led, xenon ou qualquer lâmpada que não seja o modelo original, corta corrente ou rastreador, o cliente não terá acesso a nenhum tipo de garantia que se enquadre em elétrica. Sem exceções.",
+    "O cliente concorda que, a moto está em pleno funcionamento, assim como a PLACA e o LACRE está em perfeito estado, isentando o vendedor de qualquer responsabilidade.",
+    "O cliente está ciente das cláusulas deste contrato, se comprometendo a cumprir, assim como aceitar as consequências do não cumprimento deste.",
+  ];
+  const body = `<div class="ct">
   ${copy ? `<div class="copy">CÓPIA</div>` : ""}
-  ${head(doc, `CERTIFICADO DE GARANTIA${copy ? " (CÓPIA)" : ""}`)}
-  <p><b>${esc(s.name)}</b>${s.cnpj ? `, CNPJ ${esc(formatDoc(s.cnpj))}` : ""}, concede ao(à) comprador(a) <b>${esc(c.name)}</b>${c.document ? `, ${docLabel(c.document)} ${esc(formatDoc(c.document))}` : ""}, garantia sobre o(a) ${vehicleKind(v.type)} ${vehicleLine(v)}, com ${v.km ? `${v.km.toLocaleString("pt-BR")} km` : blank(80) + " km"} na data da entrega.</p>
-  <h2>1. Prazo</h2>
-  <p>${days ? `<b>${days} (${integerWords(days)}) dias</b>, de ${shortDate(doc.soldAt)} até ${shortDate(plusDays(doc.soldAt, days))}` : blank(240)}, sem prejuízo da garantia legal de 90 (noventa) dias prevista no art. 26 do Código de Defesa do Consumidor.</p>
-  <h2>2. O que está coberto</h2>
-  <p>${esc(doc.warrantyCoverage || "Defeitos de funcionamento")}. A garantia cobre o conserto ou a substituição das peças com defeito, com mão de obra, feitos pela loja ou por oficina indicada por ela.</p>
-  <h2>3. O que não está coberto</h2>
-  <p>Itens de desgaste natural (pneus, pastilhas e lonas de freio, embreagem, bateria, lâmpadas, velas, correias, kit relação, óleo e filtros); danos por mau uso, acidente, enchente ou falta de manutenção; peças alteradas ou consertos feitos fora sem autorização da loja; acessórios instalados depois da compra.</p>
-  <h2>4. Condições</h2>
-  <p>O(A) comprador(a) deve avisar a loja assim que perceber o defeito e não continuar usando o veículo se isso puder piorar o problema. A garantia é perdida se o veículo for desmontado ou consertado por terceiros sem autorização, se o hodômetro for alterado ou se as revisões e trocas de óleo não forem feitas nos prazos do fabricante.</p>
-  ${placeDate(doc)}
-  ${signs(storeSign(s, "LOJA"), buyerSign(c))}`;
+  ${ctTop(doc)}
+  <h1 class="center">CERTIFICADO DE GARANTIA${copy ? " (CÓPIA)" : ""}</h1>
+  <p style="margin-top:6px">A empresa <b>${esc(s.name)}</b>, pessoa jurídica de direito privado, inscrita no CNPJ ${fill(formatDoc(s.cnpj), 150)}, com sede em ${fill(cityState(s), 120)}, na ${fill(s.street, 180)}, nº ${fill(s.number, 50)} bairro ${fill(s.district, 120)}. certifica que o veículo abaixo descrito está coberto com as normas e condições abaixo especificadas.</p>
+  <p class="plate-line"><b>Placa:</b> ${fill(formatPlate(v.plate), 90)} ; <b>Renavam:</b> ${fill(v.renavam, 110)} ; <b>Chassi:</b> ${fill(v.chassis, 150)}</p>
+  <div class="clause terms">${cl.map((t, i) => `<p><b>Cláusula ${i + 1}ª:</b> ${t}</p>`).join("")}</div>
+  <p style="margin-top:8px"><b>KILOMETRAGEM DE SAÍDA : ${v.km ? `${v.km} KM` : `${blank(80)} KM`}</b></p>
+  <div class="closing">
+  <p class="when" style="text-align:right">${dayLine(doc.soldAt)}</p>
+  ${signs([`<b>${esc(s.name)}</b>`, ""], [`<b>${esc(c.name)}</b>`, ""])}
+  <div class="end"></div>
+  </div>
+  </div>`;
+  return [body, contractCss(s)];
 }
 
-const CHECKLIST_MOTO = [
-  "Partida elétrica / pedal", "Motor (funcionamento e ruídos)", "Embreagem", "Câmbio / marchas", "Freio dianteiro", "Freio traseiro",
-  "Pneu dianteiro", "Pneu traseiro", "Kit relação (corrente, coroa e pinhão)", "Suspensão dianteira", "Suspensão traseira",
-  "Farol (alto e baixo)", "Lanterna e luz de freio", "Setas / piscas", "Buzina", "Painel e velocímetro", "Retrovisores",
-  "Bateria", "Tanque e banco", "Carenagens / plásticos", "Escapamento", "Documento (CRLV)", "Chave reserva", "Manual",
+const CHECKLIST_LEFT = [
+  "Carenagem", "Parabrisa", "Retrovisor Esquerdo", "Retrovisor Direito", "Protetor Motor", "Protetor Carter", "Faróis", "Farol Auxiliar",
+  "Lanternas D", "Lanternas T", "Pisca Frente/Esquerdo", "Pisca Frente/Direito", "Pisca Trás/Esquerdo", "Pisca Trás/Direito", "Pisca Alerta",
+  "Luz Baixa", "Luz Alta", "Luz de Freio", "Luz de Ré", "Luzes Auxiliares",
 ];
-const CHECKLIST_CARRO = [
-  "Motor (funcionamento e ruídos)", "Câmbio / embreagem", "Freios", "Direção", "Suspensão", "Pneus (4) e estepe",
-  "Macaco, chave de roda e triângulo", "Faróis e lanternas", "Setas e luz de freio", "Buzina", "Limpadores e esguichos",
-  "Ar-condicionado", "Vidros elétricos", "Travas e alarme", "Som / multimídia", "Painel e luzes de alerta", "Bancos e cintos",
-  "Tapetes", "Lataria e pintura", "Para-brisa e vidros", "Bateria", "Documento (CRLV)", "Chave reserva", "Manual",
+const CHECKLIST_RIGHT = [
+  "Painel", "Macaco", "Triângulo", "Estepe", "Chave de Roda", "Ferramentas", "Extintor", "Câmbio", "Motor", "Diferencial", "Turbina",
+  "Bomba Injetora", "Bomba D'água", "Freios", "Bateria", "Radiador", "Pneu Dianteiro", "Pneu Traseiro", "Bagageiro",
 ];
+const CK_COLS = ["OK", "RD", "AD", "DD", "QD", "FT"];
 
-function checklistBody(doc: SaleDocuments, kind: "moto" | "carro") {
+function checklistBody(doc: SaleDocuments, _kind: "moto" | "carro"): [string, string] {
   const s = doc.dealership, c = doc.customer, v = doc.vehicle;
-  const items = kind === "moto" ? CHECKLIST_MOTO : CHECKLIST_CARRO;
-  return `
-  ${head(doc, `CHECKLIST DE SAÍDA – ${kind === "moto" ? "MOTO" : "CARRO"}`)}
-  ${vehicleTable(v)}
-  <p><b>Comprador:</b> ${esc(c.name)} &nbsp; <b>Data:</b> ${shortDate(doc.soldAt)} &nbsp; <b>Km na saída:</b> ${v.km ? v.km.toLocaleString("pt-BR") : blank(80)}</p>
-  <table>
-    <tr><th>Item</th><th style="width:9%" class="center">OK</th><th style="width:11%" class="center">Não OK</th><th style="width:32%">Observação</th></tr>
-    ${items.map((t) => `<tr><td>${esc(t)}</td><td class="center">${box()}</td><td class="center">${box()}</td><td></td></tr>`).join("")}
-  </table>
-  <p>Nível de combustível: ${box()} Reserva &nbsp; ${box()} 1/4 &nbsp; ${box()} 1/2 &nbsp; ${box()} 3/4 &nbsp; ${box()} Cheio</p>
-  <p>Avarias / observações: ${blank(560)}</p>
-  <p>Declaro que conferi os itens acima junto com a loja e que recebi o veículo nas condições marcadas.</p>
-  ${signs(buyerSign(c), [esc(s.name), "LOJA – VISTORIADOR"])}`;
+  const hour = timeOf(doc.createdAt);
+  const cells = (name?: string) => `<td class="ck-item">${name ? esc(name) : ""}</td>${CK_COLS.map(() => `<td class="ck-box"></td>`).join("")}`;
+  const rows = Array.from({ length: Math.max(CHECKLIST_LEFT.length, CHECKLIST_RIGHT.length) }, (_, i) =>
+    `<tr>${cells(CHECKLIST_LEFT[i])}<td class="ck-gap"></td>${cells(CHECKLIST_RIGHT[i])}</tr>`).join("");
+  const head = `<th class="ck-item"></th>${CK_COLS.map((x) => `<th class="ck-box">${x}</th>`).join("")}`;
+  const body = `<div class="ct">
+  ${ctTop(doc)}
+  <h1 class="center">Checklist saída</h1>
+  <p class="intro">Certificamos que o veículo abaixo descrito está coberto com garantia de acordo com as normas e condições especificadas neste certificado.</p>
+  <table class="ck-info"><tr><th>Nome</th><th>CPF</th><th>Nível de Combustível (circular)</th></tr>
+    <tr><td>${esc(c.name)}</td><td>${fill(formatDoc(c.document), 110)}</td><td>1/8 - 1/4 - 3/8 - 1/2 - 5/8 - 3/4 - 7/8 - Cheio</td></tr></table>
+  <table class="ck-info"><tr><th>Marca</th><th>Modelo</th><th>Placa</th><th>Ano/Modelo</th><th>Cor</th><th>Combustível</th><th>Quilometragem</th></tr>
+    <tr><td>${esc(v.brand.toUpperCase())}</td><td>${esc(modelName(v).toUpperCase())}</td><td>${fill(formatPlate(v.plate), 70)}</td><td>${yearFabMod(v)}</td><td>${fill(v.color?.toUpperCase(), 60)}</td><td>${fill(fuelName(v.fuel), 60)}</td><td>${v.km ? v.km : blank(60)}</td></tr></table>
+  <table class="ck"><tr>${head}<td class="ck-gap"></td>${head}</tr>${rows}</table>
+  <p style="margin-top:6px"><b>Retoque pintura</b> &nbsp; [____] Pequena &nbsp;&nbsp; [____] Média &nbsp;&nbsp; [____] Grande</p>
+  <p class="muted">Legenda: OK = Estado adequado - RD = Riscado - AD = Amassado - DD = Danificado - QD = Quebrado - FT = Falta</p>
+  <p>Estou ciente dos itens observados na pintura e acessórios, ficando desta forma a ${esc(s.name)}, isenta de qualquer perda dos itens não constantes nesta relação ou já existentes no veículo, não cabendo qualquer reclamação posterior.</p>
+  <p><b>Acessórios:</b> ${blank(560)}</p>
+  <div class="closing">
+  <p class="center" style="margin-top:8px">Por estar de acordo, assino a presente em duas vias.<br>${s.city ? `${esc(s.city)}${s.state ? ` - ${esc(s.state)}` : ""}, ` : ""}${dayLine(doc.soldAt).replace(/\.$/, "")}${hour ? ` - ${esc(hour)}` : ""}</p>
+  ${signs([`<b>${esc(c.name)}</b>`, c.document ? esc(formatDoc(c.document)) : ""], [`<b>${esc(s.name)}</b>`, s.cnpj ? esc(formatDoc(s.cnpj)) : ""])}
+  <div class="end"></div>
+  </div>
+  </div>`;
+  return [body, contractCss(s) + `
+  .ct table.ck-info { margin: 0 0 6px; }
+  .ct table.ck-info th, .ct table.ck-info td { border: 1px solid #d1d5db; padding: 3px 6px; font-size: 10.5px; text-align: center; }
+  .ct table.ck-info th { background: #f9fafb; color: #4b5563; }
+  .ct table.ck td, .ct table.ck th { border: 1px solid #d1d5db; padding: 2px 4px; font-size: 10px; height: 16px; }
+  .ct table.ck th { background: #f9fafb; color: #4b5563; text-align: center; }
+  .ct table.ck td.ck-item { width: 22%; }
+  .ct table.ck .ck-box { width: 3.4%; text-align: center; }
+  .ct table.ck td.ck-gap { border: 0; width: 2%; }`];
 }
 
 function revisionBody(doc: SaleDocuments) {
@@ -749,28 +844,33 @@ function tradeDebtsText(t: SaleDocuments["tradeIns"][number]) {
   return ` (avaliação ${brl(t.evaluation ?? t.value)}, descontados ${list})`;
 }
 
-function receiptBody(doc: SaleDocuments, noWarranty = false) {
+function receiptBody(doc: SaleDocuments, noWarranty = false): [string, string] {
   const s = doc.dealership, c = doc.customer, v = doc.vehicle;
-  const now = doc.payments.filter((p) => RECEIVED_NOW.includes(p.method));
-  const later = doc.payments.filter((p) => !RECEIVED_NOW.includes(p.method));
-  const tradeTotal = doc.tradeIns.reduce((a, t) => a + t.value, 0);
-  const received = now.reduce((a, p) => a + p.amount, 0) + tradeTotal;
-  return `
-  ${head(doc, `RECIBO DE VENDA${noWarranty ? " – SEM GARANTIA" : ""}`, "")}
-  <p class="center" style="font-size:18px;font-weight:bold;margin:10px 0 16px">${brl(received)}</p>
-  <p>Recebemos de <b>${esc(c.name)}</b>${c.document ? `, ${docLabel(c.document)} ${esc(formatDoc(c.document))}` : ""}, a importância de <b>${brl(received)}</b> (${moneyInWords(received)}), referente à compra do(a) ${vehicleKind(v.type)} ${vehicleLine(v)}, contrato nº ${esc(doc.contractNumber)}, pago da seguinte forma:</p>
-  <table>
-    <tr><th>Forma</th><th style="width:28%">Valor</th></tr>
-    ${now.map((p) => `<tr><td>${esc(paymentName(p))}</td><td>${brl(p.amount)}</td></tr>`).join("")}
-    ${doc.tradeIns.map((t) => `<tr><td>Veículo na troca: ${esc(`${t.brand} ${t.model} ${t.year}`)}${t.plate ? `, placa ${esc(formatPlate(t.plate))}` : ""}${tradeDebtsText(t)}</td><td>${brl(t.value)}</td></tr>`).join("")}
-    <tr><th>Total recebido</th><th>${brl(received)}</th></tr>
-  </table>
-  ${later.length ? `<p>Restante do preço total de ${brl(doc.price)}: ${later.map((p) => `${esc(paymentName(p))} de ${brl(p.amount)}`).join("; ")}, a ser recebido conforme o contrato.</p>` : `<p>Com este pagamento, o preço total de ${brl(doc.price)} está quitado.</p>`}
-  ${(doc.alienationFee ?? 0) > 0 ? `<p>Taxa de alienação de ${brl(doc.alienationFee!)} em nota promissória${doc.alienationDueDate ? ` com vencimento em ${shortDate(doc.alienationDueDate)}` : ""}.</p>` : ""}
-  ${noWarranty ? `<p><b>Veículo vendido na modalidade REPASSE, no estado em que se encontra, SEM GARANTIA da loja.</b> O comprador declara que vistoriou o veículo e que está ciente e de acordo com a não garantia.</p>` : ""}
-  <p>Para clareza, firmamos o presente recibo.</p>
-  ${placeDate(doc)}
-  ${noWarranty ? signs(storeSign(s, "LOJA"), buyerSign(c, "COMPRADOR(A) – CIENTE")) : signs(storeSign(s, "LOJA"))}`;
+  const hour = timeOf(doc.createdAt);
+  const garantia = noWarranty
+    ? `<p>O veículo objeto deste recibo é vendido na modalidade REPASSE, no estado em que se encontra, SEM GARANTIA da VENDEDORA. O COMPRADOR declara que vistoriou o veículo, que o adquire ciente e de acordo com o seu estado de conservação e funcionamento, e que concorda integralmente com a não garantia.</p>`
+    : `<p>Para os veículos usados a VENDEDORA fornece a garantia pelo tempo exigido por lei, e somente para os componente motor e caixa de câmbio, contudo, a mesma estará automaticamente cancelada, no caso de mau uso do veículo em questão, em caso deste último ter suas características originais (as quais são especificadas pelo fabricante do manual do veículo), alteradas, bem como, quando o mesmo for utilizado fora dos padrões e ou limites de carga e/ou de rotação especificados pelo fabricantes ou ainda, se for utilizado em competições de qualquer espécie ou natureza, além do que, se tiver sua manutenção negligenciada. Todo e qualquer serviço e ou conserto coberto por esta garantia deverá ser executado por assistência técnica ou oficina mecânica indicada por esta VENDEDORA e somente após orçamento aprovado pela VENDEDORA; Para os veículos novos, isto é, 0KM, a garantia é a de fábrica; Ficam de fora da presente garantia, os componentes eletro-eletrônicos e do sistema de arrefecimento do veículo, como por exemplo: sensores, módulos em geral, centrais, mangueiras, bomba d’água, fiações, etc. Do mesmo modo, também não são cobertos eventuais vazamentos de óleo advindos de falhas ou danos em juntas, vedações ou retentores, bem como quebras de correntes da falta de lubrificantes ou por uso indevido do veículo, bem como eventuais danos gerados pelo superaquecimento do motor, seja por falha da bomba d’água, falta de refrigeração ou ainda em decorrência da alteração do tipo de combustível utilizado pelo veículo, além do que, utilização de combustível adulterado. Estão fora da presente garantia, itens de desgaste natural e vida úteis pré-determinados, tais como: discos e platô de embreagem, discos, tambores, pastilhas e lonas de freio, cabos de vela, correias em geral, bateria, amortecedores e molas, entre outros, incluindo-se ainda os itens considerados de manutenção normal, como limpeza de bicos injetores, fluídos e óleos em geral. A garantia das peças eventualmente substituídas na vigência deste, finda-se com o término do mesmo. Todo e qualquer custo não relacionado diretamente com a garantia do veículo, tais como despesas com taxi, guincho, alimentação, hospedagem, etc, não é de responsabilidade da VENDEDORA;</p>`;
+  const body = `<div class="ct">
+  ${ctTop(doc)}
+  <h1 class="center">RECIBO DE VENDA${noWarranty ? " – SEM GARANTIA" : ""}</h1>
+  <p style="margin-top:6px"><b>${esc(s.name)}</b>, inscrita no CNPJ nº ${fill(formatDoc(s.cnpj), 150)}, com sede em ${fill(cityState(s), 120)}, na rua ${fill(s.street, 180)}, nº ${fill(s.number, 50)}, bairro ${fill(s.district, 120)}, CEP ${fill(formatZip(s.zip), 80)}, doravante denominada VENDEDORA, declara a quem possa interessar, para que surta os efeitos de lei, que recebemos de: <b>${esc(c.name)}</b>, RG/IE nº ${fill(c.rg, 110)} e inscrito no CPF/CNPJ sob o nº. ${fill(formatDoc(c.document), 130)}, com endereço em ${fill(c.address, 260)}, Telefone Celular: ${fill(formatPhone(c.phone), 110)}, doravante denominado COMPRADOR, a importância de <b>${num2(doc.price)}</b> (${moneyInWords(doc.price)}), para pagamento do veículo a seguir especificado:</p>
+  ${ctSec("", "OBJETO:", ctObjectGrid(doc), false)}
+  ${ctSec("CLÁUSULA SEGUNDA -", "DO PREÇO E FORMA DE PAGAMENTO", ctPayment(doc), false)}
+  ${ctSec("", "DOCUMENTAÇÃO", `<p>Dados da transferencia: ${fill(doc.transferInfo, 200)}</p>`, false)}
+  ${ctSec("", "OBSERVAÇÃO:", ctNotes(doc), false)}
+  ${ctSec("", noWarranty ? "DA NÃO GARANTIA:" : "DA GARANTIA:", garantia)}
+  ${ctSec("", "TERMO DE RESPONSABILIDADE:", `<p>A partir desta data ${shortDate(doc.soldAt)}${hour ? ` e ${esc(hour)} hora` : ""}, o COMPRADOR responsabiliza-se por quaisquer danos materiais, morais ou criminais decorrentes da utilização do veiculo ora adquirido, inclusive multas, sejam elas de âmbito Municipal, Estadual ou Federal, bem como, declara ainda:</p>
+    <p>- ter vistoriado e avaliado o estado em que se encontra o veículo ora negociado, estando o mesmo em perfeitas condições de funcionamento e conservação;<br>- concordar que a transferência do bem objeto deste só se dará após a total quitação;</p>`)}
+  ${ctSec("", "SITUAÇÃO DE REGULARIDADE", `<p>- valor aproximado dos tributos: ${blank(160)}<br>- furto: ${blank(160)}<br>- multas e taxas anuais em aberto: ${blank(160)}<br>- alienação fiduciaria: ${blank(160)}<br>- outros registros impeditivos a circulação do veículo: ${blank(160)}</p>`)}
+  ${ctSec("", "DO FORO:", `<p>Para dirimir quaisquer dúvidas decorrentes do presente, as partes estabelecem desde já, com exclusividade, o foro da Comarca da sede da VENDEDORA, por mais privilegiado que outro possa ser. O COMPRADOR, de livre e espontânea vontade, RENUNCIA ao foro previsto no artigo 101, I do Código de Defesa do Consumidor. Por fim, a VENDEDORA declara que o veículo ora negociado está livre e desembaraçado de quaisquer ônus, declarando-me responsável pela origem do mesmo, bem como respondendo civil e ou criminalmente.</p>
+    <p>E, para que produza seus legais efeitos, firmo o presente termo, na presença de 2 (duas) testemunhas.</p>`)}
+  <div class="closing">
+  <p class="when">${s.city ? `${esc(s.city)}, ` : ""}${dayLine(doc.soldAt)}</p>
+  ${signs([`<b>${esc(c.name)}</b>`, c.document ? esc(formatDoc(c.document)) : ""], [`<b>${esc(s.name)}</b>`, s.cnpj ? esc(formatDoc(s.cnpj)) : ""], witness(1), witness(2))}
+  <div class="end"></div>
+  </div>
+  </div>`;
+  return [body, contractCss(s)];
 }
 
 function financedOutsideBody(doc: SaleDocuments) {
