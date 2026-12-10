@@ -16,7 +16,7 @@ export const getWhatsappAccount = () => request<WhatsappAccount>("/whatsapp/acco
 export const saveWhatsappAccount = (body: { phoneNumberId: string; wabaId?: string; accessToken?: string; appSecret?: string }) =>
   request<WhatsappAccount>("/whatsapp/account", { method: "PUT", body });
 export const getEmbeddedConfig = () => request<EmbeddedConfig>("/whatsapp/embedded/config");
-export const connectEmbedded = (body: { code: string; phoneNumberId: string; wabaId: string; businessId?: string }) =>
+export const connectEmbedded = (body: { code: string; phoneNumberId?: string; wabaId: string; businessId?: string; coexistence?: boolean }) =>
   request<WhatsappAccount>("/whatsapp/embedded/connect", { method: "POST", body });
 export const saveSellerAlert = (template: string, lang = "pt_BR") => request<WhatsappAccount>("/whatsapp/account/seller-alert", { method: "PUT", body: { template, lang } });
 export const testWhatsappAccount = () => request<WhatsappAccount>("/whatsapp/account/test", { method: "POST" });

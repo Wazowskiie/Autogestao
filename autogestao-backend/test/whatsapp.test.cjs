@@ -180,6 +180,25 @@ test('Conectar WhatsApp com um clique: troca o código, confere o número, liga 
     const b = await wa.embeddedSignup(U2, { code: 'codigo-654321', phoneNumberId: '5550001111', wabaId: '7770001111' });
     assert.equal(b.status, 'connected'); assert.match(b.warning, /recusou o registro/); assert.equal(b.tokenExpiresAt, null);
 
+    // coexistência: número que já está no app WhatsApp Business. A Meta manda só a conta; não registra o número
+    es.length = 0;
+    wa.fetchImpl = async (url, init) => (es.push({ url, init }), url.includes('oauth') ? { ok: true, status: 200, json: async () => ({ access_token: 'EAAcoex' }) }
+      : url.includes('/phone_numbers') ? { ok: true, status: 200, json: async () => ({ data: [{ id: '5550001111' }] }) }
+      : { ok: true, status: 200, json: async () => ({ success: true, verified_name: 'Loja Dois' }) });
+    await assert.rejects(wa.embeddedSignup(U2, { code: 'codigo-777777', wabaId: '7770001111' }), /não informou o número/);
+    const c = await wa.embeddedSignup(U2, { code: 'codigo-777777', wabaId: '7770001111', coexistence: true });
+    assert.equal(c.status, 'connected'); assert.equal(c.warning, undefined); assert.equal(c.phoneNumberId, '5550001111');
+    assert.ok(!es.some((x) => x.url.includes('/register')));
+    // resposta dada pelo celular entra na conversa do cliente que já existe; de quem não é cliente é ignorada
+    const echo = (to, id) => ({ object: 'whatsapp_business_account', entry: [{ id: '7770001111', changes: [{ field: 'smb_message_echoes', value: {
+      messaging_product: 'whatsapp', metadata: { phone_number_id: '5550001111' },
+      message_echoes: [{ from: '5585988880000', to, id, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'Oi Ana, temos sim!' } }] } }] }] });
+    await wa.receive(...signed(echo('558597777777', 'wamid.echo1'), 'segredo-do-app'));
+    await wa.receive(...signed(echo('558597777777', 'wamid.echo1'), 'segredo-do-app'));
+    await wa.receive(...signed(echo('5511900000000', 'wamid.echo2'), 'segredo-do-app'));
+    const outs = await prisma.whatsappMessage.findMany({ where: { dealershipId: shop2.id, direction: 'out' } });
+    assert.equal(outs.length, 1); assert.equal(outs[0].body, 'Oi Ana, temos sim!'); assert.ok(outs[0].leadId);
+
     // voltar para o modo manual exige a chave secreta da loja
     await assert.rejects(wa.saveAccount(U2, { phoneNumberId: '5550001111', accessToken: 'EAAmanual' }), /chave secreta/);
   } finally {

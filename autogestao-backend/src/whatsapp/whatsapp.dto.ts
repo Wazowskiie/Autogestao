@@ -1,4 +1,4 @@
-import { IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsString, Matches, MaxLength, MinLength, IsBoolean } from 'class-validator';
 
 export class SaveWhatsappAccountDto {
   // "Identificação do número de telefone" no painel da Meta
@@ -21,9 +21,11 @@ export class SaveWhatsappAccountDto {
 export class EmbeddedSignupDto {
   // Código de uso único que a janela da Meta devolve (vale poucos minutos)
   @IsString() @MinLength(10) @MaxLength(2000) code: string;
-  @IsString() @Matches(/^\d{6,30}$/, { message: 'Phone number ID inválido.' }) phoneNumberId: string;
+  // Na coexistência (número que já está no app WhatsApp Business) a Meta não manda o ID do número
+  @IsOptional() @IsString() @Matches(/^\d{6,30}$/, { message: 'Phone number ID inválido.' }) phoneNumberId?: string;
   @IsString() @Matches(/^\d{6,30}$/, { message: 'WABA ID inválido.' }) wabaId: string;
   @IsOptional() @IsString() @Matches(/^\d{0,30}$/) businessId?: string;
+  @IsOptional() @IsBoolean() coexistence?: boolean;
 }
 
 export class SendWhatsappDto {
