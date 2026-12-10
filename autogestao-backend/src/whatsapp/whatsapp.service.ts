@@ -93,9 +93,14 @@ export class WhatsappService {
     this.manager(u);
     const env = this.embeddedEnv();
     if (!env) throw new BadRequestException('A conexão com um clique ainda não foi configurada no servidor.');
-    const phoneNumberId = dto.phoneNumberId.trim(), wabaId = dto.wabaId.trim();
-    const other = await this.prisma.whatsappAccount.findFirst({ where: { phoneNumberId, NOT: { dealershipId: u.dealershipId } }, select: { id: true } });
-    if (other) throw new ConflictException('Este número já está ligado a outra loja.');
+    const wabaId = dto.wabaId.trim(), coexistence = Boolean(dto.coexistence);
+    let phoneNumberId = dto.phoneNumberId?.trim() ?? '';
+    if (!phoneNumberId && !coexistence) throw new BadRequestException('A Meta não informou o número escolhido. Conecte de novo.');
+    const ensureFree = async () => {
+      const other = await this.prisma.whatsappAccount.findFirst({ where: { phoneNumberId, NOT: { dealershipId: u.dealershipId } }, select: { id: true } });
+      if (other) throw new ConflictException('Este número já está ligado a outra loja.');
+    };
+    if (phoneNumberId) await ensureFree();
 
     const call = async (path: string, init?: { method?: string; token?: string; body?: unknown }) => {
       const res = await this.fetchImpl(`${GRAPH}/${this.version}/${path}`, {
@@ -118,6 +123,13 @@ export class WhatsappService {
     // 2. O número precisa ser mesmo da conta que a loja autorizou (evita apontar para número de outra pessoa)
     const nums = await call(`${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name`, { token });
     if (!nums.ok) throw new BadRequestException(`Não deu para ler a conta do WhatsApp: ${this.metaError(nums.json)}`);
+    // Coexistência: a conta criada pela Meta tem um número só, o do app WhatsApp Business
+    if (!phoneNumberId) {
+      const only = (nums.json?.data ?? [])[0];
+      if (!only?.id) throw new BadRequestException('A conta do WhatsApp autorizada não tem número. Conecte de novo.');
+      phoneNumberId = String(only.id);
+      await ensureFree();
+    }
     if (!(nums.json?.data ?? []).some((p: any) => String(p.id) === phoneNumberId)) throw new BadRequestException('O número escolhido não pertence à conta do WhatsApp autorizada. Conecte de novo.');
 
     // 3. Mensagens dessa conta passam a chegar no webhook do ChronosAuto
@@ -125,9 +137,12 @@ export class WhatsappService {
     if (!sub.ok) throw new BadRequestException(`Não deu para ligar o recebimento de mensagens: ${this.metaError(sub.json)}`);
 
     // 4. Registra o número na API (define o PIN de duas etapas). Número que já estava registrado pode recusar: não trava a conexão.
+    //    Na coexistência NÃO registra: o número continua no app WhatsApp Business do celular e a Meta já o liga à API.
     const pin = String(Math.floor(100000 + Math.random() * 900000));
-    const reg = await call(`${phoneNumberId}/register`, { method: 'POST', token, body: { messaging_product: 'whatsapp', pin } });
-    if (!reg.ok) this.log.warn(`Registro do número ${phoneNumberId} recusado: ${this.metaError(reg.json)}`);
+    const reg = coexistence
+      ? { ok: false, skipped: true, json: {} as any }
+      : { ...(await call(`${phoneNumberId}/register`, { method: 'POST', token, body: { messaging_product: 'whatsapp', pin } })), skipped: false };
+    if (!reg.ok && !reg.skipped) this.log.warn(`Registro do número ${phoneNumberId} recusado: ${this.metaError(reg.json)}`);
 
     const data = {
       phoneNumberId, wabaId, businessId: dto.businessId?.trim() || null, connectMode: 'embedded', accessTokenEnc: this.enc(token), appSecretEnc: null,
@@ -137,7 +152,7 @@ export class WhatsappService {
     if (cur) await this.prisma.whatsappAccount.update({ where: { id: cur.id }, data });
     else await this.prisma.whatsappAccount.create({ data: { dealershipId: u.dealershipId, ...data, verifyToken: randomBytes(20).toString('hex') } });
     const result = await this.test(u);
-    return reg.ok ? result : { ...result, warning: `O número foi ligado, mas a Meta recusou o registro: ${this.metaError(reg.json)} Se as mensagens não chegarem, desconecte e conecte de novo.` };
+    return reg.ok || reg.skipped ? result : { ...result, warning: `O número foi ligado, mas a Meta recusou o registro: ${this.metaError(reg.json)} Se as mensagens não chegarem, desconecte e conecte de novo.` };
   }
 
   /** Modelo aprovado na Meta para avisar os vendedores de cliente esperando no chat (vazio desliga) */
@@ -222,7 +237,7 @@ export class WhatsappService {
   /** Recebe o aviso da Meta. Confere a assinatura com a chave secreta do app dono do número (o da loja ou o ChronosAuto). */
   async receive(rawBody: Buffer | undefined, signature: string | undefined, body: any) {
     if (body?.object !== 'whatsapp_business_account') return { ignored: true };
-    const changes: any[] = (body.entry ?? []).flatMap((e: any) => e.changes ?? []).filter((c: any) => c.field === 'messages' && c.value);
+    const changes: any[] = (body.entry ?? []).flatMap((e: any) => e.changes ?? []).filter((c: any) => (c.field === 'messages' || c.field === 'smb_message_echoes') && c.value);
     const phoneId = changes[0]?.value?.metadata?.phone_number_id;
     if (!phoneId) return { ignored: true };
     const account = await this.prisma.whatsappAccount.findUnique({ where: { phoneNumberId: String(phoneId) } });
@@ -247,6 +262,8 @@ export class WhatsappService {
         if (await this.inbound(account.dealershipId, m, name)) received++;
       }
       for (const st of c.value.statuses ?? []) await this.status(st);
+      // Coexistência: o que a loja respondeu pelo app WhatsApp Business do celular também aparece no Atendimentos
+      for (const m of c.value.message_echoes ?? []) await this.echo(account.dealershipId, m);
     }
     return { ok: true, received };
   }
@@ -297,6 +314,24 @@ export class WhatsappService {
       await tx.lead.update({ where: { id: lead.id }, data: { updatedAt: new Date() } });
     });
     return true;
+  }
+
+  /** Mensagem enviada pelo celular (app WhatsApp Business). Só entra na conversa de quem já é cliente da loja. */
+  private async echo(dealershipId: string, m: any) {
+    const waMessageId = String(m?.id ?? '');
+    if (!waMessageId || !m?.to) return;
+    if (await this.prisma.whatsappMessage.findUnique({ where: { waMessageId } })) return;
+    const { type, body } = messageText(m);
+    if (type === 'reaction' && !body) return;
+    const waId = String(m.to).replace(/\D/g, '');
+    const found = await this.prisma.$queryRaw<{ id: string }[]>`SELECT id FROM customers WHERE dealership_id = ${dealershipId}
+      AND regexp_replace(coalesce(phone,''), '[^0-9]', '', 'g') = ANY(${phoneVariants(waId)}) ORDER BY created_at ASC LIMIT 1`;
+    if (!found[0]) return;
+    const lead = await this.prisma.lead.findFirst({ where: { dealershipId, customerId: found[0].id, archivedAt: null }, orderBy: { updatedAt: 'desc' }, select: { id: true } });
+    const sentAt = m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date();
+    await this.prisma.whatsappMessage.create({
+      data: { dealershipId, customerId: found[0].id, leadId: lead?.id ?? null, waMessageId, waId, direction: 'out', type, body, status: 'sent', sentAt },
+    }).catch(() => undefined); // aviso repetido da Meta
   }
 
   private async status(st: any) {

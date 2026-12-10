@@ -3,7 +3,8 @@ declare global {
   interface Window { FB?: any; fbAsyncInit?: () => void }
 }
 
-export interface EmbeddedSignupResult { code: string; phoneNumberId: string; wabaId: string; businessId?: string }
+/** coexistence = número que já estava no app WhatsApp Business (continua funcionando no celular) */
+export interface EmbeddedSignupResult { code: string; phoneNumberId?: string; wabaId: string; businessId?: string; coexistence?: boolean }
 
 let sdk: Promise<void> | null = null;
 
@@ -27,11 +28,11 @@ export function loadSdk(appId: string, version: string) {
 export async function launchEmbeddedSignup(cfg: { appId: string; configId: string; graphVersion?: string }): Promise<EmbeddedSignupResult> {
   await loadSdk(cfg.appId, cfg.graphVersion || "v25.0");
   return new Promise<EmbeddedSignupResult>((resolve, reject) => {
-    let ids: { phoneNumberId?: string; wabaId?: string; businessId?: string } = {};
+    let ids: { phoneNumberId?: string; wabaId?: string; businessId?: string; coexistence?: boolean } = {};
     let code: string | null = null, settled = false;
     const finish = (fn: () => void) => { if (settled) return; settled = true; window.removeEventListener("message", onMessage); fn(); };
     const tryResolve = () => {
-      if (code && ids.phoneNumberId && ids.wabaId) finish(() => resolve({ code: code!, phoneNumberId: ids.phoneNumberId!, wabaId: ids.wabaId!, businessId: ids.businessId }));
+      if (code && ids.wabaId && (ids.phoneNumberId || ids.coexistence)) finish(() => resolve({ code: code!, phoneNumberId: ids.phoneNumberId, wabaId: ids.wabaId!, businessId: ids.businessId, coexistence: ids.coexistence }));
     };
     // A janela da Meta avisa por mensagem quais conta e número a loja escolheu
     const onMessage = (e: MessageEvent) => {
@@ -42,8 +43,11 @@ export async function launchEmbeddedSignup(cfg: { appId: string; configId: strin
       try { data = typeof e.data === "string" ? JSON.parse(e.data) : e.data; } catch { return; }
       if (data?.type !== "WA_EMBEDDED_SIGNUP") return;
       if (String(data.event).startsWith("FINISH")) {
-        ids = { phoneNumberId: data.data?.phone_number_id, wabaId: data.data?.waba_id, businessId: data.data?.business_id };
-        if (!ids.phoneNumberId) finish(() => reject(new Error("A Meta terminou sem um número de telefone. Conecte de novo e escolha ou cadastre o número da loja.")));
+        // Número que já usa o app WhatsApp Business: a Meta avisa só a conta (o número a gente descobre no servidor)
+        const coexistence = data.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING";
+        ids = { phoneNumberId: data.data?.phone_number_id, wabaId: data.data?.waba_id, businessId: data.data?.business_id, coexistence };
+        if (!ids.wabaId) finish(() => reject(new Error("A Meta terminou sem a conta do WhatsApp. Conecte de novo.")));
+        else if (!ids.phoneNumberId && !coexistence) finish(() => reject(new Error("A Meta terminou sem um número de telefone. Conecte de novo e escolha ou cadastre o número da loja.")));
         else tryResolve();
       } else if (data.event === "CANCEL") {
         finish(() => reject(new Error("Conexão cancelada antes de terminar.")));
@@ -62,8 +66,9 @@ export async function launchEmbeddedSignup(cfg: { appId: string; configId: strin
       config_id: cfg.configId,
       response_type: "code",
       override_default_response_type: true,
-      // Versão 4: a própria configuração da Meta decide o fluxo (a 2 e a 3 foram desativadas em 15/10/2026)
-      extras: { setup: {} },
+      // Versão 4: a configuração da Meta decide o fluxo. featureType liga a opção de usar o número que já está
+      // no app WhatsApp Business (coexistência): a loja continua respondendo pelo celular e pelo AutoGestão.
+      extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
     });
   });
 }
