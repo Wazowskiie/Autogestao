@@ -294,7 +294,7 @@ function contractCss(s: SaleDocuments["dealership"]) {
   .ct table.dues { margin-top: 3px; }
   .ct table.dues td { font-size: 10px; padding: 1px 6px 1px 0; color: #374151; white-space: nowrap; }
   .ct .clause p { text-align: justify; font-size: 10.3px; line-height: 1.32; margin-bottom: 2px; }
-  .ct .terms p { margin-bottom: 4px; }
+  .ct .terms p, .ct .clause p + p { margin-bottom: 4px; }
   .ct .terms { margin-top: 6px; }
   .ct .when { margin: 6px 0 0; }
   .ct .closing { break-inside: avoid; page-break-inside: avoid; }
@@ -443,7 +443,8 @@ const witness = (n: number): [string, string] => [`Testemunha ${n}`, "RG/CPF"];
 
 function contractBody(doc: SaleDocuments, variant: ContractVariant): [string, string] {
   const s = doc.dealership, c = doc.customer, v = doc.vehicle;
-  const named = variant !== "default"; // "CLÁUSULA PRIMEIRA – DO OBJETO" nos modelos sem garantia e com fotos
+  const named = variant !== "default";
+  const onPromissory = doc.promissoryNotes.length > 0 || doc.payments.some((p) => p.method === "promissory"); // "CLÁUSULA PRIMEIRA – DO OBJETO" nos modelos sem garantia e com fotos
   const parts: string[] = [];
 
   parts.push(ctSec(named ? "CLÁUSULA PRIMEIRA –" : "", "DO OBJETO", ctObjectGrid(doc, variant === "photos"), false));
@@ -452,7 +453,21 @@ function contractBody(doc: SaleDocuments, variant: ContractVariant): [string, st
   if (variant !== "noWarranty") parts.push(ctSec("", "DOCUMENTAÇÃO", `<p>${variant === "photos" ? "Situação" : "Dados da transferencia"}: ${fill(doc.transferInfo, 200)}</p>`, false));
   if (variant !== "default") parts.push(ctSec("", "OBSERVAÇÕES:", ctNotes(doc), false));
 
-  if (variant === "default") {
+  if (variant === "default" && onPromissory) {
+    // Venda na promissória: cláusulas do contrato normal + as da TCP + as condições das promissórias
+    const terms = termsNoWarranty(doc), tcp = clausesPhotos(doc);
+    const list: [string, string][] = [
+      ...CLAUSES_DEFAULT.slice(0, 4).map(([t, x]): [string, string] => [t, `<p>${x}</p>`]),
+      ["DA DESISTÊNCIA", `<p>${terms[9]}</p>`],
+      ...tcp.slice(0, 5).map(([t, x]): [string, string] => [t, `<p>${x}</p>`]),
+      ["DAS CONDIÇÕES DA VENDA NA PROMISSÓRIA", [0, 1, 2, 3, 8, 10, 11, 12, 13, 14, 15, 16, 17].map((i) => `<p>${terms[i]}</p>`).join("")],
+      [tcp[5][0], `<p>${tcp[5][1]}</p><p>E, para que produza seus legais efeitos, firmo o presente termo,</p>`],
+    ];
+    // A cláusula longa pode quebrar de página (as outras ficam inteiras)
+    list.forEach(([t, html], i) => parts.push(html.length > 2500
+      ? `<div class="clause"><h2 class="ct-h" style="break-after:avoid;page-break-after:avoid"><span class="n">${i + 1}ª CLÁUSULA -</span> ${t}</h2>${html}</div>`
+      : ctSec(`${i + 1}ª CLÁUSULA -`, t, html)));
+  } else if (variant === "default") {
     CLAUSES_DEFAULT.forEach(([t, text], i) => parts.push(ctSec(`${i + 1}ª CLÁUSULA -`, t, `<p>${text}</p>`)));
   } else if (variant === "noWarranty") {
     parts.push(`<div class="clause terms">${termsNoWarranty(doc).map((t) => `<p>${t}</p>`).join("")}</div>`);
@@ -462,7 +477,7 @@ function contractBody(doc: SaleDocuments, variant: ContractVariant): [string, st
 
   const storeSig: [string, string] = [`<b>${esc(s.name)}</b>`, s.cnpj ? esc(formatDoc(s.cnpj)) : ""];
   const buyerSig: [string, string] = [`<b>${esc(c.name)}</b>`, c.document ? esc(formatDoc(c.document)) : ""];
-  const sigs = variant === "noWarranty" ? signs(buyerSig, witness(1), storeSig) : signs(buyerSig, storeSig);
+  const sigs = variant === "noWarranty" || (variant === "default" && onPromissory) ? signs(buyerSig, witness(1), storeSig) : signs(buyerSig, storeSig);
 
   const photos = (v.photos ?? []).slice(0, 6);
   const body = `<div class="ct">
