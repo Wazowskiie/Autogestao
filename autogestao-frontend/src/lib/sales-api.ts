@@ -3,7 +3,7 @@ import { request } from "./api";
 import type { Sale, VehicleType } from "./api";
 
 export type SalePaymentMethod =
-  | "pix" | "cash" | "transfer" | "card_credit" | "card_debit" | "financing" | "consortium" | "promissory" | "deposit";
+  | "pix" | "cash" | "transfer" | "card_credit" | "card_debit" | "financing" | "consortium" | "promissory" | "deposit" | "down_rest";
 
 export type FinancingStatus = "analysis" | "approved" | "rejected" | "paid";
 export const FINANCING_STATUS_LABELS: Record<FinancingStatus, string> = {
