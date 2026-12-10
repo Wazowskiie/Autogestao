@@ -270,6 +270,8 @@ function contractCss(s: SaleDocuments["dealership"]) {
   .ct td, .ct th { border: 0; padding: 0; font-size: 11px; }
   .ct .top { border-bottom: 3px solid ${c.main}; padding-bottom: 6px; margin-bottom: 8px; }
   .ct .top td { vertical-align: middle; }
+  /* Logo em retângulo: logo quadrada é recortada no meio (onde fica o nome) */
+  .ct img.ct-logo { width: 200px; height: 80px; object-fit: cover; object-position: center; border-radius: 4px; display: block; }
   .ct .store-name { font-size: 20px; font-weight: bold; color: ${c.main}; }
   .ct .store-sub { font-size: 10px; color: #6b7280; }
   .ct .meta { text-align: right; font-size: 11px; color: #4b5563; line-height: 1.6; }
@@ -349,7 +351,7 @@ function ctTop(doc: SaleDocuments) {
   const s = doc.dealership, place = cityState(s), hour = timeOf(doc.createdAt);
   return `${canceledBanner(doc)}
   <table class="top"><tr>
-    <td>${s.logoUrl ? `<img src="${esc(s.logoUrl)}" style="max-height:58px;max-width:220px" alt="">` : `<div class="store-name">${esc(s.name)}</div>`}
+    <td>${s.logoUrl ? `<img class="ct-logo" src="${esc(s.logoUrl)}" alt="">` : `<div class="store-name">${esc(s.name)}</div>`}
       ${s.phone || place ? `<div class="store-sub">${[place, s.phone ? formatPhone(s.phone) : null].filter(Boolean).map((x) => esc(x)).join(" · ")}</div>` : ""}</td>
     <td class="meta"><b>Contrato nº ${esc(doc.contractNumber)}</b><br>${place ? `${esc(place)}, ` : ""}${longDate(doc.soldAt)}${hour ? ` às ${esc(hour)}` : ""}<br>Vendedor(a): ${esc(doc.seller)}</td>
   </tr></table>`;
