@@ -11,6 +11,7 @@ import { VehicleDetailsModal, VehicleExpensesPanel, C as VC, Badge, Btn, InfoRow
 import * as dv from "../../lib/vehicle-details-api";
 import { PeriodPicker, monthPeriod, type Period } from "./PeriodPicker";
 import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
+import { plateText, vehicleTitle } from "../../lib/vehicle-name";
 
 function currency(v: number) {
   return v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -84,11 +85,16 @@ function Autocomplete<T extends { id: string }>({
     if (selected) setQuery(getLabel(selected));
   }, [value, !!selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Busca por palavras, sem ligar para acento, hífen ou espaço (placa SBG-7D72 = sbg7d72)
+  const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const filtered = query
     ? items.filter(i => {
         const q = query.toLowerCase();
         const qDigits = query.replace(/\D/g, "");
-        return getLabel(i).toLowerCase().includes(q)
+        const hay = norm(`${getLabel(i)} ${getSubLabel ? getSubLabel(i) : ""}`);
+        const words = query.split(/\s+/).map(norm).filter(Boolean);
+        return (words.length > 0 && words.every(w => hay.includes(w)))
+          || norm(query).length > 0 && hay.includes(norm(query))
           || (!!getSubLabel && (getSubLabel(i).toLowerCase().includes(q) || (qDigits.length >= 3 && getSubLabel(i).replace(/\D/g, "").includes(qDigits))));
       })
     : items;
@@ -1429,8 +1435,8 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
               items={vehicles}
               value={vehicleId}
               onChange={setVehicleId}
-              getLabel={v => `${v.brand} ${v.model} ${(v as any).version ?? ""} ${v.year}`.trim()}
-              placeholder="Digite para buscar..."
+              getLabel={v => `${vehicleTitle(v as any)} ${v.year}${v.plate ? ` · ${plateText(v.plate)}` : ""}`}
+              placeholder="Digite modelo ou placa..."
             />
             {selectedVehicle && (
               <div className="mt-2 px-3 py-2 rounded-lg flex items-center gap-3" style={{ background: "#F4F6F9", fontSize: 12, color: "#6B7280" }}>

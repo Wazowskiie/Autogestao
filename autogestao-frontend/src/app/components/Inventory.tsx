@@ -9,6 +9,7 @@ import { VehicleDetailsModal, type VehicleDetails, type Tab as DetailsTab } from
 import * as api from "../../lib/api";
 import * as dv from "../../lib/vehicle-details-api";
 import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
+import { vehicleTitle } from "../../lib/vehicle-name";
 
 // ---------- Configuração por tipo de veículo ----------
 const TYPE_OPTIONS = [
@@ -280,7 +281,7 @@ export function Inventory() {
                           )}
                         </div>
                         <div>
-                          <div style={{ fontSize: 13, fontWeight: 500 }}>{v.brand} {v.model} {v.version ?? ""}</div>
+                          <div style={{ fontSize: 13, fontWeight: 500 }}>{vehicleTitle(v)}</div>
                           <div style={{ fontSize: 12, color: "#6B7280" }}>{subtitle}</div>
                           {docProblems(v.docStatus).length > 0 && (
                             <div className="flex flex-wrap gap-1" style={{ marginTop: 3 }}>

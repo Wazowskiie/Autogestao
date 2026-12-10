@@ -6,6 +6,7 @@ import * as api from "../../lib/api";
 import { StatusBadge } from "./StatusBadge";
 import { ReservationModal } from "./ReservationModal";
 import { NewSaleModal } from "./Sales";
+import { vehicleTitle } from "../../lib/vehicle-name";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const TYPE_ICON: Record<string, typeof Car> = { car: Car, moto: Bike, truck: Truck, other: Package };
@@ -106,7 +107,7 @@ export function SellerInventory() {
                   <span style={{ position: "absolute", top: 8, left: 8 }}><StatusBadge status={v.status} /></span>
                 </div>
                 <div className="p-3 flex flex-col gap-1 flex-1">
-                  <div style={{ fontSize: 14, fontWeight: 600, color: "#0F1923" }}>{v.brand} {v.model} {v.version ?? ""}</div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: "#0F1923" }}>{vehicleTitle(v)}</div>
                   <div style={{ fontSize: 12, color: "#6B7280" }}>
                     {[yearOf(v), v.type === "other" ? null : `${v.km.toLocaleString("pt-BR")} km`, v.color, v.plate].filter(Boolean).join(" · ")}
                   </div>
@@ -163,7 +164,7 @@ function VehicleSheet({ vehicle: v, onClose, onReserve, onSell }: { vehicle: api
       <div className="w-full max-h-[90vh] overflow-y-auto" style={{ background: "#fff", borderRadius: 16, maxWidth: 640, margin: 16 }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between px-6 py-4" style={{ borderBottom: "0.5px solid rgba(0,0,0,0.08)" }}>
           <div>
-            <h3 style={{ fontSize: 16, fontWeight: 600 }}>{v.brand} {v.model} {v.version ?? ""}</h3>
+            <h3 style={{ fontSize: 16, fontWeight: 600 }}>{vehicleTitle(v)}</h3>
             <div className="flex items-center gap-2" style={{ marginTop: 4 }}>
               <StatusBadge status={v.status} />
               <span style={{ fontSize: 18, fontWeight: 700, color: "#185FA5" }}>{brl(Number(v.price))}</span>

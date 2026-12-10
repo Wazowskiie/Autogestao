@@ -86,16 +86,7 @@ export class VehiclesService {
       dealershipId,
       ...(query.status ? { status: query.status } : query.inStock ? { status: { in: ['available', 'reserved'] } } : {}),
       ...(query.type ? { type: query.type } : {}),
-      ...(query.search
-        ? {
-            OR: [
-              { brand: { contains: query.search, mode: 'insensitive' } },
-              { model: { contains: query.search, mode: 'insensitive' } },
-              // Agora também dá pra buscar pela placa (com ou sem hífen)
-              { plate: { contains: query.search.toUpperCase().replace(/[^A-Z0-9]/g, ''), mode: 'insensitive' } },
-            ],
-          }
-        : {}),
+      ...(query.search?.trim() ? { AND: vehicleSearchTerms(query.search) } : {}),
     };
 
     // Período de entrada no estoque (data da Entrada; sem Entrada, a data do cadastro)
@@ -185,4 +176,29 @@ export class VehiclesService {
     if (this.plans) await this.plans.assertVehicleSlot(dealershipId);
   }
 
+}
+/**
+ * Busca do estoque: cada palavra precisa aparecer em marca, modelo, versão, cor ou placa.
+ * A placa é comparada sem hífen/espaço ("SBG-7D72", "sbg7d72" e "7D72" acham a mesma moto),
+ * e a busca inteira sem espaços também vale como placa ("SBG 7D72").
+ */
+export function vehicleSearchTerms(search: string): Prisma.VehicleWhereInput[] {
+  const plateOf = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const whole = plateOf(search);
+  const words = search.trim().split(/\s+/).filter(Boolean);
+  const byWord: Prisma.VehicleWhereInput = {
+    AND: words.map((w) => ({
+      OR: [
+        { brand: { contains: w, mode: 'insensitive' as const } },
+        { model: { contains: w, mode: 'insensitive' as const } },
+        { version: { contains: w, mode: 'insensitive' as const } },
+        { color: { contains: w, mode: 'insensitive' as const } },
+        { plate: { contains: w, mode: 'insensitive' as const } },
+        ...(plateOf(w) ? [{ plate: { contains: plateOf(w), mode: 'insensitive' as const } }] : []),
+      ],
+    })),
+  };
+  // Placas antigas podem ter sido salvas com hífen (ABC-1234)
+  const plateForms = whole.length >= 3 ? [whole, ...(whole.length > 3 ? [`${whole.slice(0, 3)}-${whole.slice(3)}`] : [])] : [];
+  return [{ OR: [byWord, ...plateForms.map((p) => ({ plate: { contains: p, mode: 'insensitive' as const } }))] }];
 }
