@@ -209,7 +209,7 @@ function vehicleTable(x: { brand: string; model: string; version: string | null;
 
 const BASE_CSS = `
   @page { size: A4; margin: 16mm 14mm; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-family: "Times New Roman", Georgia, serif; color: #111; font-size: 12.5px; line-height: 1.5; margin: 0; }
   h1 { font-size: 16px; text-align: center; margin: 0 0 4px; letter-spacing: .5px; }
   h2 { font-size: 13px; margin: 16px 0 6px; text-transform: uppercase; }
@@ -540,8 +540,8 @@ function promissoryCover(doc: SaleDocuments) {
         <div class="cv-info">
           <span>Contrato</span><b>${esc(doc.contractNumber)}</b>
           ${all.length ? `<span>Parcelas</span><b>${same ? `${all.length}x de ${brl(all[0].amount)}` : `${all.length} parcelas`}</b>` : ""}
-          ${all.length ? `<span>Vencimentos</span><b>${shortDate(all[0].dueDate)}<br>a ${shortDate(all[all.length - 1].dueDate)}</b>` : ""}
-          ${(doc.alienationFee ?? 0) > 0 ? `<span>Alienação</span><b>${brl(doc.alienationFee!)}${doc.alienationDueDate ? `<br>vence ${shortDate(doc.alienationDueDate)}` : ""}</b>` : ""}
+          ${all.length ? `<span>Vencimentos</span><b>${shortDate(all[0].dueDate)} a ${shortDate(all[all.length - 1].dueDate)}</b>` : ""}
+          ${(doc.alienationFee ?? 0) > 0 ? `<span>Alienação</span><b>${brl(doc.alienationFee!)}${doc.alienationDueDate ? ` · vence ${shortDate(doc.alienationDueDate)}` : ""}</b>` : ""}
           <span>Vendedor(a)</span><b>${esc(doc.seller)}</b>
         </div>
       </td>
@@ -639,9 +639,9 @@ function npCss(s: SaleDocuments["dealership"]) {
   .np-label { color: #6b7280; }
   .np-sign div { border-top-color: #374151; }
   /* Canhoto: fica com a loja, destacado na linha pontilhada */
-  .np { padding: 0; overflow: hidden; min-height: 0; }
+  .np { padding: 0; overflow: hidden; min-height: 0; height: 84mm; }
   /* a tabela ocupa a nota inteira, para o canhoto ir até embaixo */
-  table.np-wrap { width: 100%; height: 81mm; border-collapse: collapse; margin: 0; table-layout: fixed; }
+  table.np-wrap { width: 100%; height: 100%; border-collapse: collapse; margin: 0; table-layout: fixed; }
   table.np-wrap td { border: 0; padding: 0; vertical-align: top; }
   table.np-wrap td.np-stub { width: 36mm; padding: 8px 8px 6px 10px; background: ${c.soft}; font-size: 9.5px; line-height: 1.3; color: #1f2937; }
   td.np-stub > div { margin-bottom: 3px; }
@@ -668,29 +668,28 @@ function npCss(s: SaleDocuments["dealership"]) {
     letter-spacing: 3px; color: ${c.main}; opacity: 0.06; white-space: nowrap; pointer-events: none; z-index: 0; text-transform: uppercase; }
   td.np-main > *:not(.np-wm) { position: relative; z-index: 1; }
   /* Capa do carnê: mesmo tamanho de uma promissória */
-  .np-cover { border-top-width: 1px; }
   .np-cover table { margin: 0; }
   .np-cover td { border: 0; padding: 0; vertical-align: top; }
-  table.cv-wrap { width: 100%; height: 81mm; border-collapse: collapse; table-layout: fixed; }
-  table.cv-wrap td.cv-band { width: 46mm; background: ${c.main}; color: #fff; padding: 14px 12px; position: relative; }
-  .cv-logo { background: #fff; border-radius: 6px; padding: 5px 6px; display: inline-block; margin-bottom: 10px; }
-  .cv-logo img { max-height: 34px; max-width: 140px; display: block; }
+  table.cv-wrap { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
+  table.cv-wrap td.cv-band { width: 46mm; background: ${c.main}; color: #fff; padding: 10px 12px; position: relative; }
+  .cv-logo { background: #fff; border-radius: 5px; padding: 2px; display: inline-block; margin-bottom: 7px; }
+  .cv-logo img { width: 140px; height: 52px; object-fit: cover; object-position: center; border-radius: 4px; display: block; }
   .cv-store { font-size: 15px; font-weight: bold; line-height: 1.15; margin-bottom: 12px; }
-  .cv-big { font-size: 30px; font-weight: bold; letter-spacing: 3px; line-height: 1; }
-  .cv-big2 { font-size: 12px; letter-spacing: 1px; opacity: .9; margin-bottom: 12px; }
-  .cv-info { border-top: 1px solid rgba(255,255,255,.45); padding-top: 8px; font-size: 11px; line-height: 1.3; }
-  .cv-info span { display: block; font-size: 9px; letter-spacing: .8px; text-transform: uppercase; opacity: .8; margin-top: 5px; }
-  .cv-info b { display: block; font-size: 11.5px; }
-  table.cv-wrap td.cv-body { position: relative; padding: 12px 16px 10px; overflow: hidden; }
+  .cv-big { font-size: 26px; font-weight: bold; letter-spacing: 3px; line-height: 1; }
+  .cv-big2 { font-size: 11px; letter-spacing: 1px; opacity: .9; margin-bottom: 7px; }
+  .cv-info { border-top: 1px solid rgba(255,255,255,.45); padding-top: 4px; font-size: 10.5px; line-height: 1.25; }
+  .cv-info span { display: block; font-size: 8.5px; letter-spacing: .8px; text-transform: uppercase; opacity: .8; margin-top: 4px; }
+  .cv-info b { display: block; font-size: 10.5px; }
+  table.cv-wrap td.cv-body { position: relative; padding: 9px 16px 8px; overflow: hidden; }
   td.cv-body > *:not(.np-wm) { position: relative; z-index: 1; }
   .cv-sec { font-size: 10px; font-weight: bold; letter-spacing: 1.2px; text-transform: uppercase; color: ${c.main}; border-bottom: 1.5px solid ${c.main}; padding-bottom: 2px; margin: 0 0 2px; }
-  table.cv-grid { width: 100%; table-layout: fixed; margin-bottom: 8px; }
-  table.cv-grid td.cv-f { padding: 4px 8px 3px 0; border-bottom: 1px solid #e5e7eb; }
+  table.cv-grid { width: 100%; table-layout: fixed; margin-bottom: 5px; }
+  table.cv-grid td.cv-f { padding: 2px 8px 2px 0; border-bottom: 1px solid #e5e7eb; }
   td.cv-f span { display: block; font-size: 8.5px; letter-spacing: .6px; text-transform: uppercase; color: #6b7280; }
   td.cv-f div { font-size: 11.5px; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cv-obs { margin-top: 2px; background: ${c.soft}; border-radius: 6px; padding: 5px 10px 6px; }
   .cv-obs span { font-size: 8.5px; letter-spacing: .6px; text-transform: uppercase; color: #6b7280; }
-  .cv-line { border-bottom: 1px solid #9ca3af; height: 16px; }`;
+  .cv-line { border-bottom: 1px solid #9ca3af; height: 15px; }`;
 }
 
 /** Duplicata de venda: uma por parcela a prazo (promissórias) ou uma só com o valor a receber */
