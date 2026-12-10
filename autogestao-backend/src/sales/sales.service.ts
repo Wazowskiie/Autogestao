@@ -37,13 +37,14 @@ const SALE_INCLUDE = {
 const PAYMENT_NAMES: Record<string, string> = {
   pix: 'PIX', cash: 'Dinheiro', transfer: 'Transferência', card_credit: 'Cartão de crédito',
   card_debit: 'Cartão de débito', financing: 'Financiamento', consortium: 'Consórcio', promissory: 'Promissórias',
+  down_rest: 'Restante de entrada',
   deposit: 'Sinal (reserva)',
 };
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 // Formas em que o dinheiro ainda vai entrar depois (ficam "pendentes" no Financeiro)
-const RECEIVED_LATER = ['financing', 'consortium', 'promissory'];
+const RECEIVED_LATER = ['financing', 'consortium', 'promissory', 'down_rest'];
 
 /**
  * Qual comissão do vendedor vale na venda: financiada (financiamento ou consórcio),
@@ -135,6 +136,10 @@ export class SalesService {
     }
 
     const d = await this.prisma.dealership.findUniqueOrThrow({ where: { id: dealershipId } });
+    const restTx = sale.payments.filter((p) => p.method === 'down_rest' && p.financialTransactionId).map((p) => p.financialTransactionId!);
+    const paidRest = new Set(restTx.length
+      ? (await this.prisma.financialTransaction.findMany({ where: { id: { in: restTx }, dealershipId, paid: true }, select: { id: true } })).map((t) => t.id)
+      : []);
     const v = sale.vehicle;
     return {
       id: sale.id,
@@ -176,6 +181,8 @@ export class SalesService {
         method: p.method, amount: Number(p.amount), installments: p.installments, notes: p.notes, bank: p.bank,
         installmentAmount: p.installmentAmount != null ? Number(p.installmentAmount) : null,
         paymentDate: p.paymentDate,
+        // Restante de entrada: já recebido? (sai "PAGA" na promissória)
+        ...(p.method === 'down_rest' ? { paid: paidRest.has(p.financialTransactionId ?? '') } : {}),
       })),
       // value = quanto foi abatido na venda; evaluation = avaliação cheia; debts = débitos descontados
       tradeIns: sale.tradeIns.map(({ cost, tradeInValue, tradeInDebts, ...t }) => ({
@@ -318,6 +325,9 @@ export class SalesService {
       if (Math.abs(depositLines[0].amount - reservedDeposit) >= 0.01) {
         throw new BadRequestException(`O sinal pago na reserva foi de ${brl(reservedDeposit)}. Use esse valor na linha do sinal.`);
       }
+    }
+    if (payments.some((p) => p.method === 'down_rest' && !p.paymentDate)) {
+      throw new BadRequestException('Informe o vencimento do restante de entrada.');
     }
     if (payments.filter((p) => p.method === 'promissory').length > 1) {
       throw new BadRequestException('Use só uma linha de promissórias por venda.');
@@ -495,7 +505,9 @@ export class SalesService {
               data: {
                 dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
                 type: 'revenue', category: `Venda de veículo - ${name}`,
-                amount: p.amount, date: soldAt, paid: !later, paidAt: later ? null : depositedAt,
+                // Restante de entrada: a receber no vencimento combinado
+                amount: p.amount, date: p.method === 'down_rest' && p.paymentDate ? p.paymentDate : soldAt,
+                paid: !later, paidAt: later ? null : depositedAt,
                 description: `${saleLabel} (${name}${p.bank ? ` - ${p.bank}` : ''}${p.installments && p.installments > 1 ? ` em ${p.installments}x` : ''})`,
               },
             });

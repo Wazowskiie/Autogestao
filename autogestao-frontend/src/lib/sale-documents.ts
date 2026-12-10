@@ -40,6 +40,8 @@ export interface SaleDocuments {
   payments: {
     method: string; amount: number; installments: number | null; notes: string | null; bank?: string | null;
     installmentAmount?: number | null; paymentDate?: string | null;
+    /** Restante de entrada já recebido */
+    paid?: boolean;
   }[];
   tradeIns: {
     brand: string; model: string; version: string | null; year: number; manufactureYear: number | null; color: string | null;
@@ -161,7 +163,7 @@ export function moneyInWords(value: number): string {
 const PAYMENT_NAMES: Record<string, string> = {
   pix: "PIX", cash: "Dinheiro", transfer: "Transferência bancária", card_credit: "Cartão de crédito", card_debit: "Cartão de débito",
   financing: "Financiamento", consortium: "Consórcio", promissory: "Notas promissórias", other: "Outro",
-  deposit: "Sinal pago na reserva",
+  deposit: "Sinal pago na reserva", down_rest: "Restante de entrada",
 };
 // Recebido na hora (o resto entra depois: financiamento, consórcio e promissórias)
 const RECEIVED_NOW = ["pix", "cash", "transfer", "card_credit", "card_debit", "deposit"];
@@ -323,6 +325,8 @@ function contractPayLine(doc: SaleDocuments, p: SaleDocuments["payments"][number
   if (notes.length) {
     const total = notes.reduce((a, x) => a + x.amount, 0);
     head += ` em ${notes.length} parcela(s) · total com juros ${brl(total)}`;
+  } else if (p.method === "down_rest") {
+    extra.push(`Promissória com vencimento em ${shortDate(p.paymentDate ?? doc.soldAt)}`);
   } else {
     extra.push(`Data: ${shortDate(p.paymentDate ?? doc.soldAt)}`);
   }
@@ -563,9 +567,17 @@ function promissoryCover(doc: SaleDocuments) {
     </tr></table></div>`;
 }
 
-function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
+/** Promissórias do restante de entrada (número negativo = não é parcela do carnê) */
+function restNotes(doc: SaleDocuments): SaleDocuments["promissoryNotes"] {
+  return doc.payments.filter((p) => p.method === "down_rest").map((p, i) => ({
+    id: `rest-${i}`, number: -(i + 1), total: 0, amount: p.amount, dueDate: p.paymentDate ?? doc.soldAt, paid: !!p.paid, paidAt: null,
+  }));
+}
+
+function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean; onlyRest?: boolean } = {}) {
   const s = doc.dealership, c = doc.customer;
-  const notes = doc.promissoryNotes.filter((n) => !opts.onlyOpen || !n.paid);
+  const notes = opts.onlyRest ? [] : doc.promissoryNotes.filter((n) => !opts.onlyOpen || !n.paid);
+  const rest = restNotes(doc).filter((n) => !opts.onlyOpen || !n.paid);
   const issueDate = longDate(doc.soldAt);
   // Promissória da taxa de alienação: vem logo depois da capa
   const feeNote = (doc.alienationFee ?? 0) > 0
@@ -574,13 +586,14 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
   const card = (n: SaleDocuments["promissoryNotes"][number]) => {
     const { d, m, y } = dateParts(n.dueDate);
     const isFee = n.number === 0; // promissória da taxa de alienação
-    const label = isFee ? "Alienação" : `${n.number}/${n.total}`;
+    const isRest = n.number < 0; // restante de entrada
+    const label = isFee ? "Alienação" : isRest ? "Entrada" : `${n.number}/${n.total}`;
     return `
     <div class="np"><table class="np-wrap"><tr>
       <td class="np-stub">
         <div class="np-stub-title">CANHOTO</div>
         <div class="np-stub-store">${esc(s.name)}</div>
-        <div><span class="np-label">${isFee ? "Referente" : "Parcela"}</span> <b>${isFee ? "Taxa de alienação" : label}</b></div>
+        <div><span class="np-label">${isFee || isRest ? "Referente" : "Parcela"}</span> <b>${isFee ? "Taxa de alienação" : isRest ? "Restante de entrada" : label}</b></div>
         <div><span class="np-label">Vencimento</span><br><b>${shortDate(n.dueDate)}</b></div>
         <div><span class="np-label">Valor</span><br><b class="np-stub-value">${brl(n.amount)}</b></div>
         <div><span class="np-label">Cliente</span><br>${esc(c.name)}</div>
@@ -592,7 +605,7 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
       <td class="np-main">
       <div class="np-wm">${esc(s.name)}</div>
       <div class="np-head">
-        <div><span class="np-label">${isFee ? "" : "Nº"}</span> <b>${label}</b></div>
+        <div><span class="np-label">${isFee || isRest ? "" : "Nº"}</span> <b>${label}</b></div>
         <div class="np-title">NOTA PROMISSÓRIA<div class="np-store">${esc(s.name)}${s.cnpj ? ` · CNPJ ${esc(formatDoc(s.cnpj))}` : ""}</div></div>
         <div><span class="np-label">Vencimento</span> <b>${shortDate(n.dueDate)}</b></div>
         <div class="np-value">${brl(n.amount)}</div>
@@ -600,7 +613,7 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
       <p>Ao(s) <b>${d}</b> dia(s) do mês de <b>${MONTHS[m]}</b> do ano de <b>${y}</b>, pagarei por esta única via de <b>NOTA PROMISSÓRIA</b>
       a <b>${esc(s.name)}</b>, CNPJ ${fill(formatDoc(s.cnpj), 140)}, ou à sua ordem, a quantia de
       <b>${esc(moneyInWords(n.amount).toUpperCase())}</b>, em moeda corrente deste país.</p>
-      <p>Pagável em ${fill(cityState(s), 120)}. &nbsp; Referente ${isFee ? "à taxa de alienação do" : "ao"} contrato nº ${esc(doc.contractNumber)}.</p>
+      <p>Pagável em ${fill(cityState(s), 120)}. &nbsp; Referente ${isFee ? "à taxa de alienação do" : isRest ? "ao restante da entrada do" : "ao"} contrato nº ${esc(doc.contractNumber)}.</p>
       <div class="np-foot">
         <div class="np-emit">
           <div><span class="np-label">Emitente:</span> ${esc(c.name)}</div>
@@ -621,8 +634,14 @@ function promissoryBody(doc: SaleDocuments, opts: { onlyOpen?: boolean } = {}) {
       ${n.paid ? `<div class="np-paid">PAGA${n.paidAt ? ` em ${shortDate(n.paidAt)}` : ""}</div>` : ""}
     </div>`;
   };
+  if (opts.onlyRest) {
+    return rest.length
+      ? `<div class="np-list">${rest.map(card).join("")}</div>`
+      : `<p class="center" style="margin-top:40px">Esta venda não tem restante de entrada ${opts.onlyOpen ? "em aberto" : ""}.</p>`;
+  }
+  // Ordem do carnê: capa, alienação, restante de entrada e as parcelas
   return notes.length
-    ? `<div class="np-list">${promissoryCover(doc)}${feeNote && (!opts.onlyOpen || !feeNote.paid) ? card(feeNote) : ""}${notes.map(card).join("")}</div>`
+    ? `<div class="np-list">${promissoryCover(doc)}${feeNote && (!opts.onlyOpen || !feeNote.paid) ? card(feeNote) : ""}${rest.map(card).join("")}${notes.map(card).join("")}</div>`
     : `<p class="center" style="margin-top:40px">Esta venda não tem promissórias ${opts.onlyOpen ? "em aberto" : "cadastradas"}.</p>`;
 }
 
@@ -1098,6 +1117,8 @@ export const SALE_PRINTS: SalePrint[] = [
   { id: "poa-communication", title: "Procuração de Comunicação de Venda", build: powerOfAttorneyCommunicationBody },
   { id: "poa-sale", title: "Procuração na venda", build: powerOfAttorneySaleBody },
   { id: "promissory", title: "Promissória", build: (d) => [promissoryBody(d), npCss(d.dealership)], unavailable: needsNotes },
+  { id: "promissory-down-rest", title: "Promissória do restante de entrada", build: (d) => [promissoryBody(d, { onlyRest: true }), npCss(d.dealership)],
+    unavailable: (d) => (d.payments.some((p) => p.method === "down_rest") ? null : "Esta venda não tem restante de entrada.") },
   { id: "delivery", title: "Protocolo de entrega de veículo e documentos", build: deliveryProtocolBody },
   { id: "receipt", title: "Recibo de venda", build: (d) => receiptBody(d) },
   { id: "receipt-no-warranty", title: "Recibo de venda sem garantia", build: (d) => receiptBody(d, true) },

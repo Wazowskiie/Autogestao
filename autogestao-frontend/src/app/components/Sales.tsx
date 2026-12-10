@@ -48,7 +48,7 @@ const PAYMENT_LABELS: Record<string, string> = {
 // Nomes das formas usadas no pagamento dividido (inclui as antigas acima)
 const PAYMENT_NAMES: Record<string, string> = {
   ...PAYMENT_LABELS, cash: "Dinheiro", card_credit: "Cartão de crédito", card_debit: "Cartão de débito", mixed: "Várias formas",
-  deposit: "Sinal (reserva)",
+  deposit: "Sinal (reserva)", down_rest: "Restante de entrada",
 };
 
 /** Texto curto da forma de pagamento para a lista (ex.: "PIX + Cartão de crédito + Troca") */
@@ -821,6 +821,7 @@ const SALE_PAYMENT_OPTIONS: { value: sapi.SalePaymentMethod; label: string }[] =
   { value: "financing", label: "Financiamento" },
   { value: "consortium", label: "Consórcio" },
   { value: "promissory", label: "Promissórias" },
+  { value: "down_rest", label: "Restante de entrada" },
 ];
 const isCard = (m: string) => m === "card_credit" || m === "card_debit";
 
@@ -972,6 +973,9 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
   const [manualRate, setManualRate] = useState("");
   const [firstDueDate, setFirstDueDate] = useState(todayISO());
   const [useCustomRate, setUseCustomRate] = useState(false);
+  // Parcela combinada com o cliente e autorizada pelo gerente (ex.: 900 -> 800). Só dono/administrador.
+  const [customInstallment, setCustomInstallment] = useState("");
+  const canAuthorize = auth.user?.role === "owner" || auth.user?.role === "admin";
   // Entrada digitada direto no quadro das promissórias (o resto vira promissória)
   const [entryText, setEntryText] = useState("");
   const [entryFocused, setEntryFocused] = useState(false);
@@ -1169,7 +1173,15 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
     lastInstallmentValue = installmentValue;
     totalPromissory = installmentValue * installmentsNum;
   }
-  const roundingAmount = round2(totalPromissory - calculatedPromissory);
+  const tableInstallment = installmentValue;
+  const authorizedInstallment = canAuthorize && installmentsNum > 0 && rate !== null ? num(customInstallment) : 0;
+  if (authorizedInstallment > 0) {
+    // As parcelas são sempre múltiplos de R$ 10 (igual ao backend): 815 vira 820
+    installmentValue = Math.ceil(round2(authorizedInstallment) / 10) * 10;
+    lastInstallmentValue = installmentValue;
+    totalPromissory = round2(installmentValue * installmentsNum);
+  }
+  const roundingAmount = authorizedInstallment > 0 ? 0 : round2(totalPromissory - calculatedPromissory);
   // Juros ao mês como na tabela da loja: taxa da faixa ÷ maior nº de parcelas da faixa
   // (40% em 4x a 6x = 6,66% a.m.). Taxa personalizada/manual: taxa ÷ nº de parcelas.
   const truncPct = (v: number) => `${(Math.floor(v * 100) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
@@ -1305,6 +1317,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
     }
     if (commissionText !== null && !(Number.isFinite(parseBRL(commissionText)) && parseBRL(commissionText) >= 0)) { setError("Valor da comissão inválido."); return; }
     if (payments.filter(p => p.method === "promissory").length > 1) { setError("Use só uma linha de promissórias."); return; }
+    if (payments.some(p => p.method === "down_rest" && !p.paymentDate)) { setError("Informe o vencimento do restante de entrada."); return; }
     if (Math.abs(remaining) >= 0.01) {
       setError(remaining > 0
         ? `O pagamento não fecha: faltam ${currency(remaining)}.`
@@ -1830,6 +1843,18 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                         )}
                       </div>
                     )}
+                    {p.method === "down_rest" && (
+                      <div className="grid grid-cols-2 gap-2 mt-2">
+                        <div>
+                          <label style={smallLabel}>Vencimento (quando o cliente vai pagar) *</label>
+                          <input type="date" value={p.paymentDate ?? ""} onChange={(e) => updatePayment(p.key, { paymentDate: e.target.value })}
+                            className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
+                        </div>
+                        <p style={{ fontSize: 11, color: "#6B7280", alignSelf: "end" }}>
+                          Fica a receber no Financeiro. Depois de salvar, imprima a <b>Promissória do restante de entrada</b> nos impressos da venda.
+                        </p>
+                      </div>
+                    )}
                     {isFinancing(p.method) && (
                       <div className="grid grid-cols-2 gap-2 mt-2">
                         <div>
@@ -2067,11 +2092,27 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                         <div className="flex justify-between"><span style={{ color: "#6B7280" }}>Arredondamento das parcelas</span><span>+ {currency(roundingAmount)}</span></div>
                       )}
                       <div className="flex justify-between pt-1" style={{ borderTop: "0.5px solid rgba(24,95,165,0.15)" }}><span style={{ color: "#185FA5", fontWeight: 600 }}>Total das promissórias</span><span style={{ color: "#185FA5", fontWeight: 700 }}>{currency(totalPromissory)}</span></div>
+                      {authorizedInstallment > 0 && (
+                        <div className="flex justify-between" style={{ color: "#92400E" }}><span>Parcela autorizada (tabela: {currency(tableInstallment)})</span><span>{authorizedInstallment < tableInstallment ? "− " : "+ "}{currency(Math.abs(round2((tableInstallment - authorizedInstallment) * installmentsNum)))} no total</span></div>
+                      )}
                       {lastInstallmentDiffers ? (
                         <div className="flex justify-between"><span style={{ color: "#6B7280" }}>{installmentsNum - 1}x de {currency(installmentValue)} + última</span><span>{currency(lastInstallmentValue)}</span></div>
                       ) : (
                         <div className="flex justify-between"><span style={{ color: "#6B7280" }}>{installmentsNum}x de</span><span style={{ fontWeight: 600 }}>{currency(installmentValue)}</span></div>
                       )}
+                    </div>
+                  )}
+                  {canAuthorize && rate !== null && financedAmount > 0 && installmentsNum > 0 && (
+                    <div className="rounded-lg px-3 py-2.5 mt-2 flex items-center gap-3 flex-wrap" style={{ background: "#FFFBEB", border: "0.5px solid #FCD34D", fontSize: 12 }}>
+                      <span style={{ color: "#92400E" }}>Parcela autorizada pelo gerente</span>
+                      <input value={customInstallment} inputMode="decimal" placeholder={toMoneyText(tableInstallment)}
+                        onChange={(e) => setCustomInstallment(maskMoney(e.target.value))}
+                        className="rounded-lg px-2 py-1.5" style={{ ...inputStyle, background: "#fff", width: 120, textAlign: "right" }} />
+                      {customInstallment && <button type="button" onClick={() => setCustomInstallment("")} style={{ color: "#6B7280", fontSize: 11 }}>Voltar para a tabela</button>}
+                      <span style={{ color: "#6B7280", flexBasis: "100%" }}>
+                        Deixe vazio para usar a tabela. Se preencher, todas as {installmentsNum} parcelas saem com esse valor (arredondado para múltiplo de R$ 10).
+                        {authorizedInstallment > 0 && totalPromissory < financedAmount ? <b style={{ color: "#B91C1C" }}> Atenção: o total ({currency(totalPromissory)}) fica abaixo do valor parcelado.</b> : null}
+                      </span>
                     </div>
                   )}
                   </>)}

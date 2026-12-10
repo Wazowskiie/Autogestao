@@ -19,6 +19,8 @@ export enum PaymentMethod {
 // Formas que podem ser combinadas numa mesma venda
 export const SALE_PAYMENT_METHODS = [
   'pix', 'cash', 'transfer', 'card_credit', 'card_debit', 'financing', 'consortium', 'promissory',
+  // Restante de entrada: parte da entrada que o cliente paga depois (paymentDate = vencimento)
+  'down_rest',
   // Sinal pago na reserva do veículo
   'deposit',
 ] as const;
@@ -80,7 +82,7 @@ export class SalePaymentDto {
   @IsOptional() @IsNumber({}, { message: 'Valor da parcela inválido' }) @Min(0.01) @Type(() => Number)
   installmentAmount?: number;
 
-  // Data em que o pagamento foi feito (vazio = data da venda)
+  // Data em que o pagamento foi feito (vazio = data da venda). Restante de entrada: vencimento
   @IsOptional() @IsDateString()
   paymentDate?: string;
 
