@@ -479,7 +479,7 @@ function NewPromissoryModal({ onClose, onSaved }: { onClose: () => void; onSaved
                   <option value="">{salesLoading ? "Carregando vendas..." : "Selecionar venda"}</option>
                   {sales.map(s => (
                     <option key={s.id} value={s.id}>
-                      {s.vehicle.brand} {s.vehicle.model} — {s.customer.name} · {currency(s.price)}
+                      {s.vehicle.brand} {s.vehicle.model}{(s.vehicle as { plate?: string | null }).plate ? ` · ${(s.vehicle as { plate?: string | null }).plate}` : ""} — {s.customer.name} · {currency(s.price)}
                     </option>
                   ))}
                 </select>

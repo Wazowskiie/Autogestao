@@ -10,6 +10,7 @@ import * as api from "../../lib/api";
 import * as dv from "../../lib/vehicle-details-api";
 import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 import { vehicleTitle } from "../../lib/vehicle-name";
+import { useViewMode, ViewToggle } from "../../lib/view-mode";
 
 // ---------- Configuração por tipo de veículo ----------
 const TYPE_OPTIONS = [
@@ -147,6 +148,7 @@ export function Inventory() {
   const [detailsTab, setDetailsTab] = useState<DetailsTab>("vehicle");
   const [reserving, setReserving] = useState<api.Vehicle | null>(null);
   const auth = useAuth();
+  const [view, setView] = useViewMode("estoque", "list");
   const canManage = auth.user?.role === "owner" || auth.user?.role === "admin";
 
   useEffect(() => {
@@ -189,6 +191,44 @@ export function Inventory() {
     }
   };
 
+  // Botões de ação do veículo (usados na lista e nos cards)
+  const renderActions = (v: api.Vehicle) => (
+                      <div className="flex items-center gap-2">
+                        {v.status !== "sold" && (
+                          <button title={v.status === "reserved" ? "Ver reserva" : "Reservar (sinal)"} onClick={(e) => { e.stopPropagation(); setReserving(v); }} className="p-1.5 rounded"
+                            style={{ color: v.status === "reserved" ? "#fff" : "#7C3AED", background: v.status === "reserved" ? "#7C3AED" : "#F3E8FF" }}><Bookmark size={13} /></button>
+                        )}
+                        <button title="Contrato de compra" onClick={(e) => { e.stopPropagation(); setDetailsTab("entry"); setDetails(v); }} className="p-1.5 rounded" style={{ color: "#0F766E", background: "#CCFBF1" }}><FileText size={13} /></button>
+                        <button title="Editar" onClick={(e) => { e.stopPropagation(); setModalVehicle(v); }} className="p-1.5 rounded" style={{ color: "#6B7280", background: "#F4F6F9" }}><Edit2 size={13} /></button>
+                        {(() => {
+                          const onSite = v.web?.published !== false;
+                          const live = onSite && v.status === "available" && Number(v.price) > 0;
+                          const title = !onSite ? "Fora do site. Clique para mostrar no site"
+                            : live ? "Aparecendo no site. Clique para tirar do site"
+                            : Number(v.price) <= 0 ? "Marcada para o site, mas só aparece quando tiver preço. Clique para tirar"
+                            : "Marcada para o site, mas só aparece quando estiver Disponível. Clique para tirar";
+                          return (
+                            <button title={title} disabled={!canManage || togglingSite === v.id}
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                setTogglingSite(v.id);
+                                try {
+                                  const r = await dv.setPublished(v.id, !onSite);
+                                  setVehicles((prev) => prev.map((x) => x.id === v.id ? { ...x, web: { published: r.published } } : x));
+                                } catch (err) { window.alert(err instanceof Error ? err.message : "Não foi possível alterar"); }
+                                finally { setTogglingSite(null); }
+                              }}
+                              className="p-1.5 rounded relative"
+                              style={{ color: live ? "#fff" : onSite ? "#185FA5" : "#9CA3AF", background: live ? "#185FA5" : onSite ? "#EBF2FA" : "#F3F4F6" }}>
+                              {togglingSite === v.id ? <Loader2 size={13} className="animate-spin" /> : <Globe size={13} />}
+                              {!onSite && <span style={{ position: "absolute", left: 4, right: 4, top: "50%", height: 1.5, background: "#9CA3AF", transform: "rotate(-45deg)" }} />}
+                            </button>
+                          );
+                        })()}
+                        <button title="Excluir" onClick={(e) => { e.stopPropagation(); handleDelete(v); }} className="p-1.5 rounded" style={{ color: "#DC2626", background: "#FEE2E2" }}><Trash2 size={13} /></button>
+                      </div>
+  );
+
   return (
     <div className="flex flex-col h-full overflow-auto" style={{ background: "var(--background)" }}>
       <div className="flex items-center justify-between px-6 py-4 flex-shrink-0"
@@ -199,10 +239,13 @@ export function Inventory() {
             {total} veículos
           </span>
         </div>
+        <div className="flex items-center gap-3">
+        <ViewToggle value={view} onChange={setView} />
         <button onClick={() => setModalVehicle("new")} className="flex items-center gap-2 px-4 py-2 rounded-lg"
           style={{ background: "#185FA5", color: "#fff", fontSize: 13, fontWeight: 500 }}>
           <Plus size={16} /> Adicionar veículo
         </button>
+        </div>
       </div>
 
       <div className="flex items-center gap-3 px-6 py-3 flex-wrap" style={{ borderBottom: "0.5px solid rgba(0,0,0,0.08)", background: "#fff" }}>
@@ -243,6 +286,61 @@ export function Inventory() {
       )}
 
       <div className="flex-1 overflow-auto px-6 py-4">
+        {view === "cards" && (
+          <>
+          {!loading && vehicles.length === 0 && <p style={{ padding: "32px 0", textAlign: "center", fontSize: 13, color: "#9CA3AF" }}>Nenhum veículo encontrado.</p>}
+          <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
+            {vehicles.map((v) => {
+              const TypeIcon = TYPE_ICON[v.type] ?? Car;
+              const m = margin(Number(v.cost), Number(v.price));
+              const photos = (v as unknown as { photos?: { url: string; order: number }[] }).photos ?? [];
+              const cover = [...photos].sort((a, b) => a.order - b.order)[0];
+              const year = v.manufactureYear && v.manufactureYear !== v.year ? `${v.manufactureYear}/${v.year}` : String(v.year);
+              return (
+                <div key={v.id} onClick={() => { setDetailsTab("vehicle"); setDetails(v); }} className="cursor-pointer overflow-hidden flex flex-col"
+                  style={{ background: "#fff", borderRadius: 12, border: "0.5px solid rgba(0,0,0,0.08)" }}>
+                  <div className="flex items-center justify-center relative" style={{ height: 150, background: "#F4F6F9" }}>
+                    {cover ? <img src={cover.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <TypeIcon size={36} style={{ color: "#CBD5E1" }} />}
+                    <span style={{ position: "absolute", top: 8, left: 8 }}><StatusBadge status={v.status} /></span>
+                    <span className="px-2 py-0.5 rounded-full" style={{ position: "absolute", top: 8, right: 8, fontSize: 11, fontWeight: 600, background: "rgba(255,255,255,0.92)", color: daysInStock(v.createdAt) > 30 ? "#D97706" : "#374151" }}>{daysInStock(v.createdAt)}d</span>
+                  </div>
+                  <div className="p-3 flex flex-col gap-1 flex-1">
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "#0F1923" }}>{vehicleTitle(v)}</div>
+                    <div style={{ fontSize: 12, color: "#6B7280" }}>
+                      {[year, v.type === "other" ? null : `${v.km.toLocaleString("pt-BR")} km`, v.color].filter(Boolean).join(" · ")}
+                      {v.plate ? <> · <b style={{ color: "#374151" }}>{v.plate}</b></> : null}
+                    </div>
+                    {docProblems(v.docStatus).length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {docProblems(v.docStatus).map((p) => (
+                          <span key={p} className="px-1.5 py-0.5 rounded" style={{ fontSize: 10, fontWeight: 600, background: "#FEE2E2", color: "#B91C1C" }}>⚠ {p}</span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex items-end justify-between" style={{ marginTop: 4 }}>
+                      <div>
+                        <div style={{ fontSize: 18, fontWeight: 700, color: "#185FA5" }}>{Number(v.price) > 0 ? currency(Number(v.price)) : "Sem preço"}</div>
+                        <div style={{ fontSize: 11, color: "#6B7280" }}>Custo {currency(Number(v.cost))}</div>
+                      </div>
+                      {Number(v.price) > 0 && <span style={{ fontSize: 13, color: m > 30 ? "#27500A" : m > 20 ? "#374151" : "#DC2626", fontWeight: 600 }}>{m.toFixed(1)}%</span>}
+                    </div>
+                    <div style={{ marginTop: 8 }} onClick={(e) => e.stopPropagation()}>{renderActions(v)}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {!loading && vehicles.length < total && (
+            <div className="flex items-center justify-center gap-3 py-4">
+              <span style={{ fontSize: 12, color: "#6B7280" }}>Mostrando {vehicles.length} de {total} veículos</span>
+              <button onClick={loadMore} disabled={loadingMore} className="px-3 py-1.5 rounded-lg" style={{ fontSize: 13, fontWeight: 500, color: "#185FA5", border: "1px solid #185FA5", background: "#fff" }}>
+                {loadingMore ? "Carregando..." : "Carregar mais"}
+              </button>
+            </div>
+          )}
+          </>
+        )}
+        {view === "list" && (
         <div style={{ background: "#fff", borderRadius: 12, border: "0.5px solid rgba(0,0,0,0.08)", overflow: "hidden" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
@@ -310,41 +408,7 @@ export function Inventory() {
                     <td style={{ padding: "12px 16px" }}>
                       <span style={{ fontSize: 13, color: daysInStock(v.createdAt) > 30 ? "#D97706" : "#374151" }}>{daysInStock(v.createdAt)}d</span>
                     </td>
-                    <td style={{ padding: "12px 16px" }}>
-                      <div className="flex items-center gap-2">
-                        {v.status !== "sold" && (
-                          <button title={v.status === "reserved" ? "Ver reserva" : "Reservar (sinal)"} onClick={(e) => { e.stopPropagation(); setReserving(v); }} className="p-1.5 rounded"
-                            style={{ color: v.status === "reserved" ? "#fff" : "#7C3AED", background: v.status === "reserved" ? "#7C3AED" : "#F3E8FF" }}><Bookmark size={13} /></button>
-                        )}
-                        <button title="Contrato de compra" onClick={(e) => { e.stopPropagation(); setDetailsTab("entry"); setDetails(v); }} className="p-1.5 rounded" style={{ color: "#0F766E", background: "#CCFBF1" }}><FileText size={13} /></button>
-                        <button title="Editar" onClick={(e) => { e.stopPropagation(); setModalVehicle(v); }} className="p-1.5 rounded" style={{ color: "#6B7280", background: "#F4F6F9" }}><Edit2 size={13} /></button>
-                        {(() => {
-                          const onSite = v.web?.published !== false;
-                          const live = onSite && v.status === "available" && Number(v.price) > 0;
-                          const title = !onSite ? "Fora do site. Clique para mostrar no site"
-                            : live ? "Aparecendo no site. Clique para tirar do site"
-                            : Number(v.price) <= 0 ? "Marcada para o site, mas só aparece quando tiver preço. Clique para tirar"
-                            : "Marcada para o site, mas só aparece quando estiver Disponível. Clique para tirar";
-                          return (
-                            <button title={title} disabled={!canManage || togglingSite === v.id}
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                setTogglingSite(v.id);
-                                try {
-                                  const r = await dv.setPublished(v.id, !onSite);
-                                  setVehicles((prev) => prev.map((x) => x.id === v.id ? { ...x, web: { published: r.published } } : x));
-                                } catch (err) { window.alert(err instanceof Error ? err.message : "Não foi possível alterar"); }
-                                finally { setTogglingSite(null); }
-                              }}
-                              className="p-1.5 rounded relative"
-                              style={{ color: live ? "#fff" : onSite ? "#185FA5" : "#9CA3AF", background: live ? "#185FA5" : onSite ? "#EBF2FA" : "#F3F4F6" }}>
-                              {togglingSite === v.id ? <Loader2 size={13} className="animate-spin" /> : <Globe size={13} />}
-                              {!onSite && <span style={{ position: "absolute", left: 4, right: 4, top: "50%", height: 1.5, background: "#9CA3AF", transform: "rotate(-45deg)" }} />}
-                            </button>
-                          );
-                        })()}
-                        <button title="Excluir" onClick={(e) => { e.stopPropagation(); handleDelete(v); }} className="p-1.5 rounded" style={{ color: "#DC2626", background: "#FEE2E2" }}><Trash2 size={13} /></button>
-                      </div>
+                    <td style={{ padding: "12px 16px" }}>{renderActions(v)}
                     </td>
                   </tr>
                 );
@@ -360,6 +424,7 @@ export function Inventory() {
             </div>
           )}
         </div>
+        )}
       </div>
 
       <VehicleDetailsModal
