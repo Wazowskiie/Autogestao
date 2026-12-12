@@ -7,6 +7,7 @@ import { StatusBadge } from "./StatusBadge";
 import { ReservationModal } from "./ReservationModal";
 import { NewSaleModal } from "./Sales";
 import { vehicleTitle } from "../../lib/vehicle-name";
+import { useViewMode, ViewToggle } from "../../lib/view-mode";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const TYPE_ICON: Record<string, typeof Car> = { car: Car, moto: Bike, truck: Truck, other: Package };
@@ -30,6 +31,7 @@ export function SellerInventory() {
   const [open, setOpen] = useState<api.Vehicle | null>(null);
   const [reserving, setReserving] = useState<api.Vehicle | null>(null);
   const [selling, setSelling] = useState<api.Vehicle | null>(null);
+  const [view, setView] = useViewMode("estoque-vendedor", "cards");
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search), 300);
@@ -62,6 +64,7 @@ export function SellerInventory() {
           {total} veículo{total === 1 ? "" : "s"}
         </span>
         <span style={{ fontSize: 12, color: "#9CA3AF" }}>Somente consulta</span>
+        <div style={{ marginLeft: "auto" }}><ViewToggle value={view} onChange={setView} /></div>
       </div>
 
       <div className="flex items-center gap-3 px-6 py-3 flex-wrap" style={{ borderBottom: "0.5px solid rgba(0,0,0,0.08)", background: "#fff" }}>
@@ -95,6 +98,61 @@ export function SellerInventory() {
         {!loading && !error && vehicles.length === 0 && (
           <p style={{ padding: "32px 0", textAlign: "center", fontSize: 13, color: "#9CA3AF" }}>Nenhum veículo encontrado.</p>
         )}
+        {view === "list" && vehicles.length > 0 && (
+          <div style={{ background: "#fff", borderRadius: 12, border: "0.5px solid rgba(0,0,0,0.08)", overflow: "hidden" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ background: "#FAFAFA", borderBottom: "0.5px solid rgba(0,0,0,0.08)" }}>
+                  {["Veículo", "Placa", "Cor", "Km", "Preço", "Status", "Ações"].map((h) => (
+                    <th key={h} style={{ padding: "10px 16px", textAlign: "left", fontSize: 12, color: "#6B7280", fontWeight: 500, whiteSpace: "nowrap" }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {vehicles.map((v, i) => {
+                  const Icon = TYPE_ICON[v.type] ?? Car;
+                  const cover = photosOf(v)[0];
+                  return (
+                    <tr key={v.id} onClick={() => setOpen(v)} className="hover:bg-gray-50"
+                      style={{ cursor: "pointer", borderBottom: i < vehicles.length - 1 ? "0.5px solid rgba(0,0,0,0.06)" : "none" }}>
+                      <td style={{ padding: "10px 16px" }}>
+                        <div className="flex items-center gap-3">
+                          <div className="flex items-center justify-center rounded-lg flex-shrink-0 overflow-hidden" style={{ width: 44, height: 36, background: "#F4F6F9" }}>
+                            {cover ? <img src={cover.url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <Icon size={16} style={{ color: "#CBD5E1" }} />}
+                          </div>
+                          <div>
+                            <div style={{ fontSize: 13, fontWeight: 500 }}>{vehicleTitle(v)}</div>
+                            <div style={{ fontSize: 12, color: "#6B7280" }}>{yearOf(v)}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ padding: "10px 16px", fontSize: 13, color: "#374151" }}>{v.plate ?? "—"}</td>
+                      <td style={{ padding: "10px 16px", fontSize: 13, color: "#374151" }}>{v.color ?? "—"}</td>
+                      <td style={{ padding: "10px 16px", fontSize: 13, color: "#374151" }}>{v.type === "other" ? "—" : `${v.km.toLocaleString("pt-BR")} km`}</td>
+                      <td style={{ padding: "10px 16px", fontSize: 13, fontWeight: 600, color: "#185FA5" }}>{brl(Number(v.price))}</td>
+                      <td style={{ padding: "10px 16px" }}><StatusBadge status={v.status} /></td>
+                      <td style={{ padding: "10px 16px" }} onClick={(e) => e.stopPropagation()}>
+                        {v.status !== "sold" && (
+                          <div className="flex items-center gap-2">
+                            <button onClick={() => setReserving(v)} className="flex items-center gap-1 rounded-lg px-2.5 py-1.5"
+                              style={{ fontSize: 12, fontWeight: 600, color: "#7C3AED", background: "#F3E8FF" }}>
+                              <Bookmark size={13} /> {v.status === "reserved" ? "Ver reserva" : "Reservar"}
+                            </button>
+                            <button onClick={() => setSelling(v)} className="flex items-center gap-1 rounded-lg px-2.5 py-1.5"
+                              style={{ fontSize: 12, fontWeight: 600, color: "#fff", background: "#185FA5" }}>
+                              <ShoppingBag size={13} /> Vender
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {view === "cards" && (
         <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
           {vehicles.map((v) => {
             const Icon = TYPE_ICON[v.type] ?? Car;
@@ -129,6 +187,7 @@ export function SellerInventory() {
             );
           })}
         </div>
+        )}
       </div>
 
       {open && (

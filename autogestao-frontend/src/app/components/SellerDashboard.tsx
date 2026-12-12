@@ -171,7 +171,7 @@ export function SellerDashboard({ onNavigate }: { onNavigate: (page: string) => 
                 {recent.map((s, i) => (
                   <div key={s.id} className="flex items-center justify-between gap-3 py-2.5" style={{ borderTop: i ? "0.5px solid rgba(0,0,0,0.06)" : "none", opacity: s.status === "canceled" ? 0.55 : 1 }}>
                     <div className="min-w-0">
-                      <div style={{ fontSize: 13, fontWeight: 500, color: "#0F1923" }}>{s.vehicle.brand} {s.vehicle.model} {s.vehicle.year}</div>
+                      <div style={{ fontSize: 13, fontWeight: 500, color: "#0F1923" }}>{s.vehicle.brand} {s.vehicle.model} {s.vehicle.year}{(s.vehicle as { plate?: string | null }).plate ? ` · ${(s.vehicle as { plate?: string | null }).plate}` : ""}</div>
                       <div style={{ fontSize: 12, color: "#6B7280" }}>{s.customer.name} · {new Date(s.soldAt).toLocaleDateString("pt-BR")}{s.status === "canceled" ? " · cancelada" : ""}</div>
                     </div>
                     <div className="text-right flex-shrink-0">
