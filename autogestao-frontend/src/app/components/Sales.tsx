@@ -211,6 +211,7 @@ export function Sales() {
     const q = search.toLowerCase();
     return !q || s.customer.name.toLowerCase().includes(q) ||
       `${s.vehicle.brand} ${s.vehicle.model}`.toLowerCase().includes(q) ||
+      (s.vehicle.plate ?? "").toLowerCase().replace(/[^a-z0-9]/g, "").includes(q.replace(/[^a-z0-9]/g, "") || "\u0000") ||
       ((s as any).contractNumber ?? "").toLowerCase().includes(q);
   });
 
@@ -293,7 +294,7 @@ export function Sales() {
 
         <div className="flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: "#F4F6F9" }}>
           <Search size={16} style={{ color: "#9CA3AF" }} />
-          <input placeholder="Buscar por cliente, veículo ou nº do contrato..." value={search}
+          <input placeholder="Buscar por cliente, veículo, placa ou nº do contrato..." value={search}
             onChange={(e) => setSearch(e.target.value)} className="flex-1 bg-transparent outline-none" style={{ fontSize: 13 }} />
         </div>
       </div>
@@ -342,7 +343,7 @@ export function Sales() {
                         </div>
                         <div>
                           <div style={{ fontSize: 13, fontWeight: 500 }}>{s.vehicle.brand} {s.vehicle.model}</div>
-                          <div style={{ fontSize: 11, color: "#9CA3AF" }}>{s.vehicle.year}</div>
+                          <div style={{ fontSize: 11, color: "#9CA3AF" }}>{s.vehicle.year}{s.vehicle.plate ? <> · <b style={{ color: "#374151", fontWeight: 600 }}>{plateText(s.vehicle.plate)}</b></> : null}</div>
                         </div>
                       </div>
                     </td>
