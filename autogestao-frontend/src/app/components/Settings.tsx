@@ -885,22 +885,22 @@ function UsersTab({ me, onNavigate }: { me: s.SettingsData["me"]; onNavigate?: (
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <thead>
               <tr style={{ color: "#6B7280", textAlign: "left" }}>
-                <th style={th}>Nome</th><th style={th}>E-mail</th><th style={th}>Função</th><th style={th}>Situação</th><th style={th}></th>
+                <th style={th}>Usuário</th><th style={th}>Função</th><th style={th}>Situação</th><th style={th}></th>
               </tr>
             </thead>
             <tbody>
-              {!data && <tr><td style={td} colSpan={5}>Carregando...</td></tr>}
+              {!data && <tr><td style={td} colSpan={4}>Carregando...</td></tr>}
               {data?.users.map((u) => {
                 const locked = u.role === "owner" || u.id === me.id;
                 const canEditRole = me.role === "owner" && !locked;
                 const canToggle = !locked && (me.role === "owner" || u.role === "seller");
                 return (
                   <tr key={u.id} style={{ borderTop: "1px solid rgba(0,0,0,0.06)", opacity: u.active ? 1 : 0.55 }}>
-                    <td style={td}>
+                    <td style={{ ...td, minWidth: 220 }}>
                       <strong>{u.name}</strong>{u.id === me.id && <span style={{ color: "#6B7280" }}> (você)</span>}
-                      {u.jobTitle && <div style={{ fontSize: 12, color: "#6B7280" }}>{u.jobTitle}</div>}
+                      <div style={{ fontSize: 12, color: "#4B5563", wordBreak: "break-all" }}>{u.email}</div>
+                      {u.jobTitle && <div style={{ fontSize: 12, color: "#9CA3AF" }}>{u.jobTitle}</div>}
                     </td>
-                    <td style={{ ...td, color: "#4B5563" }}>{u.email}</td>
                     <td style={td}>
                       {canEditRole ? (
                         <select value={u.role} disabled={busy === u.id} style={{ ...inputStyle, width: "auto", padding: "5px 8px" }}
@@ -912,14 +912,15 @@ function UsersTab({ me, onNavigate }: { me: s.SettingsData["me"]; onNavigate?: (
                       ) : ROLE_NAMES[u.role]}
                       {u.pages && <div style={{ fontSize: 11, color: "#B45309", marginTop: 3 }}>Acesso personalizado · {u.pages.length} tela{u.pages.length === 1 ? "" : "s"}</div>}
                     </td>
-                    <td style={td}>
+                    <td style={{ ...td, whiteSpace: "nowrap" }}>
                       <span style={{ fontSize: 12, fontWeight: 500, padding: "3px 8px", borderRadius: 99,
                         background: u.active ? "#ECFDF5" : "#F3F4F6", color: u.active ? "#047857" : "#6B7280" }}>
                         {u.active ? "Ativo" : "Desativado"}
                       </span>
                     </td>
-                    <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
-                      {canEditRole && <button disabled={busy === u.id} style={{ ...ghostBtn, marginRight: 6 }} onClick={() => setPagesFor(u)}>Telas</button>}
+                    <td style={{ ...td, textAlign: "right" }}>
+                      <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                      {canEditRole && <button disabled={busy === u.id} style={ghostBtn} onClick={() => setPagesFor(u)}>Telas</button>}
                       {canToggle && (u.active ? (
                         <button disabled={busy === u.id} style={{ ...ghostBtn, color: "#B91C1C" }}
                           onClick={() => change(u, { active: false }, `Desativar ${u.name}? Ele perde o acesso na hora, mas as vendas dele continuam no histórico.`)}>
@@ -931,6 +932,7 @@ function UsersTab({ me, onNavigate }: { me: s.SettingsData["me"]; onNavigate?: (
                           Reativar
                         </button>
                       ))}
+                      </div>
                     </td>
                   </tr>
                 );
