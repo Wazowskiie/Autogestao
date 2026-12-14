@@ -20,3 +20,6 @@
   /* Tabelas largas rolam para o lado dentro do próprio cartão */
   .app-mobile table { display: block; overflow-x: auto; white-space: nowrap; }
 }
+
+/* Aparece só na janela de impressão do fechamento */
+.only-print { display: none; }

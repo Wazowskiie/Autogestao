@@ -14,6 +14,93 @@ const ref = (x: api.ClosingSaleRef) => [date(x.soldAt), txt(x.contractNumber), t
 const KIND: Record<string, string> = { cash: "À vista", financing: "Financiada", promissory: "Promissória" };
 const FIN: Record<string, string> = { analysis: "Em análise", approved: "Aprovado", rejected: "Recusado", paid: "Pago pelo banco" };
 
+type Reports = api.MonthClosing["reports"];
+export type ReportKind = "financed" | "promissory" | "referrals" | "promo" | "discounts";
+export const REPORT_NAMES: Record<ReportKind, string> = {
+  financed: "Vendas financiadas", promissory: "Vendas na promissória", referrals: "Comissão por indicação",
+  promo: "Promoção do mês", discounts: "Descontos nas motos",
+};
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Relatórios só das vendas de um vendedor (totais refeitos) */
+export function filterReports(r: Reports, seller: string | null): Reports {
+  if (!seller) return r;
+  const keep = <T extends api.ClosingSaleRef>(l: T[]) => l.filter((x) => x.seller === seller);
+  const financed = keep(r.financed.list), promissory = keep(r.promissory.list), referrals = keep(r.referrals.list);
+  const promo = keep(r.promo.list), discounts = keep(r.discounts.list);
+  const byItem = new Map<string, { item: string; count: number; total: number }>();
+  for (const x of promo) { const g = byItem.get(x.item) ?? { item: x.item, count: 0, total: 0 }; g.count++; g.total = r2(g.total + x.amount); byItem.set(x.item, g); }
+  const sum = <T,>(l: T[], f: (x: T) => number) => r2(l.reduce((t, x) => t + f(x), 0));
+  return {
+    financed: { count: financed.length, total: sum(financed, (x) => x.amount), list: financed },
+    promissory: { count: promissory.length, total: sum(promissory, (x) => x.financed), list: promissory },
+    referrals: { count: referrals.length, total: sum(referrals, (x) => x.amount), list: referrals },
+    promo: { count: promo.length, total: sum(promo, (x) => x.amount), byItem: [...byItem.values()], list: promo },
+    discounts: { count: discounts.length, total: sum(discounts, (x) => x.discount), list: discounts },
+  };
+}
+
+/** Planilha de um relatório (com linha de total) */
+function reportSheet(r: Reports, kind: ReportKind): Cell[][] {
+  const pad = Array.from({ length: refHead.length - 1 }, () => null);
+  if (kind === "financed") {
+    const rows: Cell[][] = [head(...refHead, "Banco", "Situação", "Venda", "Financiado", "Retorno do banco")];
+    r.financed.list.forEach((x) => rows.push([...ref(x), txt(x.bank), txt(x.status ? FIN[x.status] ?? x.status : ""), money(x.price), money(x.amount), money(x.bankReturn)]));
+    rows.push([txt("Total", true), ...pad, null, null, null, money(r.financed.total, true), null]);
+    return rows;
+  }
+  if (kind === "promissory") {
+    const rows: Cell[][] = [head(...refHead, "Venda", "Entrada", "Em promissórias", "Parcelas", "Valor da parcela")];
+    r.promissory.list.forEach((x) => rows.push([...ref(x), money(x.price), money(x.downPayment), money(x.financed), int(x.notes), x.notes ? money(x.notesTotal / x.notes) : null]));
+    rows.push([txt("Total", true), ...pad, null, null, money(r.promissory.total, true)]);
+    return rows;
+  }
+  if (kind === "referrals") {
+    const rows: Cell[][] = [head(...refHead, "Quem indicou", "Valor", "Situação")];
+    r.referrals.list.forEach((x) => rows.push([...ref(x), txt(x.referrer), money(x.amount), txt(x.paid ? "Paga" : "A pagar")]));
+    rows.push([txt("Total", true), ...pad, null, money(r.referrals.total, true)]);
+    return rows;
+  }
+  if (kind === "promo") {
+    const rows: Cell[][] = [head(...refHead, "Brinde", "Custo")];
+    r.promo.list.forEach((x) => rows.push([...ref(x), txt(x.item), money(x.amount)]));
+    rows.push([txt("Total", true), ...pad, null, money(r.promo.total, true)]);
+    rows.push([], head("Brinde", "Vezes", "Total"));
+    r.promo.byItem.forEach((g) => rows.push([txt(g.item), int(g.count), money(g.total)]));
+    return rows;
+  }
+  const rows: Cell[][] = [head(...refHead, "Preço do anúncio", "Vendida por", "Desconto")];
+  r.discounts.list.forEach((x) => rows.push([...ref(x), money(x.listPrice), money(x.price), money(x.discount)]));
+  rows.push([txt("Total", true), ...pad, null, null, money(r.discounts.total, true)]);
+  return rows;
+}
+
+const fileSlug = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Excel de um relatório só (opcionalmente de um vendedor) */
+export async function downloadReportExcel(d: api.MonthClosing, kind: ReportKind, seller: string | null) {
+  const rows = reportSheet(filterReports(d.reports, seller), kind);
+  const period = d.from === d.to ? d.from : `${d.from}_a_${d.to}`;
+  await writeXlsxFile([rows] as never, {
+    sheets: [REPORT_NAMES[kind].slice(0, 31)],
+    columns: [Array.from({ length: Math.max(...rows.map((x) => x.length)) }, (_, i) => ({ width: i < 5 ? 18 : 16 }))] as never,
+    fileName: `${fileSlug(REPORT_NAMES[kind])}${seller ? `-${fileSlug(seller)}` : ""}-${period}.xlsx`,
+  });
+}
+
+/** Excel com todos os relatórios de um vendedor (uma aba por relatório) */
+export async function downloadSellerReportsExcel(d: api.MonthClosing, seller: string) {
+  const r = filterReports(d.reports, seller);
+  const kinds = Object.keys(REPORT_NAMES) as ReportKind[];
+  const sheets = kinds.map((k) => reportSheet(r, k));
+  const period = d.from === d.to ? d.from : `${d.from}_a_${d.to}`;
+  await writeXlsxFile(sheets as never, {
+    sheets: kinds.map((k) => REPORT_NAMES[k].slice(0, 31)),
+    columns: sheets.map((rows) => Array.from({ length: Math.max(...rows.map((x) => x.length)) }, (_, i) => ({ width: i < 5 ? 18 : 16 }))) as never,
+    fileName: `relatorios-${fileSlug(seller)}-${period}.xlsx`,
+  });
+}
+
 export async function downloadClosingExcel(d: api.MonthClosing) {
   const period = d.from === d.to ? d.from : `${d.from} a ${d.to}`;
   const c = d.commissions, r = d.reports;
@@ -49,18 +136,8 @@ export async function downloadClosingExcel(d: api.MonthClosing) {
     vendas.push([date(v.soldAt), txt(v.contractNumber), txt(x.name), txt(v.vehicle), txt(v.customer), txt(KIND[v.kind]), money(v.price), money(v.expenses), v.rate == null ? null : { value: v.rate, type: Number }, money(v.commission), txt(v.paid ? "Sim" : "Não")]);
   }
 
-  const financiadas: Cell[][] = [head(...refHead, "Banco", "Situação", "Venda", "Financiado", "Retorno do banco")];
-  r.financed.list.forEach((x) => financiadas.push([...ref(x), txt(x.bank), txt(x.status ? FIN[x.status] ?? x.status : ""), money(x.price), money(x.amount), money(x.bankReturn)]));
-  const promissorias: Cell[][] = [head(...refHead, "Venda", "Entrada", "Em promissórias", "Parcelas", "Valor da parcela")];
-  r.promissory.list.forEach((x) => promissorias.push([...ref(x), money(x.price), money(x.downPayment), money(x.financed), int(x.notes), x.notes ? money(x.notesTotal / x.notes) : null]));
-  const indicacoes: Cell[][] = [head(...refHead, "Quem indicou", "Valor", "Situação")];
-  r.referrals.list.forEach((x) => indicacoes.push([...ref(x), txt(x.referrer), money(x.amount), txt(x.paid ? "Paga" : "A pagar")]));
-  const promocao: Cell[][] = [head(...refHead, "Brinde", "Custo")];
-  r.promo.list.forEach((x) => promocao.push([...ref(x), txt(x.item), money(x.amount)]));
-  promocao.push([], head("Brinde", "Vezes", "Total"));
-  r.promo.byItem.forEach((g) => promocao.push([txt(g.item), int(g.count), money(g.total)]));
-  const descontos: Cell[][] = [head(...refHead, "Preço do anúncio", "Vendida por", "Desconto")];
-  r.discounts.list.forEach((x) => descontos.push([...ref(x), money(x.listPrice), money(x.price), money(x.discount)]));
+  const financiadas = reportSheet(r, "financed"), promissorias = reportSheet(r, "promissory"), indicacoes = reportSheet(r, "referrals");
+  const promocao = reportSheet(r, "promo"), descontos = reportSheet(r, "discounts");
 
   const sheets = [resumo, vendedores, vendas, financiadas, promissorias, indicacoes, promocao, descontos];
   const names = ["Resumo", "Vendedores", "Vendas", "Financiadas", "Promissórias", "Indicações", "Promoção do mês", "Descontos"];
