@@ -743,7 +743,8 @@ function warrantyBody(doc: SaleDocuments, copy = false): [string, string] {
   const days = doc.warrantyDays ?? 0;
   const period = days === 90 ? "três meses" : days ? `${days} (${integerWords(days)}) dias` : blank(80);
   const daysText = days ? `${integerWords(days)} (${days}) dias` : `${blank(80)} dias`;
-  const cl: string[] = [
+  const isMoto = v.type === "moto";
+  const cl: string[] = isMoto ? [
     `A empresa ${esc(s.name)} assegura ao cliente acima identificado uma garantia de ${daysText} contados a partir da data DA COMPRA ou emissão deste documento.`,
     `Essa garantia cobre somente ${doc.warrantyCoverage ? esc(doc.warrantyCoverage) : "caixa de marcha, pistão, segmento, embreagem, biela, corrente de comando, vazamentos, campana, regulagem de válvula como um todo"}.`,
     `Para que a garantia tenha validade o cliente terá a obrigação de realizar todas as trocas de óleo na empresa ${esc(s.name)} a cada um mil (1.000) quilômetros rodados a contar da quilometragem de saída da moto. Sendo o óleo pago pelo cliente em todas as trocas. Somente será aceito a periodicidade do óleo, com o carimbo no verso do contrato. Obs: Se o cliente não realizar todas as trocas de óleo necessárias no período de ${period} ou ultrapassar o limite informado nesse documento, a garantia não terá mais valor devido ao não cumprimento por parte do cliente. Obs: A empresa não abre aos domingos, sendo necessária a troca nos dias em que a empresa está aberta.`,
@@ -755,6 +756,19 @@ function warrantyBody(doc: SaleDocuments, copy = false): [string, string] {
     `O cliente entende e aceita que, durante os ${period} da garantia não é permitido a troca dos manetes originais por esportivas, tendo em vista que prejudica a embreagem da moto acarretando em problemas na caixa de marcha e também é proibida a retirada do filtro de ar ou a troca por um esportivo, que acarreta em problemas para o motor, caso seja detectado que um desses dois itens sofreram alterações, automaticamente a garantia é cancelada.`,
     "O cliente fica ciente que em caso de instalação de: suporte com carregador de bateria, lâmpadas de led, xenon ou qualquer lâmpada que não seja o modelo original, corta corrente ou rastreador, o cliente não terá acesso a nenhum tipo de garantia que se enquadre em elétrica. Sem exceções.",
     "O cliente concorda que, a moto está em pleno funcionamento, assim como a PLACA e o LACRE está em perfeito estado, isentando o vendedor de qualquer responsabilidade.",
+    "O cliente está ciente das cláusulas deste contrato, se comprometendo a cumprir, assim como aceitar as consequências do não cumprimento deste.",
+  ] : [
+    // Modelo de carro da loja (motor e caixa, troca de óleo a cada 5.000 km)
+    `A empresa ${esc(s.name)} assegura ao cliente acima identificado uma garantia de ${daysText} contados a partir da data DA COMPRA ou emissão deste documento.`,
+    `Essa garantia cobre somente ${doc.warrantyCoverage ? esc(doc.warrantyCoverage) : "motor e caixa de marcha"}.`,
+    `Para que a garantia tenha validade o cliente terá a obrigação de realizar todas as trocas de óleo na empresa ${esc(s.name)} a cada cinco mil (5.000) quilômetros rodados a contar da quilometragem de saída do veículo. Sendo o óleo pago pelo cliente em todas as trocas. Somente será aceito a periodicidade do óleo, com o carimbo no verso do contrato. Obs: Se o cliente não realizar todas as trocas de óleo necessárias no período de ${period} ou ultrapassar o limite informado nesse documento, a garantia não terá mais valor devido ao não cumprimento por parte do cliente. Obs: A empresa não abre aos domingos, sendo necessária a troca nos dias em que a empresa está aberta.`,
+    `A garantia do veículo adquirido na empresa ${esc(s.name)} não cobrirá defeitos fora dito e acordado na segunda cláusula deste documento, sendo assim, estão isentos da garantia das peças que se desgastam naturalmente, tais quais como pastilhas de freio, pneus, estofamentos, borrachas, amortecedores, além de itens de suspensão, bem como os itens que devem ser substituídos regularmente, como filtros, correias e fluidos. Também não estão incluídos na garantia, defeitos oriundos da parte elétrica do automóvel.`,
+    "O vendedor terá a obrigação de realizar todos os testes possíveis no veículo, estando na presença do cliente.",
+    "Essa garantia ficará automaticamente cancelada caso seja constatado que as peças previstas na garantia sofreram reparos por pessoas não autorizadas, recebeu maus tratos ou sofreu danos decorrentes de acidentes, variações imprevistas decorrentes por má utilização do veículo por parte do cliente.",
+    "O CDC – Código de Defesa do Consumidor estabelece que, ao veículo apresentar defeito, o consumidor terá um prazo de até noventa dias contando a data de saída do veículo para reclamar o ocorrido. A empresa tem o prazo de resolver o problema em até trinta dias. Esse direito está assegurado no artigo 18 do CDC.",
+    "O cliente entende e aceita que, em casos de defeitos que impeçam o veículo de funcionar perfeitamente, a empresa não se compromete com reboque, ou emprestar um veículo reserva para o cliente.",
+    "O cliente fica ciente que em caso de instalação de: suporte com carregador de bateria, lâmpadas de led, xenon ou qualquer lâmpada que não seja o modelo original, corta corrente ou rastreador, o cliente não terá acesso a nenhum tipo de garantia que se enquadre em elétrica. Sem exceções.",
+    "O cliente concorda que, o veículo está em pleno funcionamento, assim como a PLACA e o LACRE está em perfeito estado, isentando o vendedor de qualquer responsabilidade.",
     "O cliente está ciente das cláusulas deste contrato, se comprometendo a cumprir, assim como aceitar as consequências do não cumprimento deste.",
   ];
   const body = `<div class="ct">
@@ -784,17 +798,30 @@ const CHECKLIST_RIGHT = [
   "Bomba Injetora", "Bomba D'água", "Freios", "Bateria", "Radiador", "Pneu Dianteiro", "Pneu Traseiro", "Bagageiro",
 ];
 const CK_COLS = ["OK", "RD", "AD", "DD", "QD", "FT"];
+// Checklist de saída - carro (modelo da loja)
+const CHECKLIST_CAR_LEFT = [
+  "Pára-choque Dianteiro", "Pára-choque Traseiro", "Pára-lama Diant. Direito", "Pára-lama Diant. Esquerdo", "Pára-lama Tras. Direito",
+  "Pára-lama Tras. Esquerdo", "Carroceria", "Porta Dianteira Esquerda", "Porta Traseira Esquerda", "Porta Dianteira Direita",
+  "Porta Traseira Direita", "Rádio e Antena", "CD/T. Fitas", "Retrovisores", "Estepe", "Triângulo", "Tampa Porta mala", "Buzina",
+  "Polimento", "Chave Reserva",
+];
+const CHECKLIST_CAR_RIGHT = [
+  "Pára-brisa", "Lateral Direita", "Lateral Esquerda", "Tapetes", "Tranca / Alarme", "Bancos", "Teto", "Faróis", "Calotas",
+  "Rodas / Pneus", "Acendedor", "Vidros", "Ar condicionado", "Macaco / Chave de rodas", "Extintor", "Capô (Abre e Fecha)", "Manual",
+  "Bateria", "Parte Elétrica", "Manual do proprietário",
+];
 
-function checklistBody(doc: SaleDocuments, _kind: "moto" | "carro"): [string, string] {
+function checklistBody(doc: SaleDocuments, kind: "moto" | "carro"): [string, string] {
+  const LEFT = kind === "carro" ? CHECKLIST_CAR_LEFT : CHECKLIST_LEFT, RIGHT = kind === "carro" ? CHECKLIST_CAR_RIGHT : CHECKLIST_RIGHT;
   const s = doc.dealership, c = doc.customer, v = doc.vehicle;
   const hour = timeOf(doc.createdAt);
   const cells = (name?: string) => `<td class="ck-item">${name ? esc(name) : ""}</td>${CK_COLS.map(() => `<td class="ck-box"></td>`).join("")}`;
-  const rows = Array.from({ length: Math.max(CHECKLIST_LEFT.length, CHECKLIST_RIGHT.length) }, (_, i) =>
-    `<tr>${cells(CHECKLIST_LEFT[i])}<td class="ck-gap"></td>${cells(CHECKLIST_RIGHT[i])}</tr>`).join("");
+  const rows = Array.from({ length: Math.max(LEFT.length, RIGHT.length) }, (_, i) =>
+    `<tr>${cells(LEFT[i])}<td class="ck-gap"></td>${cells(RIGHT[i])}</tr>`).join("");
   const head = `<th class="ck-item"></th>${CK_COLS.map((x) => `<th class="ck-box">${x}</th>`).join("")}`;
   const body = `<div class="ct">
   ${ctTop(doc)}
-  <h1 class="center">Checklist saída</h1>
+  <h1 class="center">${kind === "carro" ? "CHECKLIST de Saída" : "Checklist saída"}</h1>
   <p class="intro">Certificamos que o veículo abaixo descrito está coberto com garantia de acordo com as normas e condições especificadas neste certificado.</p>
   <table class="ck-info"><tr><th>Nome</th><th>CPF</th><th>Nível de Combustível (circular)</th></tr>
     <tr><td>${esc(c.name)}</td><td>${fill(formatDoc(c.document), 110)}</td><td>1/8 - 1/4 - 3/8 - 1/2 - 5/8 - 3/4 - 7/8 - Cheio</td></tr></table>
