@@ -21,6 +21,8 @@ export interface StockVehicle {
   color: string | null; plate: string | null; km: number; chassis: string | null; status: string;
   /** Moto vendida: nome do comprador (para escolher o cliente na OS) */
   customerName?: string | null;
+  customerPhone?: string | null;
+  customerDocument?: string | null;
 }
 export interface WorkshopSource {
   closedSessions(days: number): Promise<SourceClosing[]>;
