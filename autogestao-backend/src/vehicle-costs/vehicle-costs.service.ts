@@ -33,6 +33,19 @@ export class VehicleCostsService {
     return { vehicles, total: Math.round(vehicles.reduce((t, g) => t + g.total, 0) * 100) / 100 };
   }
 
+  /** Veículos da loja para lançar gasto (busca por placa ou modelo) */
+  async vehicles(dealershipId: string, search?: string) {
+    const items = await this.prisma.vehicle.findMany({
+      where: { dealershipId },
+      select: { id: true, brand: true, model: true, version: true, year: true, plate: true, type: true, status: true },
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      take: 2000,
+    });
+    const s = (search ?? '').trim().toLowerCase();
+    const sk = plateKey(search);
+    return items.filter((v) => !s || `${v.brand} ${v.model} ${v.version ?? ''}`.toLowerCase().includes(s) || (sk.length >= 3 && plateKey(v.plate).includes(sk))).slice(0, 50);
+  }
+
   /** Histórico da planilha (cada entrada de carro) */
   async archive(dealershipId: string, q: { search?: string; group?: string }) {
     const rows = await this.prisma.vehicleCostSheet.findMany({

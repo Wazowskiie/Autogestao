@@ -17,3 +17,17 @@ export function listVehicleExpenses(q: { from?: string; to?: string; search?: st
 export function listCostArchive(q: { search?: string; group?: string }) {
   return request<{ sheets: CostSheet[]; groups: string[]; total: number }>(`/vehicle-costs/archive${qs(q)}`);
 }
+
+export interface CostExpenseInput { description: string; amount: number; date?: string; supplier?: string; status?: "pending" | "paid" }
+export function searchCostVehicles(search: string) {
+  return request<CostVehicle[]>(`/vehicle-costs/vehicles${qs({ search })}`);
+}
+export function createCostExpense(vehicleId: string, body: CostExpenseInput) {
+  return request<unknown>(`/vehicle-costs/expenses/${vehicleId}`, { method: "POST", body });
+}
+export function updateCostExpense(vehicleId: string, expenseId: string, body: Partial<CostExpenseInput>) {
+  return request<unknown>(`/vehicle-costs/expenses/${vehicleId}/${expenseId}`, { method: "PATCH", body });
+}
+export function deleteCostExpense(vehicleId: string, expenseId: string) {
+  return request<unknown>(`/vehicle-costs/expenses/${vehicleId}/${expenseId}`, { method: "DELETE" });
+}
