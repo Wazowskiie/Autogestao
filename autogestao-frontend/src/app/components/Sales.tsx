@@ -163,6 +163,9 @@ export function Sales() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState<Period>(() => monthPeriod(currentMonth()));
+  // Filtro por vendedor (dono/admin)
+  const [sellerFilter, setSellerFilter] = useState("");
+  const [sellerOptions, setSellerOptions] = useState<{ id: string; name: string; count: number }[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -180,9 +183,10 @@ export function Sales() {
     setError(null);
     try {
       const [res, sum] = await Promise.all([
-        api.listSales({ from: period.from, to: period.to, pageSize: PAGE }),
-        api.getSaleSummary(period),
+        api.listSales({ from: period.from, to: period.to, pageSize: PAGE, sellerId: sellerFilter || undefined }),
+        api.getSaleSummary(period, sellerFilter || undefined),
       ]);
+      if (sum.sellers) setSellerOptions(sum.sellers);
       setSales(res.items);
       setTotal(res.total);
       setSummary(sum);
@@ -193,7 +197,7 @@ export function Sales() {
     } finally {
       setLoading(false);
     }
-  }, [period]);
+  }, [period, sellerFilter]);
 
   useEffect(() => { fetchSales(); }, [fetchSales]);
 
@@ -201,7 +205,7 @@ export function Sales() {
   const loadMore = async () => {
     setLoadingMore(true);
     try {
-      const res = await api.listSales({ from: period.from, to: period.to, pageSize: PAGE, page: Math.floor(sales.length / PAGE) + 1 });
+      const res = await api.listSales({ from: period.from, to: period.to, pageSize: PAGE, page: Math.floor(sales.length / PAGE) + 1, sellerId: sellerFilter || undefined });
       setSales((prev) => [...prev, ...res.items.filter((x) => !prev.some((p) => p.id === x.id))]);
     } catch (e) { window.alert(e instanceof Error ? e.message : "Erro ao carregar mais vendas"); }
     finally { setLoadingMore(false); }
@@ -292,10 +296,20 @@ export function Sales() {
           </button>
         )}
 
-        <div className="flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: "#F4F6F9" }}>
-          <Search size={16} style={{ color: "#9CA3AF" }} />
-          <input placeholder="Buscar por cliente, veículo, placa ou nº do contrato..." value={search}
-            onChange={(e) => setSearch(e.target.value)} className="flex-1 bg-transparent outline-none" style={{ fontSize: 13 }} />
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg flex-1" style={{ background: "#F4F6F9" }}>
+            <Search size={16} style={{ color: "#9CA3AF" }} />
+            <input placeholder="Buscar por cliente, veículo, placa ou nº do contrato..." value={search}
+              onChange={(e) => setSearch(e.target.value)} className="flex-1 bg-transparent outline-none" style={{ fontSize: 13 }} />
+          </div>
+          {!isSeller && (
+            <select value={sellerFilter} onChange={(e) => setSellerFilter(e.target.value)} className="rounded-lg px-3 py-2"
+              style={{ background: sellerFilter ? "#EBF2FA" : "#F4F6F9", color: sellerFilter ? "#185FA5" : undefined, fontWeight: sellerFilter ? 600 : 400, fontSize: 13, border: "none", maxWidth: 280 }}>
+              <option value="">Todos os vendedores</option>
+              {sellerOptions.map((o) => <option key={o.id} value={o.id}>{o.name} ({o.count})</option>)}
+              {sellerFilter && !sellerOptions.some((o) => o.id === sellerFilter) && <option value={sellerFilter}>Vendedor escolhido (0)</option>}
+            </select>
+          )}
         </div>
       </div>
 

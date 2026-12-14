@@ -211,7 +211,7 @@ export interface Sale {
   tradeIns?: SaleTradeIn[];
 }
 export interface SaleListResponse { items: Sale[]; total: number; page: number; pageSize: number; }
-export interface SaleSummary { count: number; totalRevenue: number; totalCost: number; totalProfit: number; avgMargin: number; totalCommission?: number; canceledCount?: number; /** dias com 3 vendas ou mais do mesmo vendedor */ hatTricks?: number; hatTrickBonus?: number; }
+export interface SaleSummary { count: number; totalRevenue: number; totalCost: number; totalProfit: number; avgMargin: number; totalCommission?: number; canceledCount?: number; /** dias com 3 vendas ou mais do mesmo vendedor */ hatTricks?: number; hatTrickBonus?: number; /** quem vendeu no período (dono/admin) */ sellers?: { id: string; name: string; count: number }[]; }
 export interface TradeInInput {
   type: VehicleType; brand: string; model: string; version?: string;
   year: number; manufactureYear?: number; color?: string; plate?: string;
@@ -230,8 +230,9 @@ export interface UpdateSaleInput { notes?: string; paymentMethod?: string; }
 export type PeriodArg = string | { from: string; to: string };
 const periodParams = (p?: PeriodArg) => !p ? "" : typeof p === "string" ? `month=${p}` : `from=${p.from}&to=${p.to}`;
 
-export function listSales(params: { month?: string; from?: string; to?: string; page?: number; pageSize?: number } = {}) {
+export function listSales(params: { month?: string; from?: string; to?: string; page?: number; pageSize?: number; sellerId?: string } = {}) {
   const query = new URLSearchParams();
+  if (params.sellerId) query.set("sellerId", params.sellerId);
   if (params.month) query.set("month", params.month);
   if (params.from) query.set("from", params.from);
   if (params.to) query.set("to", params.to);
@@ -239,7 +240,7 @@ export function listSales(params: { month?: string; from?: string; to?: string; 
   query.set("pageSize", String(params.pageSize ?? 50));
   return request<SaleListResponse>(`/sales?${query.toString()}`);
 }
-export function getSaleSummary(period?: PeriodArg) { const q = periodParams(period); return request<SaleSummary>(`/sales/summary${q ? `?${q}` : ""}`); }
+export function getSaleSummary(period?: PeriodArg, sellerId?: string) { const q = [periodParams(period), sellerId ? `sellerId=${encodeURIComponent(sellerId)}` : ""].filter(Boolean).join("&"); return request<SaleSummary>(`/sales/summary${q ? `?${q}` : ""}`); }
 export function getSale(id: string) { return request<Sale>(`/sales/${id}`); }
 export function createSale(input: CreateSaleInput) { return request<Sale>("/sales", { method: "POST", body: input }); }
 // Backend só aceita notes e paymentMethod no PATCH — ver sales.service.ts (update)

@@ -59,3 +59,14 @@ test('restante de entrada sem vencimento é recusado', async () => {
     /vencimento do restante/,
   );
 });
+
+test('resumo das vendas filtra por vendedor e lista quem vendeu', async () => {
+  const all = await sales.summary(shop.id, {}, actor());
+  assert.ok(all.count >= 1);
+  assert.deepEqual(all.sellers.map((s) => s.id), [owner.id]);
+  const mine = await sales.summary(shop.id, {}, actor(), owner.id);
+  assert.equal(mine.count, all.count);
+  const other = await sales.summary(shop.id, {}, actor(), '00000000-0000-0000-0000-000000000000');
+  assert.equal(other.count, 0);
+  assert.equal(other.sellers.length, 1);
+});
