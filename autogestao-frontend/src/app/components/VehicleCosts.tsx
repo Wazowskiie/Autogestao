@@ -233,12 +233,12 @@ function ExpenseForm({ state, onClose, onSaved }: { state: FormState; onClose: (
   const label = { fontSize: 12, color: "#6B7280", display: "block", marginBottom: 4 } as const;
   return (
     <div onClick={(e) => e.target === e.currentTarget && onClose()} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.5)", zIndex: 70, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-      <div style={{ background: "#fff", borderRadius: 14, width: "min(480px, 100%)", maxHeight: "90vh", overflowY: "auto" }}>
+      <div style={{ background: "#fff", borderRadius: 14, width: "min(760px, 100%)", maxHeight: "92vh", overflowY: "auto" }}>
         <div className="flex items-center justify-between" style={{ padding: "14px 18px", borderBottom: "1px solid #EEF0F3" }}>
           <h3 style={{ fontSize: 16, fontWeight: 600 }}>{editing ? "Editar gasto" : "Lançar gasto"}</h3>
           <button onClick={onClose}><X size={18} /></button>
         </div>
-        <div className="flex flex-col gap-3" style={{ padding: 18 }}>
+        <div className="flex flex-col gap-4" style={{ padding: "20px 24px" }}>
           <div>
             <span style={label}>Veículo</span>
             {vehicle ? (
@@ -249,7 +249,7 @@ function ExpenseForm({ state, onClose, onSaved }: { state: FormState; onClose: (
             ) : (
               <>
                 <input autoFocus placeholder="Digite a placa ou o modelo..." value={q} onChange={(e) => setQ(e.target.value)} style={field} />
-                <div style={{ maxHeight: 180, overflowY: "auto", marginTop: 4, border: "0.5px solid rgba(0,0,0,0.08)", borderRadius: 8 }}>
+                <div style={{ maxHeight: 300, overflowY: "auto", marginTop: 4, border: "0.5px solid rgba(0,0,0,0.08)", borderRadius: 8 }}>
                   {options.map((v) => (
                     <button key={v.id} onClick={() => setVehicle(v)} className="block w-full text-left px-3 py-2 hover:bg-gray-50" style={{ fontSize: 13, borderBottom: "0.5px solid rgba(0,0,0,0.04)" }}>
                       {vehicleTitle(v)} {v.year} · <b>{v.plate ?? "sem placa"}</b> <span style={{ color: "#9CA3AF" }}>· {STATUS[v.status] ?? v.status}</span>
