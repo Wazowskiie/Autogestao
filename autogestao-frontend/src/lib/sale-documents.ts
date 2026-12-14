@@ -412,8 +412,19 @@ const CLAUSES_DEFAULT: [string, string][] = [
   ["DA DESISTÊNCIA", "Em caso de desistência de ambas as partes nos primeiros trinta dias após a compra, haverá uma perca de 20% do valor total do bem, após os trintas dias será feito um cálculo em cima do prazo em que o cliente está com o veículos. Obs: Em casos de devolução, a empresa tem até 30 dias a contar da desistência para fazer o estorno do valor. Somente será concordado a devolução mediante a entrega do veículo a empresa."],
 ];
 
+/** Nos modelos da loja o texto fala em "moto"; quando o veículo vendido não é moto, vira "veículo" */
+function forVehicle(doc: SaleDocuments, text: string) {
+  if (doc.vehicle.type === "moto") return text;
+  return text
+    .replace(/\b([Aa]) motocicleta\b/g, (_m, a: string) => (a === "A" ? "O veículo" : "o veículo"))
+    .replace(/\b([Aa]) moto\b/g, (_m, a: string) => (a === "A" ? "O veículo" : "o veículo"))
+    .replace("o veículo seja envolvida", "o veículo seja envolvido")
+    .replace("Caso o veículo recuperada", "Caso o veículo seja recuperado");
+}
+
 // Termos do "Contrato de venda sem garantia" (venda na promissória)
-const termsNoWarranty = (doc: SaleDocuments) => [
+const termsNoWarranty = (doc: SaleDocuments) => termsNoWarrantyRaw(doc).map((t) => forVehicle(doc, t));
+const termsNoWarrantyRaw = (doc: SaleDocuments) => [
   "A venda do veículo sem acordo com a empresa, estando o cliente ainda devendo promissórias, fica sujeito a processo criminal por estelionato, caso haja acordo de venda, o primeiro comprador, fica como fiador e ainda é responsável pelo pagamento das prestações da promissória e pelos pagamentos de impostos, multas, acidentes de trânsito e demais prejuízos causados por quem estiver de posse do veículo. Respondendo também como responsável cível e criminal.",
   "Será cobrada uma taxa de 20% após o dia do vencimento da parcela.",
   "O comprador aceita e concorda que caso fique inadimplente por mais de sessenta dias a contar do vencimento, a loja fica no direito de colocar busca e apreensão no veículo, ficando assim como aluguel da mesma a quantia paga pelo cliente, sendo devolvido o valor que restar.",
@@ -435,7 +446,8 @@ const termsNoWarranty = (doc: SaleDocuments) => [
 ];
 
 // Cláusulas do "Contrato de venda com fotos" (TCP), a partir da terceira
-const clausesPhotos = (doc: SaleDocuments): [string, string][] => [
+const clausesPhotos = (doc: SaleDocuments): [string, string][] => clausesPhotosRaw(doc).map(([t, x]) => [t, forVehicle(doc, x)]);
+const clausesPhotosRaw = (doc: SaleDocuments): [string, string][] => [
   ["SOBRE A TCP", `No caso de vendas na promissória, será cobrada de forma OBRIGATÓRIA uma taxa de ${tcpValue(doc)}${(doc.alienationFee ?? 0) > 0 ? ` (${moneyInWords(doc.alienationFee!).toUpperCase()})` : ""}. Esse valor não conta como parcela e serve para retirar a moto do nome do antigo proprietário e transferir para o nome da empresa, como uma forma de alienação. A empresa não tem a obrigação de efetuar o procedimento logo após o pagamento da mesma, ficando sobre o entendimento do cliente que fica a critério da empresa quando realizar o mesmo.`],
   ["PROCEDIMENTO DETRAN", "O comprador, aceita e se compromete em levar a motocicleta ao posto do DETRAN no dia e hora que estiver marcado o agendamento de vistoria feito pela empresa, para procedimentos referentes a alienação, com adendo de que o mesmo foi avisado pela empresa dias antes. Em caso de não cumprimento desta cláusula por parte do comprador, o mesmo fica sujeito a multa por atraso de conclusão de transferência e retenção veicular de acordo com o artigo 233 do código de trânsito brasileiro (CTB). O valor pago pela empresa na vistoria, também entrará como despesa para o comprador em caso do não cumprimento deste."],
   ["PLACA MERCOSUL", "O cliente aceita e concorda que caso a placa ainda não seja a MERCOSUL e o órgão responsável pela conclusão da transferência (DETRAN), requerer mudança da mesma, fica por conta do COMPRADOR a confecção da nova placa, tendo em vista que a moto ficará em posse do cliente. Caso a placa já seja MERCOSUL, desconsiderar esta cláusula. Obs:. Após o procedimento, o veículo não pode circular com a placa antiga, sendo necessário a troca imediata da placa. Sujeito a retenção veicular e multa."],
