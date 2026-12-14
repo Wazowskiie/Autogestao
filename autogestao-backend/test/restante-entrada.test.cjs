@@ -70,3 +70,17 @@ test('resumo das vendas filtra por vendedor e lista quem vendeu', async () => {
   assert.equal(other.count, 0);
   assert.equal(other.sellers.length, 1);
 });
+
+test('1ª parcela tem que ser no mês seguinte ao da alienação', async () => {
+  const { PromissoryNotesService } = require('../dist/src/promissory-notes/promissory-notes.service');
+  const notes = new PromissoryNotesService(prisma);
+  const v = await moto('Pop 110');
+  const sale = await sales.create(shop.id, owner.id, {
+    vehicleId: v.id, customerId: cliente.id, price: 20000, cost: 15000, soldAt: '2026-12-10',
+    alienationFee: 750, alienationDueDate: '2027-01-14',
+    payments: [{ method: 'pix', amount: 8000 }, { method: 'promissory', amount: 12000, installments: 10 }],
+  }, actor());
+  await assert.rejects(notes.create(shop.id, { saleId: sale.id, customerId: cliente.id, totalInstallments: 10, totalAmount: 15000, firstDueDate: '2027-01-14' }, actor()), /mês seguinte ao da alienação \(a partir de 02\/2027\)/);
+  await notes.create(shop.id, { saleId: sale.id, customerId: cliente.id, totalInstallments: 10, totalAmount: 15000, firstDueDate: '2027-02-14' }, actor());
+  assert.equal(await prisma.promissoryNote.count({ where: { saleId: sale.id } }), 10);
+});

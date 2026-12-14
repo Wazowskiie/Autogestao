@@ -150,6 +150,14 @@ function Autocomplete<T extends { id: string }>({
 
 const PAGE = 200;
 
+/** Mesmo dia no mês seguinte (31/01 → 28/02) */
+function nextMonthSameDay(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const t = new Date(Date.UTC(y, m, Math.min(d, last)));
+  return t.toISOString().slice(0, 10);
+}
+
 export function Sales() {
   const auth = useAuth();
   const canEdit = auth.user?.role === "owner" || auth.user?.role === "admin";
@@ -1343,6 +1351,10 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
       setError("Informe o vencimento da promissória da taxa de alienação.");
       return;
     }
+    if (promissoryLine && !notesKept && num(alienationFee) > 0 && alienationDueDate && firstDueDate.slice(0, 7) <= alienationDueDate.slice(0, 7)) {
+      setError(`A 1ª parcela tem que vencer no mês seguinte ao da alienação (a partir de ${nextMonthSameDay(alienationDueDate).slice(0, 7).split("-").reverse().join("/")}).`);
+      return;
+    }
     if (promissoryLine && !notesKept && (installmentsNum <= 0 || rate === null || totalPromissory <= 0)) {
       setError("Confira as promissórias: número de parcelas e taxa.");
       return;
@@ -1937,7 +1949,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                         className="block rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", width: 120 }} />
                     </label>
                     <label style={{ fontSize: 11, color: "#6B7280" }}>Vencimento
-                      <input type="date" value={alienationDueDate} onChange={(e) => setAlienationDueDate(e.target.value)}
+                      <input type="date" value={alienationDueDate} onChange={(e) => { setAlienationDueDate(e.target.value); if (e.target.value) setFirstDueDate(nextMonthSameDay(e.target.value)); }}
                         className="block rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
                     </label>
                   </div>
@@ -2044,6 +2056,11 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                       <label style={smallLabel}>1º vencimento</label>
                       <input type="date" value={firstDueDate} onChange={(e) => setFirstDueDate(e.target.value)}
                         className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
+                      {num(alienationFee) > 0 && alienationDueDate && (
+                        <p style={{ fontSize: 11, marginTop: 4, color: firstDueDate.slice(0, 7) <= alienationDueDate.slice(0, 7) ? "#B91C1C" : "#6B7280" }}>
+                          Alienação vence em {alienationDueDate.slice(0, 7).split("-").reverse().join("/")}: a 1ª parcela fica no mês seguinte.
+                        </p>
+                      )}
                     </div>
                   </div>
 

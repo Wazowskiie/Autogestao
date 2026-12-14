@@ -62,6 +62,14 @@ export class PromissoryNotesService {
     // Lê a data "AAAA-MM-DD" sem deixar o fuso horário mexer nela
     const [year, month, day] = String(dto.firstDueDate).slice(0, 10).split('-').map(Number);
     if (!year || !month || !day) throw new BadRequestException('Data do 1º vencimento inválida');
+    // Regra da loja: alienação vence num mês e a 1ª parcela no mês seguinte (ou depois)
+    if (Number(sale.alienationFee ?? 0) > 0 && sale.alienationDueDate) {
+      const al = sale.alienationDueDate;
+      if (year * 12 + month <= al.getUTCFullYear() * 12 + al.getUTCMonth() + 1) {
+        const next = new Date(Date.UTC(al.getUTCFullYear(), al.getUTCMonth() + 1, 1));
+        throw new BadRequestException(`A 1ª parcela tem que vencer no mês seguinte ao da alienação (a partir de ${String(next.getUTCMonth() + 1).padStart(2, '0')}/${next.getUTCFullYear()}).`);
+      }
+    }
 
     // Gera todas as parcelas de uma vez
     const notes = await this.prisma.$transaction(
