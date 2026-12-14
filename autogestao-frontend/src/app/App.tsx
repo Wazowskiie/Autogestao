@@ -17,6 +17,7 @@ import { Sellers } from "./components/Sellers";
 import { PromissoryNotes } from "./components/PromissoryNotes";
 import { PromissorySimulator } from "./components/PromissorySimulator";
 import { MonthClosing } from "./components/MonthClosing";
+import { VehicleCosts } from "./components/VehicleCosts";
 import { PartsStore } from "./components/PartsStore";
 import { Globe, Megaphone, Settings, ExternalLink } from "lucide-react";
 import * as api from "../lib/api";
@@ -33,7 +34,7 @@ import { Ads } from './components/Ads';
 type Page =
   | "login" | "onboarding" | "dashboard" | "inventory"
   | "leads" | "financial" | "ads" | "site" | "settings" | "plans" | "storefront"
-  | "sales" | "customers" | "sellers" | "promissory" | "parts" | "renave" | "chat" | "closing" | "simulator";
+  | "sales" | "customers" | "sellers" | "promissory" | "parts" | "renave" | "chat" | "closing" | "simulator" | "vehicle-costs";
 
 function PlaceholderPage({ title, icon: Icon }: { title: string; icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }> }) {
   return (
@@ -148,7 +149,9 @@ export default function App() {
   const ALL_PAGES = [...navItems, ...sellerNavItems].map((i) => i.id) as Page[];
   const hiddenPages = customPages
     ? [...new Set([...planHidden, ...ALL_PAGES.filter((p) => p !== "settings" && !customPages.includes(p)), "plans" as Page])]
-    : planHidden;
+    : [...planHidden];
+  // "Gastos dos carros" é só para quem o dono marcou (não entra no padrão de ninguém)
+  if (!customPages?.includes("vehicle-costs") && !hiddenPages.includes("vehicle-costs")) hiddenPages.push("vehicle-costs");
   // Loja ligada à oficina: as peças ficam no sistema da oficina, então a tela Peças daqui some
   if (workshopLinks.length && !hiddenPages.includes("parts")) hiddenPages.push("parts");
 
@@ -183,6 +186,7 @@ export default function App() {
     case "promissory": return <PromissoryNotes />;
     case "simulator": return <PromissorySimulator />;
     case "closing": return <MonthClosing />;
+    case "vehicle-costs": return <VehicleCosts />;
     case "parts": return <PartsStore />;
     case "renave": return <Renave />;
     case "chat": return <ChatInbox initialId={chatId} onOpenLead={id=>{setCrmLeadId(id);setPage('leads');}} />;
@@ -284,7 +288,7 @@ export default function App() {
 
           {/* Breadcrumb / page links */}
           {!isMobile && <div className="flex items-center gap-1 flex-1 overflow-x-auto">
-            {(isSeller ? sellerPages : ["dashboard", "inventory", "sales", "customers", "leads", "sellers", "financial", "promissory", "parts"] as Page[]).filter((p) => !hiddenPages.includes(p)).map((p) => {
+            {(isSeller ? sellerPages : ["dashboard", "inventory", "sales", "customers", "leads", "sellers", "financial", "vehicle-costs", "promissory", "parts"] as Page[]).filter((p) => !hiddenPages.includes(p)).map((p) => {
               const labels: Record<string, string> = isSeller ? Object.fromEntries(sellerNavItems.map((i) => [i.id, i.label])) : {
                 dashboard: "Dashboard",
                 inventory: "Estoque",
@@ -293,6 +297,7 @@ export default function App() {
                 leads: "CRM",
                 sellers: "Vendedores",
                 financial: "Financeiro",
+                "vehicle-costs": "Gastos dos carros",
                 promissory: "Promissórias",
                 parts: "Peças",
               };

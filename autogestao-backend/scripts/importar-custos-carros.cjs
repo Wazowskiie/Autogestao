@@ -14,6 +14,8 @@
 // - Os gastos entram como "Gasto" já pago, somando no custo (e no lucro da venda, se já foi vendido).
 //   Não criam lançamento no Financeiro (são gastos antigos, já pagos).
 // - Rodar de novo não duplica: carro que já recebeu a importação é pulado.
+// - Também guarda a planilha inteira (todas as abas) no histórico da tela "Gastos dos carros";
+//   rodar de novo substitui o histórico pela planilha atual.
 require('dotenv/config');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -80,6 +82,17 @@ async function importCosts(prisma, sheets, opts = {}) {
   log(`\nPULADOS (${result.skipped.length}):`);
   for (const r of result.skipped) log(`  ${r.plate.padEnd(8)} ${r.why}   (aba "${r.sheet}")`);
   log(`\nPlacas da planilha que não estão no sistema: ${result.notFound.length}`);
+  // Histórico completo para a tela "Gastos dos carros"
+  if (apply) {
+    await prisma.$transaction(async (tx) => {
+      await tx.vehicleCostSheet.deleteMany({ where: { dealershipId: shop.id } });
+      await tx.vehicleCostSheet.createMany({
+        data: sheets.map((x, i) => ({ dealershipId: shop.id, group: x.group ?? 'Planilha', title: x.sheet, plate: x.plate, position: i, items: x.rows, total: x.total })),
+      });
+    });
+  }
+  result.history = sheets.length;
+  log(`Histórico da tela "Gastos dos carros": ${sheets.length} abas ${apply ? 'gravadas' : 'vão ser gravadas'}.`);
   if (!apply) log('\nNada foi gravado. Para gravar: node scripts/importar-custos-carros.cjs --aplicar');
   return result;
 }

@@ -1,11 +1,6 @@
 [
  {
-  "sheet": "CARROS X",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Em estoque",
   "sheet": "SERVIÇO LOJA 3",
   "plate": null,
   "rows": [
@@ -93,16 +88,12 @@
     "date": null,
     "desc": "PORTA + VIDROS + SERVIÇO SALA MILTON",
     "amount": 3500.0
-   },
-   {
-    "date": null,
-    "desc": "GASTO SEM DESCRIÇÃO",
-    "amount": 48775.0
    }
   ],
-  "total": 97550.0
+  "total": 48775.0
  },
  {
+  "group": "Em estoque",
   "sheet": "HILUX 2011 PFD-1E10 USO MILTON",
   "plate": "PFD1E10",
   "rows": [
@@ -175,6 +166,7 @@
   "total": 9424.61
  },
  {
+  "group": "Em estoque",
   "sheet": "320I BMW 2011 NUM-0B00 PARADO",
   "plate": "NUM0B00",
   "rows": [
@@ -247,6 +239,7 @@
   "total": 11370.0
  },
  {
+  "group": "Em estoque",
   "sheet": "POLO TRACK 2025 SUH-1A25",
   "plate": "SUH1A25",
   "rows": [
@@ -284,6 +277,7 @@
   "total": 1188.69
  },
  {
+  "group": "Em estoque",
   "sheet": "C3 LIVE 2024 RVK-1J90",
   "plate": "RVK1J90",
   "rows": [
@@ -331,6 +325,7 @@
   "total": 1280.71
  },
  {
+  "group": "Em estoque",
   "sheet": "MOBI 2024 SIJ-5C84",
   "plate": "SIJ5C84",
   "rows": [
@@ -373,6 +368,7 @@
   "total": 4604.17
  },
  {
+  "group": "Em estoque",
   "sheet": "POLO 2012 OCF-5804",
   "plate": "OCF5804",
   "rows": [
@@ -385,6 +381,7 @@
   "total": 34.95
  },
  {
+  "group": "Em estoque",
   "sheet": "ARGO 2025 TDO-1I66",
   "plate": "TDO1I66",
   "rows": [
@@ -417,6 +414,7 @@
   "total": 1527.59
  },
  {
+  "group": "Em estoque",
   "sheet": "RENEGADE 2018 PZK7H01",
   "plate": "PZK7H01",
   "rows": [
@@ -429,6 +427,7 @@
   "total": 500.0
  },
  {
+  "group": "Em estoque",
   "sheet": "COMPASS LIMITED 2023 SAT-1J56",
   "plate": "SAT1J56",
   "rows": [
@@ -441,6 +440,7 @@
   "total": 30.0
  },
  {
+  "group": "Em estoque",
   "sheet": "SAVEIRO 2009 1.6 EIB-5A21",
   "plate": "EIB5A21",
   "rows": [
@@ -613,6 +613,7 @@
   "total": 4386.1
  },
  {
+  "group": "Em estoque",
   "sheet": "COMPASS LONG 2017 QGZ-7H75",
   "plate": "QGZ7H75",
   "rows": [
@@ -625,6 +626,7 @@
   "total": 699.0
  },
  {
+  "group": "Em estoque",
   "sheet": "FORD KA SE 2015  PMD-4869",
   "plate": "PMD4869",
   "rows": [
@@ -762,6 +764,7 @@
   "total": 8108.5
  },
  {
+  "group": "Em estoque",
   "sheet": "ECOSPORT QFJ-0I49",
   "plate": "QFJ0I49",
   "rows": [
@@ -894,6 +897,7 @@
   "total": 18140.02
  },
  {
+  "group": "Em estoque",
   "sheet": "SANDERO NOH-8D85",
   "plate": "NOH8D85",
   "rows": [
@@ -1021,6 +1025,7 @@
   "total": 18258.66
  },
  {
+  "group": "Em estoque",
   "sheet": "UP MOVE 2017 PNS-4826",
   "plate": "PNS4826",
   "rows": [
@@ -1103,6 +1108,7 @@
   "total": 4603.22
  },
  {
+  "group": "Em estoque",
   "sheet": "PRISMA 2012 OCS-4926",
   "plate": "OCS4926",
   "rows": [
@@ -1150,6 +1156,7 @@
   "total": 2551.0
  },
  {
+  "group": "Em estoque",
   "sheet": "ARGO 2022 RTG3E10",
   "plate": "RTG3E10",
   "rows": [
@@ -1222,6 +1229,7 @@
   "total": 5491.02
  },
  {
+  "group": "Em estoque",
   "sheet": "ETIOS 2013 OSV5G33",
   "plate": "OSV5G33",
   "rows": [
@@ -1279,6 +1287,7 @@
   "total": 3432.58
  },
  {
+  "group": "Em estoque",
   "sheet": "KA POM-8G62",
   "plate": "POM8G62",
   "rows": [
@@ -1291,6 +1300,7 @@
   "total": 100.0
  },
  {
+  "group": "Em estoque",
   "sheet": "HB20S 2015 PMA-0D45",
   "plate": "PMA0D45",
   "rows": [
@@ -1403,18 +1413,7 @@
   "total": 11436.77
  },
  {
-  "sheet": "--_------ -",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "NOVEMBRO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Novembro 2026",
   "sheet": "CROSSFOX 2013 OSB-7392",
   "plate": "OSB7392",
   "rows": [
@@ -1502,6 +1501,7 @@
   "total": 3755.48
  },
  {
+  "group": "Novembro 2026",
   "sheet": "HB20 AUT 2024 SIW-8C21",
   "plate": "SIW8C21",
   "rows": [
@@ -1549,6 +1549,7 @@
   "total": 1972.59
  },
  {
+  "group": "Novembro 2026",
   "sheet": "GOL 2011 NQW-6A15",
   "plate": "NQW6A15",
   "rows": [
@@ -1721,18 +1722,7 @@
   "total": 9563.36
  },
  {
-  "sheet": "--_------ - __",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "OUTUBRO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Outubro 2026",
   "sheet": "FORD KA 2021 OSV-0A33",
   "plate": "OSV0A33",
   "rows": [
@@ -1780,6 +1770,7 @@
   "total": 2033.09
  },
  {
+  "group": "Outubro 2026",
   "sheet": "C3 2013 OKR-1A90",
   "plate": "OKR1A90",
   "rows": [
@@ -1862,6 +1853,7 @@
   "total": 5934.09
  },
  {
+  "group": "Outubro 2026",
   "sheet": "COBALT LTZ 2019 POI-5F07",
   "plate": "POI5F07",
   "rows": [
@@ -1969,6 +1961,7 @@
   "total": 8940.18
  },
  {
+  "group": "Outubro 2026",
   "sheet": "HB20 SENSE 2021 PMP-2C77",
   "plate": "PMP2C77",
   "rows": [
@@ -1981,6 +1974,7 @@
   "total": 500.0
  },
  {
+  "group": "Outubro 2026",
   "sheet": "COROLLA NQP-4H00",
   "plate": "NQP4H00",
   "rows": [
@@ -2148,6 +2142,7 @@
   "total": 21858.68
  },
  {
+  "group": "Outubro 2026",
   "sheet": "TRACKER LT 2025 TCJ-8E47",
   "plate": "TCJ8E47",
   "rows": [
@@ -2180,18 +2175,7 @@
   "total": 1874.95
  },
  {
-  "sheet": "--_------",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "SETEMBRO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Setembro 2026",
   "sheet": "CELTA HIX-4629",
   "plate": "HIX4629",
   "rows": [
@@ -2339,6 +2323,7 @@
   "total": 5877.83
  },
  {
+  "group": "Setembro 2026",
   "sheet": "FOX 2013 ETC-7I40",
   "plate": "ETC7I40",
   "rows": [
@@ -2381,6 +2366,7 @@
   "total": 4384.11
  },
  {
+  "group": "Setembro 2026",
   "sheet": "CITY EX 2022 RIJ-8I91",
   "plate": "RIJ8I91",
   "rows": [
@@ -2533,24 +2519,14 @@
   "total": 14854.33
  },
  {
+  "group": "Setembro 2026",
   "sheet": "COMMANDER 2026 TIN-7C73",
   "plate": "TIN7C73",
   "rows": [],
   "total": 0
  },
  {
-  "sheet": "--------",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "AGOSTO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Agosto 2026",
   "sheet": "POLO TRACK 2025 TCV-4H78",
   "plate": "TCV4H78",
   "rows": [
@@ -2608,6 +2584,7 @@
   "total": 2397.8
  },
  {
+  "group": "Agosto 2026",
   "sheet": "COMPASS 2021 RID-2A01",
   "plate": "RID2A01",
   "rows": [
@@ -2625,6 +2602,7 @@
   "total": 3336.0
  },
  {
+  "group": "Agosto 2026",
   "sheet": "FOX 1.6 GII 2014 OSH0357",
   "plate": "OSH0357",
   "rows": [
@@ -2642,18 +2620,7 @@
   "total": 418.9
  },
  {
-  "sheet": "-------",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "JULHO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Julho 2026",
   "sheet": "SANDERO 2013 OST-4D63",
   "plate": "OST4D63",
   "rows": [
@@ -2681,6 +2648,7 @@
   "total": 1851.2
  },
  {
+  "group": "Julho 2026",
   "sheet": "COROLLA GLI 2018 PNT5J28",
   "plate": "PNT5J28",
   "rows": [
@@ -2723,6 +2691,7 @@
   "total": 3889.38
  },
  {
+  "group": "Julho 2026",
   "sheet": "ARGO 2022 RTG-3E10",
   "plate": "RTG3E10",
   "rows": [
@@ -2780,6 +2749,7 @@
   "total": 10539.09
  },
  {
+  "group": "Julho 2026",
   "sheet": "GOL 2018 PNH-8305.",
   "plate": "PNH8305",
   "rows": [
@@ -2817,6 +2787,7 @@
   "total": 3578.81
  },
  {
+  "group": "Julho 2026",
   "sheet": "FORD KA 2016 PWZ-7G65",
   "plate": "PWZ7G65",
   "rows": [
@@ -2954,12 +2925,14 @@
   "total": 11754.92
  },
  {
+  "group": "Julho 2026",
   "sheet": "VOYAGE 1.6 2022 RTH-0J79",
   "plate": "RTH0J79",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Julho 2026",
   "sheet": "COROLLA NQL-4G12",
   "plate": "NQL4G12",
   "rows": [
@@ -2997,6 +2970,7 @@
   "total": 6464.87
  },
  {
+  "group": "Julho 2026",
   "sheet": "ETIOS 2013 OSV-5G33",
   "plate": "OSV5G33",
   "rows": [
@@ -3049,18 +3023,7 @@
   "total": 4280.79
  },
  {
-  "sheet": "--------  -",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "JUNHO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Junho 2026",
   "sheet": "HB20 COMFORT PLUS 2024 TAT-6D65",
   "plate": "TAT6D65",
   "rows": [
@@ -3098,6 +3061,7 @@
   "total": 1896.69
  },
  {
+  "group": "Junho 2026",
   "sheet": "PUNTO 2015 OIA-9120",
   "plate": "OIA9120",
   "rows": [
@@ -3215,6 +3179,7 @@
   "total": 7566.58
  },
  {
+  "group": "Junho 2026",
   "sheet": "ONIX 2019 PDT-8535",
   "plate": "PDT8535",
   "rows": [
@@ -3287,6 +3252,7 @@
   "total": 5565.13
  },
  {
+  "group": "Junho 2026",
   "sheet": "KWID ZEN 2024 SHR-1F25",
   "plate": "SHR1F25",
   "rows": [
@@ -3409,6 +3375,7 @@
   "total": 5109.34
  },
  {
+  "group": "Junho 2026",
   "sheet": "HB20 2020 COMFORT POT-1J34",
   "plate": "POT1J34",
   "rows": [
@@ -3491,12 +3458,14 @@
   "total": 7510.11
  },
  {
+  "group": "Junho 2026",
   "sheet": "PALIO FIRE 2016 PNL-9C76",
   "plate": "PNL9C76",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Junho 2026",
   "sheet": "UNO 2021 RNT-7C13",
   "plate": "RNT7C13",
   "rows": [
@@ -3529,6 +3498,7 @@
   "total": 4504.87
  },
  {
+  "group": "Junho 2026",
   "sheet": "FORD KA 2019 POK-6C43",
   "plate": "POK6C43",
   "rows": [
@@ -3581,6 +3551,7 @@
   "total": 3337.0
  },
  {
+  "group": "Junho 2026",
   "sheet": "I30 2011 NQF-0A22",
   "plate": "NQF0A22",
   "rows": [
@@ -3593,18 +3564,7 @@
   "total": 500.0
  },
  {
-  "sheet": "--------",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "MAIO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Maio 2026",
   "sheet": "CORSA WIND 1998 HVH-3A47",
   "plate": "HVH3A47",
   "rows": [
@@ -3622,6 +3582,7 @@
   "total": 898.6
  },
  {
+  "group": "Maio 2026",
   "sheet": "CRONOS DRIVE 2025 TCY-6E34",
   "plate": "TCY6E34",
   "rows": [
@@ -3654,18 +3615,7 @@
   "total": 1095.39
  },
  {
-  "sheet": "----------",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "ABRIL 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Abril 2026",
   "sheet": "HB20 2015 ORP-7480",
   "plate": "ORP7480",
   "rows": [
@@ -3838,6 +3788,7 @@
   "total": 20438.31
  },
  {
+  "group": "Abril 2026",
   "sheet": "ECOSPORT 2015 PML-5666",
   "plate": "PML5666",
   "rows": [
@@ -3905,6 +3856,7 @@
   "total": 3774.82
  },
  {
+  "group": "Abril 2026",
   "sheet": "GOL 2013 OIF-0E59",
   "plate": "OIF0E59",
   "rows": [
@@ -3917,6 +3869,7 @@
   "total": 500.0
  },
  {
+  "group": "Abril 2026",
   "sheet": "VOYAGE OCE-1B58",
   "plate": "OCE1B58",
   "rows": [
@@ -4044,6 +3997,7 @@
   "total": 9517.85
  },
  {
+  "group": "Abril 2026",
   "sheet": "COROLLA 2014 OSN-9F86",
   "plate": "OSN9F86",
   "rows": [
@@ -4121,6 +4075,7 @@
   "total": 6419.19
  },
  {
+  "group": "Abril 2026",
   "sheet": "ONIX 2023 SBC-2G96",
   "plate": "SBC2G96",
   "rows": [
@@ -4138,18 +4093,7 @@
   "total": 3084.8
  },
  {
-  "sheet": "-------------------------------",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "MARÇO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Março 2026",
   "sheet": "VOYAGE OCJ-1A27",
   "plate": "OCJ1A27",
   "rows": [
@@ -4232,12 +4176,14 @@
   "total": 3434.72
  },
  {
+  "group": "Março 2026",
   "sheet": "ARGO DRIVE 2020 QSK-3I17",
   "plate": "QSK3I17",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Março 2026",
   "sheet": "I30 2012 OCB-9G45",
   "plate": "OCB9G45",
   "rows": [
@@ -4285,6 +4231,7 @@
   "total": 4939.33
  },
  {
+  "group": "Março 2026",
   "sheet": "ONIX LT2 2024 SYR-3F31",
   "plate": "SYR3F31",
   "rows": [
@@ -4332,6 +4279,7 @@
   "total": 4357.29
  },
  {
+  "group": "Março 2026",
   "sheet": "VIRTUS HL 2019  POX-7H39",
   "plate": "POX7H39",
   "rows": [
@@ -4354,6 +4302,7 @@
   "total": 2500.92
  },
  {
+  "group": "Março 2026",
   "sheet": "UNO VIVACE 2014 ORO-2F16",
   "plate": "ORO2F16",
   "rows": [
@@ -4406,6 +4355,7 @@
   "total": 5900.0
  },
  {
+  "group": "Março 2026",
   "sheet": "MOBI LIKE 2023 SHG-3G28",
   "plate": "SHG3G28",
   "rows": [
@@ -4468,6 +4418,7 @@
   "total": 8550.93
  },
  {
+  "group": "Março 2026",
   "sheet": "HB20 2025 TCK-5E94",
   "plate": "TCK5E94",
   "rows": [
@@ -4500,6 +4451,7 @@
   "total": 1303.26
  },
  {
+  "group": "Março 2026",
   "sheet": "HB20 COMF 2015 PMN-2B56",
   "plate": "PMN2B56",
   "rows": [
@@ -4567,18 +4519,14 @@
   "total": 6736.63
  },
  {
+  "group": "Março 2026",
   "sheet": "ONIX LTZ 2023 SBC-2G96",
   "plate": "SBC2G96",
   "rows": [],
   "total": 0
  },
  {
-  "sheet": "--------------------------",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Março 2026",
   "sheet": "HB20 2020 POT-1J34 ALUGADO",
   "plate": "POT1J34",
   "rows": [
@@ -4601,12 +4549,7 @@
   "total": 1242.0
  },
  {
-  "sheet": "VENDIDOS 2022",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Vendidos 2022",
   "sheet": "COROLLA ALTIS 2016 (PNA2B11)",
   "plate": "PNA2B11",
   "rows": [
@@ -4634,12 +4577,7 @@
   "total": 572.25
  },
  {
-  "sheet": "JUNHO 2022",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Junho 2022",
   "sheet": "PEUGEOT 207, 2010 (NRA0332)",
   "plate": "NRA0332",
   "rows": [
@@ -4652,6 +4590,7 @@
   "total": 3448.27
  },
  {
+  "group": "Junho 2022",
   "sheet": "PALIO FIRE 11-2012 (OIE4H21)",
   "plate": "OIE4H21",
   "rows": [
@@ -4689,6 +4628,7 @@
   "total": 1345.64
  },
  {
+  "group": "Junho 2022",
   "sheet": "MONTANA 12-2013 (OTM8424)",
   "plate": "OTM8424",
   "rows": [
@@ -4701,6 +4641,7 @@
   "total": 350.0
  },
  {
+  "group": "Junho 2022",
   "sheet": "GOL CITY 14-2015 (OXF5252)",
   "plate": "OXF5252",
   "rows": [
@@ -4743,24 +4684,21 @@
   "total": 3251.79
  },
  {
+  "group": "Junho 2022",
   "sheet": "FOX TREND 2011 (NUQ8779)",
   "plate": "NUQ8779",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Junho 2022",
   "sheet": "UNO MILLE - 2003 (HYB7061)",
   "plate": "HYB7061",
   "rows": [],
   "total": 0
  },
  {
-  "sheet": "JULHO 2022",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Julho 2022",
   "sheet": "CELTA LT 11-2012 (OCE3598)",
   "plate": "OCE3598",
   "rows": [
@@ -4833,6 +4771,7 @@
   "total": 2121.28
  },
  {
+  "group": "Julho 2022",
   "sheet": "PUNTO ATTRACTIVE 11-2012",
   "plate": null,
   "rows": [
@@ -4870,6 +4809,7 @@
   "total": 2913.04
  },
  {
+  "group": "Julho 2022",
   "sheet": "GOL G4 2007- 2008 (HYI6365)",
   "plate": "HYI6365",
   "rows": [
@@ -4887,6 +4827,7 @@
   "total": 330.0
  },
  {
+  "group": "Julho 2022",
   "sheet": "PALIO FIRE 11-2012 (OIG4332)",
   "plate": "OIG4332",
   "rows": [
@@ -4919,6 +4860,7 @@
   "total": 1604.92
  },
  {
+  "group": "Julho 2022",
   "sheet": "HB20S 13-2014 (ORU8B16)",
   "plate": "ORU8B16",
   "rows": [
@@ -4951,6 +4893,7 @@
   "total": 1340.0
  },
  {
+  "group": "Julho 2022",
   "sheet": "NOVO VOYAGE 2013",
   "plate": null,
   "rows": [
@@ -4988,12 +4931,7 @@
   "total": 1863.0
  },
  {
-  "sheet": "AGOSTO 2022",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Agosto 2022",
   "sheet": "CLASSIC LT 2010 (NUP9131)",
   "plate": "NUP9131",
   "rows": [
@@ -5066,6 +5004,7 @@
   "total": 3298.43
  },
  {
+  "group": "Agosto 2022",
   "sheet": "UNO VIVACE 14-2015 (PUT8D17)",
   "plate": "PUT8D17",
   "rows": [
@@ -5113,6 +5052,7 @@
   "total": 3747.86
  },
  {
+  "group": "Agosto 2022",
   "sheet": "SIENA ELX 2010 (NUW1722)",
   "plate": "NUW1722",
   "rows": [
@@ -5160,6 +5100,7 @@
   "total": 5449.55
  },
  {
+  "group": "Agosto 2022",
   "sheet": "FOX CITY 08-2009 (HWK1414)",
   "plate": "HWK1414",
   "rows": [
@@ -5207,6 +5148,7 @@
   "total": 826.0
  },
  {
+  "group": "Agosto 2022",
   "sheet": "PRISMA LT 2014 (OHZ1720)",
   "plate": "OHZ1720",
   "rows": [
@@ -5319,6 +5261,7 @@
   "total": 8512.45
  },
  {
+  "group": "Agosto 2022",
   "sheet": "CELTA LIFE 07-2008 (HGG6207)",
   "plate": "HGG6207",
   "rows": [
@@ -5346,12 +5289,14 @@
   "total": 305.0
  },
  {
+  "group": "Agosto 2022",
   "sheet": "FORD KA SE 2019 (QQG7390)",
   "plate": "QQG7390",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Agosto 2022",
   "sheet": "PALIO FIRE 11-2012 (OCD5649)",
   "plate": "OCD5649",
   "rows": [
@@ -5374,12 +5319,7 @@
   "total": 477.0
  },
  {
-  "sheet": "SETEMBRO 2022",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Setembro 2022",
   "sheet": "CLASSIC LS 11-12 (NXH5425)",
   "plate": "NXH5425",
   "rows": [
@@ -5437,6 +5377,7 @@
   "total": 1632.22
  },
  {
+  "group": "Setembro 2022",
   "sheet": "ONIX LTZ 2014 (ORU2638)",
   "plate": "ORU2638",
   "rows": [
@@ -5469,6 +5410,7 @@
   "total": 1770.0
  },
  {
+  "group": "Setembro 2022",
   "sheet": "CLASSIC LS 11-12 (OCF5D97) PRAT",
   "plate": "OCF5D97",
   "rows": [
@@ -5511,6 +5453,7 @@
   "total": 2523.2
  },
  {
+  "group": "Setembro 2022",
   "sheet": "HB20 COMFORT 14-15 (PMS6020)",
   "plate": "PMS6020",
   "rows": [
@@ -5553,12 +5496,7 @@
   "total": 2467.04
  },
  {
-  "sheet": "OUTUBRO 2022",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Outubro 2022",
   "sheet": "GOL G5 2008-2009 (NHO3182)",
   "plate": "NHO3182",
   "rows": [
@@ -5666,6 +5604,7 @@
   "total": 7615.55
  },
  {
+  "group": "Outubro 2022",
   "sheet": "CLASSIC LS 2011 (NUM7130) PRATA",
   "plate": "NUM7130",
   "rows": [
@@ -5753,12 +5692,7 @@
   "total": 1976.91
  },
  {
-  "sheet": "NOVEMBRO 2022",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Novembro 2022",
   "sheet": "PUNTO ATTRACTIVE 11.12 (OCL224)",
   "plate": null,
   "rows": [
@@ -5776,6 +5710,7 @@
   "total": 40.0
  },
  {
+  "group": "Novembro 2022",
   "sheet": "NOVO VOYAGE 2013 (OSF3G91)",
   "plate": "OSF3G91",
   "rows": [
@@ -5823,6 +5758,7 @@
   "total": 3075.0
  },
  {
+  "group": "Novembro 2022",
   "sheet": "ONIX 2017 VERMELHO PNE-3021",
   "plate": "PNE3021",
   "rows": [
@@ -5860,6 +5796,7 @@
   "total": 336.72
  },
  {
+  "group": "Novembro 2022",
   "sheet": "PALIO 2007 AZUL DYC-2650",
   "plate": "DYC2650",
   "rows": [
@@ -5927,6 +5864,7 @@
   "total": 2416.42
  },
  {
+  "group": "Novembro 2022",
   "sheet": "FOX 2011 (NSZ4668)",
   "plate": "NSZ4668",
   "rows": [
@@ -5994,12 +5932,7 @@
   "total": 1665.25
  },
  {
-  "sheet": "DEZEMBRO 2022",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Dezembro 2022",
   "sheet": "PALIO 2015 BRANCO (PMW6726)",
   "plate": "PMW6726",
   "rows": [
@@ -6082,6 +6015,7 @@
   "total": 4649.79
  },
  {
+  "group": "Dezembro 2022",
   "sheet": "NOVO VOYAGE 2013 PRETO(OIO6H19)",
   "plate": "OIO6H19",
   "rows": [
@@ -6094,6 +6028,7 @@
   "total": 100.0
  },
  {
+  "group": "Dezembro 2022",
   "sheet": "UNO ATTRACTIVE PCB2872",
   "plate": "PCB2872",
   "rows": [
@@ -6201,6 +6136,7 @@
   "total": 5085.93
  },
  {
+  "group": "Dezembro 2022",
   "sheet": "PALIO ATTRACTIVE PMO-5365",
   "plate": "PMO5365",
   "rows": [
@@ -6243,6 +6179,7 @@
   "total": 1097.0
  },
  {
+  "group": "Dezembro 2022",
   "sheet": "HB20 S 2016-2017 POJ-8710",
   "plate": "POJ8710",
   "rows": [
@@ -6260,6 +6197,7 @@
   "total": 790.42
  },
  {
+  "group": "Dezembro 2022",
   "sheet": "PRISMA LT 2016 PMU-6581",
   "plate": "PMU6581",
   "rows": [
@@ -6302,6 +6240,7 @@
   "total": 1557.0
  },
  {
+  "group": "Dezembro 2022",
   "sheet": "SIENA EL 2014 (OJN3297)",
   "plate": "OJN3297",
   "rows": [
@@ -6444,6 +6383,7 @@
   "total": 7676.0
  },
  {
+  "group": "Dezembro 2022",
   "sheet": "HB20S 2015 PMQ-1254",
   "plate": "PMQ1254",
   "rows": [
@@ -6486,18 +6426,7 @@
   "total": 2650.0
  },
  {
-  "sheet": "VENDIDOS 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "JANEIRO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Janeiro 2023",
   "sheet": "ONIX LT 2014 (ORR7468)",
   "plate": "ORR7468",
   "rows": [
@@ -6550,6 +6479,7 @@
   "total": 1994.23
  },
  {
+  "group": "Janeiro 2023",
   "sheet": "PALIO FIRE 2015 PMW-6726",
   "plate": "PMW6726",
   "rows": [
@@ -6562,6 +6492,7 @@
   "total": 30.0
  },
  {
+  "group": "Janeiro 2023",
   "sheet": "MOBI LIKE 2020 QUA-7G99",
   "plate": "QUA7G99",
   "rows": [
@@ -6584,6 +6515,7 @@
   "total": 2176.0
  },
  {
+  "group": "Janeiro 2023",
   "sheet": "CLIO EXP 2014 ORN-5496",
   "plate": "ORN5496",
   "rows": [
@@ -6621,6 +6553,7 @@
   "total": 615.06
  },
  {
+  "group": "Janeiro 2023",
   "sheet": "FORD KA SE 2020 QUN-9G92",
   "plate": "QUN9G92",
   "rows": [
@@ -6633,6 +6566,7 @@
   "total": 20.0
  },
  {
+  "group": "Janeiro 2023",
   "sheet": "UNO VIVACE 2014 OPZ-0435",
   "plate": "OPZ0435",
   "rows": [
@@ -6685,6 +6619,7 @@
   "total": 3461.29
  },
  {
+  "group": "Janeiro 2023",
   "sheet": "GOL 2016 PNA-7298",
   "plate": "PNA7298",
   "rows": [
@@ -6772,12 +6707,7 @@
   "total": 5177.99
  },
  {
-  "sheet": "FEVEREIRO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Fevereiro 2023",
   "sheet": "HB20 ORP-7480",
   "plate": "ORP7480",
   "rows": [
@@ -6800,6 +6730,7 @@
   "total": 343.0
  },
  {
+  "group": "Fevereiro 2023",
   "sheet": "PRISMA JOY 2017 PCI-2E84",
   "plate": "PCI2E84",
   "rows": [
@@ -6852,6 +6783,7 @@
   "total": 4620.83
  },
  {
+  "group": "Fevereiro 2023",
   "sheet": "CELTA LT 2012 NNR-6533",
   "plate": "NNR6533",
   "rows": [
@@ -6889,12 +6821,14 @@
   "total": 2200.38
  },
  {
+  "group": "Fevereiro 2023",
   "sheet": "GOL 2009 HYQ-8I67",
   "plate": "HYQ8I67",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Fevereiro 2023",
   "sheet": "GOL 2008 HYI6D65",
   "plate": "HYI6D65",
   "rows": [
@@ -6962,6 +6896,7 @@
   "total": 1678.53
  },
  {
+  "group": "Fevereiro 2023",
   "sheet": "SIENA 2010 NQQ-6139",
   "plate": "NQQ6139",
   "rows": [
@@ -6974,6 +6909,7 @@
   "total": 25.0
  },
  {
+  "group": "Fevereiro 2023",
   "sheet": "SIENA ELX NQW-1I62",
   "plate": "NQW1I62",
   "rows": [
@@ -6991,18 +6927,14 @@
   "total": 739.64
  },
  {
+  "group": "Fevereiro 2023",
   "sheet": "CLASSIC LIFE 2008 HXR-8036",
   "plate": "HXR8036",
   "rows": [],
   "total": 0
  },
  {
-  "sheet": "MARÇO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Março 2023",
   "sheet": "UNO VIVACE 2013 (OHZ-1J95)",
   "plate": "OHZ1J95",
   "rows": [
@@ -7045,6 +6977,7 @@
   "total": 1040.55
  },
  {
+  "group": "Março 2023",
   "sheet": "ONIX LT 2016 (PMF-0J03)",
   "plate": "PMF0J03",
   "rows": [
@@ -7082,6 +7015,7 @@
   "total": 2631.4
  },
  {
+  "group": "Março 2023",
   "sheet": "HB20S 2014 FQL-8293",
   "plate": "FQL8293",
   "rows": [
@@ -7104,12 +7038,7 @@
   "total": 335.08
  },
  {
-  "sheet": "ABRIL 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Abril 2023",
   "sheet": "COROLLA ALTIS PNA-2B11",
   "plate": "PNA2B11",
   "rows": [
@@ -7122,6 +7051,7 @@
   "total": 1560.78
  },
  {
+  "group": "Abril 2023",
   "sheet": "PALIO FIRE E. 2013 FAX-3I60",
   "plate": "FAX3I60",
   "rows": [
@@ -7164,6 +7094,7 @@
   "total": 3427.28
  },
  {
+  "group": "Abril 2023",
   "sheet": "PUNTO ATTRACTIVE 2015 PMH-6587",
   "plate": "PMH6587",
   "rows": [
@@ -7186,6 +7117,7 @@
   "total": 790.88
  },
  {
+  "group": "Abril 2023",
   "sheet": "ONIX LT2 2021 RIC-7I41",
   "plate": "RIC7I41",
   "rows": [
@@ -7233,12 +7165,7 @@
   "total": 4831.99
  },
  {
-  "sheet": "MAIO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Maio 2023",
   "sheet": "ARGO 1.0 2019 PMF-4C21",
   "plate": "PMF4C21",
   "rows": [
@@ -7256,6 +7183,7 @@
   "total": 382.38
  },
  {
+  "group": "Maio 2023",
   "sheet": "FORD KA SE 2019 QPK-7J99",
   "plate": "QPK7J99",
   "rows": [
@@ -7303,6 +7231,7 @@
   "total": 9704.39
  },
  {
+  "group": "Maio 2023",
   "sheet": "GOL 2020 PNJ-0754",
   "plate": "PNJ0754",
   "rows": [
@@ -7335,12 +7264,7 @@
   "total": 595.57
  },
  {
-  "sheet": "JUNHO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Junho 2023",
   "sheet": "GOL 2021 POI-4B53",
   "plate": "POI4B53",
   "rows": [
@@ -7363,6 +7287,7 @@
   "total": 813.07
  },
  {
+  "group": "Junho 2023",
   "sheet": "PUNTO ATTRACTIVE 2012 OCL-2C49",
   "plate": "OCL2C49",
   "rows": [
@@ -7395,12 +7320,7 @@
   "total": 871.91
  },
  {
-  "sheet": "JULHO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Julho 2023",
   "sheet": "HB20S COMFORT 2015 PMQ-1254",
   "plate": "PMQ1254",
   "rows": [
@@ -7483,6 +7403,7 @@
   "total": 4318.81
  },
  {
+  "group": "Julho 2023",
   "sheet": "TOYOTA ETIOS",
   "plate": null,
   "rows": [
@@ -7500,6 +7421,7 @@
   "total": 600.0
  },
  {
+  "group": "Julho 2023",
   "sheet": "HB20 COMFORT 2015 FFC-1I47",
   "plate": "FFC1I47",
   "rows": [
@@ -7567,6 +7489,7 @@
   "total": 3063.59
  },
  {
+  "group": "Julho 2023",
   "sheet": "ONIX JOY 2018 (PON-1D46)",
   "plate": "PON1D46",
   "rows": [
@@ -7619,12 +7542,7 @@
   "total": 2766.15
  },
  {
-  "sheet": "AGOSTO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Agosto 2023",
   "sheet": "FORD KA SE QUN-9G92",
   "plate": "QUN9G92",
   "rows": [
@@ -7637,12 +7555,14 @@
   "total": 750.0
  },
  {
+  "group": "Agosto 2023",
   "sheet": "POLO 2007 HYS-1403",
   "plate": "HYS1403",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Agosto 2023",
   "sheet": "PRISMA LTZ 2014 OSJ-5H95",
   "plate": "OSJ5H95",
   "rows": [
@@ -7710,12 +7630,7 @@
   "total": 3007.81
  },
  {
-  "sheet": "SETEMBRO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Setembro 2023",
   "sheet": "MOBI LIKE 2021 PMT-5D35",
   "plate": "PMT5D35",
   "rows": [
@@ -7743,6 +7658,7 @@
   "total": 1204.5
  },
  {
+  "group": "Setembro 2023",
   "sheet": "MOBI 2021 RMN-8F84",
   "plate": "RMN8F84",
   "rows": [
@@ -7795,6 +7711,7 @@
   "total": 2322.41
  },
  {
+  "group": "Setembro 2023",
   "sheet": "HB20S 2024 SAX-9E38",
   "plate": "SAX9E38",
   "rows": [
@@ -7822,6 +7739,7 @@
   "total": 1604.83
  },
  {
+  "group": "Setembro 2023",
   "sheet": "PALIO FIRE 2013 FAX-3I60",
   "plate": "FAX3I60",
   "rows": [
@@ -7839,6 +7757,7 @@
   "total": 570.0
  },
  {
+  "group": "Setembro 2023",
   "sheet": "ONIX LT 2019 PNZ-3C39",
   "plate": "PNZ3C39",
   "rows": [
@@ -7871,6 +7790,7 @@
   "total": 801.55
  },
  {
+  "group": "Setembro 2023",
   "sheet": "FORD KA QPK-7J99",
   "plate": "QPK7J99",
   "rows": [
@@ -7893,6 +7813,7 @@
   "total": 1390.0
  },
  {
+  "group": "Setembro 2023",
   "sheet": "MOBI LIKE RMY-7E78",
   "plate": "RMY7E78",
   "rows": [
@@ -7940,12 +7861,7 @@
   "total": 3669.9
  },
  {
-  "sheet": "OUTUBRO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Outubro 2023",
   "sheet": "HB20 AUT 2017 PNO-6E44",
   "plate": "PNO6E44",
   "rows": [
@@ -7968,6 +7884,7 @@
   "total": 700.0
  },
  {
+  "group": "Outubro 2023",
   "sheet": "COBALT LTZ 2014 ORR-0078",
   "plate": "ORR0078",
   "rows": [
@@ -8025,6 +7942,7 @@
   "total": 1647.82
  },
  {
+  "group": "Outubro 2023",
   "sheet": "PUNTO ATTRAC. 2012 OCL-2C49",
   "plate": "OCL2C49",
   "rows": [
@@ -8102,6 +8020,7 @@
   "total": 3136.53
  },
  {
+  "group": "Outubro 2023",
   "sheet": "ONIX ACT 2019 PNL-4345",
   "plate": "PNL4345",
   "rows": [
@@ -8164,6 +8083,7 @@
   "total": 6184.3
  },
  {
+  "group": "Outubro 2023",
   "sheet": "PALIO 2008 HYS-3534",
   "plate": "HYS3534",
   "rows": [
@@ -8221,6 +8141,7 @@
   "total": 1930.61
  },
  {
+  "group": "Outubro 2023",
   "sheet": "UNO VIVACE 2013 PNL-0A55",
   "plate": "PNL0A55",
   "rows": [
@@ -8243,6 +8164,7 @@
   "total": 997.29
  },
  {
+  "group": "Outubro 2023",
   "sheet": "ECOSPORT XLS 2007 HYN-0234",
   "plate": "HYN0234",
   "rows": [
@@ -8255,12 +8177,7 @@
   "total": 27.8
  },
  {
-  "sheet": "NOVEMBRO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Novembro 2023",
   "sheet": "FORD KA SE  2017 PMJ-2B61",
   "plate": "PMJ2B61",
   "rows": [
@@ -8273,6 +8190,7 @@
   "total": 350.0
  },
  {
+  "group": "Novembro 2023",
   "sheet": "ONIX LT 2017 PMH-7113",
   "plate": "PMH7113",
   "rows": [
@@ -8285,6 +8203,7 @@
   "total": 520.0
  },
  {
+  "group": "Novembro 2023",
   "sheet": "HB20S COMFORT 2017 POJ-8H10",
   "plate": "POJ8H10",
   "rows": [
@@ -8332,6 +8251,7 @@
   "total": 2630.17
  },
  {
+  "group": "Novembro 2023",
   "sheet": "PALIO ATTRACTIVE OSG-5686",
   "plate": "OSG5686",
   "rows": [
@@ -8399,6 +8319,7 @@
   "total": 5170.79
  },
  {
+  "group": "Novembro 2023",
   "sheet": "HILUX 2013 ORU-7A00",
   "plate": "ORU7A00",
   "rows": [
@@ -8456,12 +8377,7 @@
   "total": 9878.0
  },
  {
-  "sheet": "DEZEMBRO 2023",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Dezembro 2023",
   "sheet": "ARGO DRIVE 2021 RFQ-0F31",
   "plate": "RFQ0F31",
   "rows": [
@@ -8484,6 +8400,7 @@
   "total": 1117.41
  },
  {
+  "group": "Dezembro 2023",
   "sheet": "I 30 2010 NMV-2I28",
   "plate": "NMV2I28",
   "rows": [
@@ -8501,6 +8418,7 @@
   "total": 400.0
  },
  {
+  "group": "Dezembro 2023",
   "sheet": "UP TAKE OIP-9B70",
   "plate": "OIP9B70",
   "rows": [
@@ -8528,6 +8446,7 @@
   "total": 1019.61
  },
  {
+  "group": "Dezembro 2023",
   "sheet": "SANDERO PRI 2012 OIJ-5565",
   "plate": "OIJ5565",
   "rows": [
@@ -8575,6 +8494,7 @@
   "total": 2201.13
  },
  {
+  "group": "Dezembro 2023",
   "sheet": "PALIO OSG-5686",
   "plate": "OSG5686",
   "rows": [
@@ -8597,18 +8517,7 @@
   "total": 272.36
  },
  {
-  "sheet": "VENDIDOS 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "JANEIRO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Janeiro 2024",
   "sheet": "VOYAGE 2015 OIB-7090",
   "plate": "OIB7090",
   "rows": [
@@ -8641,6 +8550,7 @@
   "total": 1760.0
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "VOYAGE 1.0 2013 OSL-1131",
   "plate": "OSL1131",
   "rows": [
@@ -8668,6 +8578,7 @@
   "total": 1280.0
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "UNO ATTRACTIVE 2021 RMY-8A72",
   "plate": "RMY8A72",
   "rows": [
@@ -8735,6 +8646,7 @@
   "total": 3755.54
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "SAVEIRO  ROBUST 2021 RFM-5A16",
   "plate": "RFM5A16",
   "rows": [
@@ -8777,6 +8689,7 @@
   "total": 3859.85
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "COBALT 2018 PNX-8G28",
   "plate": "PNX8G28",
   "rows": [
@@ -8854,6 +8767,7 @@
   "total": 5998.19
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "COROLLA XEI 2013 NZS-4I30",
   "plate": "NZS4I30",
   "rows": [
@@ -8876,6 +8790,7 @@
   "total": 710.0
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "MOBI LIKE 2022 RNI-1C24",
   "plate": "RNI1C24",
   "rows": [
@@ -8918,6 +8833,7 @@
   "total": 1514.06
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "PEUGEOT 207 2010 NRA-0332",
   "plate": "NRA0332",
   "rows": [
@@ -8930,6 +8846,7 @@
   "total": 104.13
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "S10 2013 ORW-6292",
   "plate": "ORW6292",
   "rows": [
@@ -8947,6 +8864,7 @@
   "total": 2921.9
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "PALIO 2008 HYJ-9383",
   "plate": "HYJ9383",
   "rows": [
@@ -8984,6 +8902,7 @@
   "total": 1235.38
  },
  {
+  "group": "Janeiro 2024",
   "sheet": "HB20S 1.6 aut 2014 OJZ-5G19",
   "plate": "OJZ5G19",
   "rows": [
@@ -9021,12 +8940,7 @@
   "total": 2230.22
  },
  {
-  "sheet": "FEVEREIRO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Fevereiro 2024",
   "sheet": "ECOSPORT FSL PME-8427",
   "plate": "PME8427",
   "rows": [
@@ -9049,6 +8963,7 @@
   "total": 2353.42
  },
  {
+  "group": "Fevereiro 2024",
   "sheet": "PUNTO ATTRAC 2012 OCL-2C49",
   "plate": "OCL2C49",
   "rows": [
@@ -9066,6 +8981,7 @@
   "total": 850.0
  },
  {
+  "group": "Fevereiro 2024",
   "sheet": "CLASSIC 2012 NXH-5425",
   "plate": "NXH5425",
   "rows": [
@@ -9128,6 +9044,7 @@
   "total": 3288.98
  },
  {
+  "group": "Fevereiro 2024",
   "sheet": "SANDERO 2015 PMT-2489",
   "plate": "PMT2489",
   "rows": [
@@ -9150,12 +9067,7 @@
   "total": 702.07
  },
  {
-  "sheet": "MARÇO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Março 2024",
   "sheet": "UNO ATTRACTIVE 2020 QXK-8744",
   "plate": "QXK8744",
   "rows": [
@@ -9188,6 +9100,7 @@
   "total": 961.1
  },
  {
+  "group": "Março 2024",
   "sheet": "MOBI LIKE 2022 RNI-4J73",
   "plate": "RNI4J73",
   "rows": [
@@ -9210,6 +9123,7 @@
   "total": 891.1
  },
  {
+  "group": "Março 2024",
   "sheet": "KWID 2021 RMG-4J25",
   "plate": "RMG4J25",
   "rows": [
@@ -9242,6 +9156,7 @@
   "total": 1071.1
  },
  {
+  "group": "Março 2024",
   "sheet": "HB20S COMFORT 2024 SAX-9E38",
   "plate": "SAX9E38",
   "rows": [
@@ -9264,6 +9179,7 @@
   "total": 3137.41
  },
  {
+  "group": "Março 2024",
   "sheet": "MOBI LIKE 2018 QNP-4E21",
   "plate": "QNP4E21",
   "rows": [
@@ -9281,6 +9197,7 @@
   "total": 530.0
  },
  {
+  "group": "Março 2024",
   "sheet": "SIENA 2015 OSU-5C60",
   "plate": "OSU5C60",
   "rows": [
@@ -9318,6 +9235,7 @@
   "total": 1018.62
  },
  {
+  "group": "Março 2024",
   "sheet": "HB20S COMFORT 2017 PNK-9089",
   "plate": "PNK9089",
   "rows": [
@@ -9365,6 +9283,7 @@
   "total": 3625.18
  },
  {
+  "group": "Março 2024",
   "sheet": "FORD KA 2020 POX-3184",
   "plate": "POX3184",
   "rows": [
@@ -9417,18 +9336,14 @@
   "total": 2926.98
  },
  {
-  "sheet": "ABRIL 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Abril 2024",
   "sheet": "ONIX 10TA 2020 PON5F32",
   "plate": "PON5F32",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Abril 2024",
   "sheet": "GOL 2013 OHY-8913",
   "plate": "OHY8913",
   "rows": [
@@ -9456,6 +9371,7 @@
   "total": 2290.0
  },
  {
+  "group": "Abril 2024",
   "sheet": "MOBI DRIVE 2018 PNS-4F17",
   "plate": "PNS4F17",
   "rows": [
@@ -9488,6 +9404,7 @@
   "total": 2140.0
  },
  {
+  "group": "Abril 2024",
   "sheet": "POLO SAGA  OIF-0H67",
   "plate": "OIF0H67",
   "rows": [
@@ -9560,6 +9477,7 @@
   "total": 3378.07
  },
  {
+  "group": "Abril 2024",
   "sheet": "HB20S TURBO 2017 PNS-7838",
   "plate": "PNS7838",
   "rows": [
@@ -9592,6 +9510,7 @@
   "total": 1361.37
  },
  {
+  "group": "Abril 2024",
   "sheet": "GOL G7 2022 RII-2C95",
   "plate": "RII2C95",
   "rows": [
@@ -9614,6 +9533,7 @@
   "total": 2290.25
  },
  {
+  "group": "Abril 2024",
   "sheet": "ONIX ACT 2019 PNL-4D45",
   "plate": "PNL4D45",
   "rows": [
@@ -9631,6 +9551,7 @@
   "total": 740.0
  },
  {
+  "group": "Abril 2024",
   "sheet": "CLASSIC LS 2008 HYW-6G05",
   "plate": "HYW6G05",
   "rows": [
@@ -9643,6 +9564,7 @@
   "total": 40.0
  },
  {
+  "group": "Abril 2024",
   "sheet": "I30 2010 NMV-2I28",
   "plate": "NMV2I28",
   "rows": [
@@ -9655,12 +9577,7 @@
   "total": 350.0
  },
  {
-  "sheet": "MAIO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Maio 2024",
   "sheet": "PALIO 2014 OSG-5686",
   "plate": "OSG5686",
   "rows": [
@@ -9733,6 +9650,7 @@
   "total": 2907.91
  },
  {
+  "group": "Maio 2024",
   "sheet": "ONIX LT 2016 PMC-9213",
   "plate": "PMC9213",
   "rows": [
@@ -9870,6 +9788,7 @@
   "total": 9635.73
  },
  {
+  "group": "Maio 2024",
   "sheet": "ONIX JOY 2020 QXX-6B86",
   "plate": "QXX6B86",
   "rows": [
@@ -9952,6 +9871,7 @@
   "total": 3748.42
  },
  {
+  "group": "Maio 2024",
   "sheet": "GOL CITY 2014 OTM-6539",
   "plate": "OTM6539",
   "rows": [
@@ -10019,12 +9939,7 @@
   "total": 2626.12
  },
  {
-  "sheet": "JUNHO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Junho 2024",
   "sheet": "HB20S PREMIUM 2015 PMK-8F06",
   "plate": "PMK8F06",
   "rows": [
@@ -10072,6 +9987,7 @@
   "total": 2835.0
  },
  {
+  "group": "Junho 2024",
   "sheet": "HYLUX OXR-5C19",
   "plate": "OXR5C19",
   "rows": [
@@ -10109,6 +10025,7 @@
   "total": 2273.21
  },
  {
+  "group": "Junho 2024",
   "sheet": "KA SE 2021 ORR-2C55",
   "plate": "ORR2C55",
   "rows": [
@@ -10221,6 +10138,7 @@
   "total": 4280.97
  },
  {
+  "group": "Junho 2024",
   "sheet": "CELTA LS 2012 OCJ-6970",
   "plate": "OCJ6970",
   "rows": [
@@ -10293,6 +10211,7 @@
   "total": 2987.39
  },
  {
+  "group": "Junho 2024",
   "sheet": "ETIOS X 2018 PTA-4B72",
   "plate": "PTA4B72",
   "rows": [
@@ -10360,6 +10279,7 @@
   "total": 2375.24
  },
  {
+  "group": "Junho 2024",
   "sheet": "HB20 2020 POT-1J34",
   "plate": "POT1J34",
   "rows": [
@@ -10467,6 +10387,7 @@
   "total": 5198.79
  },
  {
+  "group": "Junho 2024",
   "sheet": "CLASSIC LS 2012 NXH-5425",
   "plate": "NXH5425",
   "rows": [
@@ -10614,6 +10535,7 @@
   "total": 10605.84
  },
  {
+  "group": "Junho 2024",
   "sheet": "ONIX JOY 2019 PBV-7I47",
   "plate": "PBV7I47",
   "rows": [
@@ -10681,12 +10603,7 @@
   "total": 3219.33
  },
  {
-  "sheet": "JULHO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Julho 2024",
   "sheet": "UNO VIVACE 2014 ORO-2516",
   "plate": "ORO2516",
   "rows": [
@@ -10749,6 +10666,7 @@
   "total": 4927.73
  },
  {
+  "group": "Julho 2024",
   "sheet": "CLASSIC LS 2011 NWY-2C67",
   "plate": "NWY2C67",
   "rows": [
@@ -10826,6 +10744,7 @@
   "total": 4112.81
  },
  {
+  "group": "Julho 2024",
   "sheet": "HB20S 2014 OSC-6117",
   "plate": "OSC6117",
   "rows": [
@@ -10863,6 +10782,7 @@
   "total": 1492.83
  },
  {
+  "group": "Julho 2024",
   "sheet": "ONIX LT 2021 RIC-7I41",
   "plate": "RIC7I41",
   "rows": [
@@ -10935,6 +10855,7 @@
   "total": 7130.7
  },
  {
+  "group": "Julho 2024",
   "sheet": "ECOSPORT 2015 OIC-4340",
   "plate": "OIC4340",
   "rows": [
@@ -10977,6 +10898,7 @@
   "total": 3303.69
  },
  {
+  "group": "Julho 2024",
   "sheet": "PALIO ESSENCE  2017 PNU-0177",
   "plate": "PNU0177",
   "rows": [
@@ -11049,6 +10971,7 @@
   "total": 3582.45
  },
  {
+  "group": "Julho 2024",
   "sheet": "GOL 2022 RIL-3C15",
   "plate": "RIL3C15",
   "rows": [
@@ -11121,12 +11044,7 @@
   "total": 5523.85
  },
  {
-  "sheet": "AGOSTO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Agosto 2024",
   "sheet": "ARGO DRIVE 2020.2021 RFQ-0F31",
   "plate": "RFQ0F31",
   "rows": [
@@ -11154,6 +11072,7 @@
   "total": 965.0
  },
  {
+  "group": "Agosto 2024",
   "sheet": "KWID 2019 PNJ-1712",
   "plate": "PNJ1712",
   "rows": [
@@ -11226,6 +11145,7 @@
   "total": 3996.03
  },
  {
+  "group": "Agosto 2024",
   "sheet": "HB20S 2017 PND-0541",
   "plate": "PND0541",
   "rows": [
@@ -11263,6 +11183,7 @@
   "total": 1039.66
  },
  {
+  "group": "Agosto 2024",
   "sheet": "KA SE 2015 PMD-4869",
   "plate": "PMD4869",
   "rows": [
@@ -11320,6 +11241,7 @@
   "total": 3715.88
  },
  {
+  "group": "Agosto 2024",
   "sheet": "MOBI LIKE 2020 QRW-9B53",
   "plate": "QRW9B53",
   "rows": [
@@ -11397,6 +11319,7 @@
   "total": 3256.36
  },
  {
+  "group": "Agosto 2024",
   "sheet": "PALIO FIRE 2007 NHD-4D06",
   "plate": "NHD4D06",
   "rows": [
@@ -11449,6 +11372,7 @@
   "total": 1299.87
  },
  {
+  "group": "Agosto 2024",
   "sheet": "CLASSIC LS NXH-5425 2012",
   "plate": "NXH5425",
   "rows": [
@@ -11596,6 +11520,7 @@
   "total": 10605.84
  },
  {
+  "group": "Agosto 2024",
   "sheet": "HB20S COMF 2014 OSJ-8I65",
   "plate": "OSJ8I65",
   "rows": [
@@ -11703,6 +11628,7 @@
   "total": 5076.58
  },
  {
+  "group": "Agosto 2024",
   "sheet": "PALIO ATTRACITV 2014 OSG-9174",
   "plate": "OSG9174",
   "rows": [
@@ -11760,12 +11686,7 @@
   "total": 2254.18
  },
  {
-  "sheet": "SETEMBRO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Setembro 2024",
   "sheet": "SENSE 2021 PMT-4E33",
   "plate": "PMT4E33",
   "rows": [
@@ -11788,6 +11709,7 @@
   "total": 1388.0
  },
  {
+  "group": "Setembro 2024",
   "sheet": "PALIO 2014 B OSG-5686",
   "plate": "OSG5686",
   "rows": [
@@ -11855,6 +11777,7 @@
   "total": 6119.25
  },
  {
+  "group": "Setembro 2024",
   "sheet": "HILUX 2021 RID-5D47",
   "plate": "RID5D47",
   "rows": [
@@ -11922,6 +11845,7 @@
   "total": 4032.66
  },
  {
+  "group": "Setembro 2024",
   "sheet": "PUNTO A 2012 OCL-2C49",
   "plate": "OCL2C49",
   "rows": [
@@ -11959,6 +11883,7 @@
   "total": 2834.37
  },
  {
+  "group": "Setembro 2024",
   "sheet": "SANDERO OQW-1188",
   "plate": "OQW1188",
   "rows": [
@@ -12016,6 +11941,7 @@
   "total": 2341.81
  },
  {
+  "group": "Setembro 2024",
   "sheet": "UP MOVE 2018 POK-1509",
   "plate": "POK1509",
   "rows": [
@@ -12068,6 +11994,7 @@
   "total": 4606.69
  },
  {
+  "group": "Setembro 2024",
   "sheet": "HB20 VISION 2022 GHS-1B34",
   "plate": "GHS1B34",
   "rows": [
@@ -12090,6 +12017,7 @@
   "total": 750.0
  },
  {
+  "group": "Setembro 2024",
   "sheet": "MOBI LIKE 2023 RVN-9B33",
   "plate": "RVN9B33",
   "rows": [
@@ -12162,12 +12090,7 @@
   "total": 2571.5
  },
  {
-  "sheet": "OUTUBRO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Outubro 2024",
   "sheet": "UNO 2013 OIJ-1D55",
   "plate": "OIJ1D55",
   "rows": [
@@ -12200,6 +12123,7 @@
   "total": 1720.0
  },
  {
+  "group": "Outubro 2024",
   "sheet": "UNO 2021 RMT-6F07",
   "plate": "RMT6F07",
   "rows": [
@@ -12237,6 +12161,7 @@
   "total": 1357.8
  },
  {
+  "group": "Outubro 2024",
   "sheet": "NOVO FOX 2015 PMA-4I18",
   "plate": "PMA4I18",
   "rows": [
@@ -12309,6 +12234,7 @@
   "total": 5968.37
  },
  {
+  "group": "Outubro 2024",
   "sheet": "FORD KA SE 2019 QPI-2H15",
   "plate": "QPI2H15",
   "rows": [
@@ -12371,6 +12297,7 @@
   "total": 2190.58
  },
  {
+  "group": "Outubro 2024",
   "sheet": "IDEA ESSENCE 2011 NRC-4D56",
   "plate": "NRC4D56",
   "rows": [
@@ -12423,6 +12350,7 @@
   "total": 2648.0
  },
  {
+  "group": "Outubro 2024",
   "sheet": "ESPORT 2013 ORQ-8349",
   "plate": "ORQ8349",
   "rows": [
@@ -12580,6 +12508,7 @@
   "total": 12394.51
  },
  {
+  "group": "Outubro 2024",
   "sheet": "HB20S 2016 PMA-9863",
   "plate": "PMA9863",
   "rows": [
@@ -12697,6 +12626,7 @@
   "total": 5236.69
  },
  {
+  "group": "Outubro 2024",
   "sheet": "ARGO B 2022 SFP-0G77",
   "plate": "SFP0G77",
   "rows": [
@@ -12769,6 +12699,7 @@
   "total": 3573.1
  },
  {
+  "group": "Outubro 2024",
   "sheet": "CELTA LIFE 2006 HYG-3029",
   "plate": "HYG3029",
   "rows": [
@@ -12781,6 +12712,7 @@
   "total": 350.0
  },
  {
+  "group": "Outubro 2024",
   "sheet": "SIENA HLX 2005 JFQ5A99",
   "plate": "JFQ5A99",
   "rows": [
@@ -12793,6 +12725,7 @@
   "total": 350.0
  },
  {
+  "group": "Outubro 2024",
   "sheet": "ARGO 2023 RUW-2I55",
   "plate": "RUW2I55",
   "rows": [
@@ -12810,12 +12743,7 @@
   "total": 220.0
  },
  {
-  "sheet": "NOVEMBRO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Novembro 2024",
   "sheet": "PRISMA 2017  PNS-9241",
   "plate": "PNS9241",
   "rows": [
@@ -12928,6 +12856,7 @@
   "total": 9462.1
  },
  {
+  "group": "Novembro 2024",
   "sheet": "HILUX SW4 2014 OYP-0F74",
   "plate": "OYP0F74",
   "rows": [
@@ -12960,6 +12889,7 @@
   "total": 2879.25
  },
  {
+  "group": "Novembro 2024",
   "sheet": "ARGO 1.0 2022 SFP-2E03",
   "plate": "SFP2E03",
   "rows": [
@@ -12982,6 +12912,7 @@
   "total": 961.1
  },
  {
+  "group": "Novembro 2024",
   "sheet": "MOBI 2023 RVB-6G26",
   "plate": "RVB6G26",
   "rows": [
@@ -13029,6 +12960,7 @@
   "total": 3670.01
  },
  {
+  "group": "Novembro 2024",
   "sheet": "ONIX LT 2017 PNF-7I09",
   "plate": "PNF7I09",
   "rows": [
@@ -13086,6 +13018,7 @@
   "total": 4317.26
  },
  {
+  "group": "Novembro 2024",
   "sheet": "KWID ZEN 2021 POF-1D43",
   "plate": "POF1D43",
   "rows": [
@@ -13118,6 +13051,7 @@
   "total": 2093.99
  },
  {
+  "group": "Novembro 2024",
   "sheet": "PRISMA JOY 2019 QQK-1F16",
   "plate": "QQK1F16",
   "rows": [
@@ -13185,6 +13119,7 @@
   "total": 3974.02
  },
  {
+  "group": "Novembro 2024",
   "sheet": "COMPASS LONG 2024 SAP-5D14",
   "plate": "SAP5D14",
   "rows": [
@@ -13197,6 +13132,7 @@
   "total": 300.0
  },
  {
+  "group": "Novembro 2024",
   "sheet": "COMPASS SPORT F 2020 POZ-5E52",
   "plate": "POZ5E52",
   "rows": [
@@ -13229,6 +13165,7 @@
   "total": 1737.43
  },
  {
+  "group": "Novembro 2024",
   "sheet": "FORD KA SE 1.0 2019 BCR-3H71",
   "plate": "BCR3H71",
   "rows": [
@@ -13286,6 +13223,7 @@
   "total": 2521.24
  },
  {
+  "group": "Novembro 2024",
   "sheet": "CAPTUR LIFE 2019 FQK-2E79",
   "plate": "FQK2E79",
   "rows": [
@@ -13313,6 +13251,7 @@
   "total": 1245.0
  },
  {
+  "group": "Novembro 2024",
   "sheet": "GOL MC4 2021 POI-4B53",
   "plate": "POI4B53",
   "rows": [
@@ -13415,12 +13354,7 @@
   "total": 5467.89
  },
  {
-  "sheet": "DEZEMBRO 2024",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Dezembro 2024",
   "sheet": "IDEA 2009 HYJ-9919",
   "plate": "HYJ9919",
   "rows": [
@@ -13433,6 +13367,7 @@
   "total": 200.0
  },
  {
+  "group": "Dezembro 2024",
   "sheet": "KWID ZEN 2021 HYU-4D24",
   "plate": "HYU4D24",
   "rows": [
@@ -13500,6 +13435,7 @@
   "total": 4097.03
  },
  {
+  "group": "Dezembro 2024",
   "sheet": "UP MOVE 2018 POK-1F09",
   "plate": "POK1F09",
   "rows": [
@@ -13527,6 +13463,7 @@
   "total": 1221.24
  },
  {
+  "group": "Dezembro 2024",
   "sheet": "CELTA 2012 OIB-2476",
   "plate": "OIB2476",
   "rows": [
@@ -13589,12 +13526,14 @@
   "total": 2412.59
  },
  {
+  "group": "Dezembro 2024",
   "sheet": "CRONOS PREC 2021 RIJ-6G75",
   "plate": "RIJ6G75",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Dezembro 2024",
   "sheet": "CELTA LT 2013 OHX-5787",
   "plate": "OHX5787",
   "rows": [
@@ -13642,12 +13581,14 @@
   "total": 4551.82
  },
  {
+  "group": "Dezembro 2024",
   "sheet": "PEGEOUT 207 XR S 2012 OCG-1580",
   "plate": "OCG1580",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Dezembro 2024",
   "sheet": "UNO MILLE OHZ-0A81",
   "plate": "OHZ0A81",
   "rows": [
@@ -13750,18 +13691,7 @@
   "total": 7664.75
  },
  {
-  "sheet": "VENDIDOS 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
-  "sheet": "JANEIRO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Janeiro 2025",
   "sheet": "CORSA SEDAN 2003 HXU-1G09",
   "plate": "HXU1G09",
   "rows": [
@@ -13779,6 +13709,7 @@
   "total": 380.0
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "HB20S 2015 ORP-8740",
   "plate": "ORP8740",
   "rows": [
@@ -13866,6 +13797,7 @@
   "total": 9923.0
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "SANDERO 2013 OIC-4I98",
   "plate": "OIC4I98",
   "rows": [
@@ -13938,6 +13870,7 @@
   "total": 4529.47
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "FORD KA SE 2015 OST-4370",
   "plate": "OST4370",
   "rows": [
@@ -13995,6 +13928,7 @@
   "total": 4112.41
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "CLASSIC NXH-5425",
   "plate": "NXH5425",
   "rows": [
@@ -14042,6 +13976,7 @@
   "total": 1978.26
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "HB20S COMF 2024 SAX-9E38",
   "plate": "SAX9E38",
   "rows": [
@@ -14069,6 +14004,7 @@
   "total": 1439.0
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "500 OIB-7739",
   "plate": "OIB7739",
   "rows": [
@@ -14121,12 +14057,14 @@
   "total": 8103.42
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "CLASSIC LS 2011 NUM-4446",
   "plate": "NUM4446",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "IDEA 2013 OLO-8F13",
   "plate": "OLO8F13",
   "rows": [
@@ -14239,6 +14177,7 @@
   "total": 8063.59
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "HB20 S 2015 PMQ-1254",
   "plate": "PMQ1254",
   "rows": [
@@ -14261,6 +14200,7 @@
   "total": 1300.0
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "FOX 2009 NQO-7803",
   "plate": "NQO7803",
   "rows": [
@@ -14313,6 +14253,7 @@
   "total": 2121.2
  },
  {
+  "group": "Janeiro 2025",
   "sheet": "ONIX LEILÃO PDD-7G35",
   "plate": "PDD7G35",
   "rows": [
@@ -14405,12 +14346,7 @@
   "total": 4516.76
  },
  {
-  "sheet": "FEVEREIRO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Fevereiro 2025",
   "sheet": "COROLLA GLI 2018 PNT-5J28",
   "plate": "PNT5J28",
   "rows": [
@@ -14453,6 +14389,7 @@
   "total": 5220.0
  },
  {
+  "group": "Fevereiro 2025",
   "sheet": "FORD KA SE 2018 PNL-2294",
   "plate": "PNL2294",
   "rows": [
@@ -14495,18 +14432,21 @@
   "total": 2347.66
  },
  {
+  "group": "Fevereiro 2025",
   "sheet": "CLASSIC LIFE 2010 JSI-0006",
   "plate": "JSI0006",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Fevereiro 2025",
   "sheet": "POLO TRACK 2025 QFZ-3H21",
   "plate": "QFZ3H21",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Fevereiro 2025",
   "sheet": "FORD KA SE 2019 1.5 PNX-0H32",
   "plate": "PNX0H32",
   "rows": [
@@ -14529,6 +14469,7 @@
   "total": 1076.36
  },
  {
+  "group": "Fevereiro 2025",
   "sheet": "CRONOS PREC AT 2021 RIJ-6G75",
   "plate": "RIJ6G75",
   "rows": [
@@ -14541,6 +14482,7 @@
   "total": 60.0
  },
  {
+  "group": "Fevereiro 2025",
   "sheet": "HB20 2018 POD-7F61",
   "plate": "POD7F61",
   "rows": [
@@ -14578,12 +14520,7 @@
   "total": 3324.35
  },
  {
-  "sheet": "MARÇO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Março 2025",
   "sheet": "COBALT 2012 OID-7066",
   "plate": "OID7066",
   "rows": [
@@ -14666,6 +14603,7 @@
   "total": 4783.34
  },
  {
+  "group": "Março 2025",
   "sheet": "SPIN 2015 PMC-0D98",
   "plate": "PMC0D98",
   "rows": [
@@ -14748,6 +14686,7 @@
   "total": 5804.3
  },
  {
+  "group": "Março 2025",
   "sheet": "PALIO FIRE V 2013 FAX-3I60",
   "plate": "FAX3I60",
   "rows": [
@@ -14780,12 +14719,14 @@
   "total": 1270.47
  },
  {
+  "group": "Março 2025",
   "sheet": "CELTA LIFE 2009 NQM-8224",
   "plate": "NQM8224",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Março 2025",
   "sheet": "ARGO 2022 RTF-1H76",
   "plate": "RTF1H76",
   "rows": [
@@ -14868,12 +14809,7 @@
   "total": 5956.44
  },
  {
-  "sheet": "ABRIL 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Abril 2025",
   "sheet": "AGILE LTZ 2011 OCG-1J83",
   "plate": "OCG1J83",
   "rows": [
@@ -14896,6 +14832,7 @@
   "total": 532.8
  },
  {
+  "group": "Abril 2025",
   "sheet": "UNO 2014 ORO-2516",
   "plate": "ORO2516",
   "rows": [
@@ -14948,6 +14885,7 @@
   "total": 2776.32
  },
  {
+  "group": "Abril 2025",
   "sheet": "SENSE 2024 SHT-1B73",
   "plate": "SHT1B73",
   "rows": [
@@ -14990,6 +14928,7 @@
   "total": 2538.26
  },
  {
+  "group": "Abril 2025",
   "sheet": "GOL 2018 POZ-8440",
   "plate": "POZ8440",
   "rows": [
@@ -15087,6 +15026,7 @@
   "total": 6111.69
  },
  {
+  "group": "Abril 2025",
   "sheet": "PALIO 2012 OII-0191",
   "plate": "OII0191",
   "rows": [
@@ -15159,6 +15099,7 @@
   "total": 3033.31
  },
  {
+  "group": "Abril 2025",
   "sheet": "COBALT LTZ 2018 POR-2B31",
   "plate": "POR2B31",
   "rows": [
@@ -15206,6 +15147,7 @@
   "total": 2511.33
  },
  {
+  "group": "Abril 2025",
   "sheet": "UNO VIVACE 2014 OPZ-5I25",
   "plate": "OPZ5I25",
   "rows": [
@@ -15303,6 +15245,7 @@
   "total": 7967.65
  },
  {
+  "group": "Abril 2025",
   "sheet": "AGILE 1.4 2011 OCN-0H47",
   "plate": "OCN0H47",
   "rows": [
@@ -15355,6 +15298,7 @@
   "total": 3539.66
  },
  {
+  "group": "Abril 2025",
   "sheet": "CELTA LT 2012 OCB-7686",
   "plate": "OCB7686",
   "rows": [
@@ -15462,12 +15406,7 @@
   "total": 8307.12
  },
  {
-  "sheet": "MAIO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Maio 2025",
   "sheet": "FOX 2014 ORV-6568",
   "plate": "ORV6568",
   "rows": [
@@ -15545,6 +15484,7 @@
   "total": 4734.05
  },
  {
+  "group": "Maio 2025",
   "sheet": "HB20 1.6 2015 OIO-7H88",
   "plate": "OIO7H88",
   "rows": [
@@ -15597,6 +15537,7 @@
   "total": 2825.56
  },
  {
+  "group": "Maio 2025",
   "sheet": "SPACECROSS GII 2014 OIB-7H30",
   "plate": "OIB7H30",
   "rows": [
@@ -15674,6 +15615,7 @@
   "total": 3235.81
  },
  {
+  "group": "Maio 2025",
   "sheet": "GOL 2018 PNH-8305",
   "plate": "PNH8305",
   "rows": [
@@ -15826,6 +15768,7 @@
   "total": 7442.79
  },
  {
+  "group": "Maio 2025",
   "sheet": "CLASSIC LS 2012 NXH-5425 .",
   "plate": "NXH5425",
   "rows": [
@@ -15858,6 +15801,7 @@
   "total": 523.19
  },
  {
+  "group": "Maio 2025",
   "sheet": "SAVEIRO ROBUST 2021 QMH-9C46",
   "plate": "QMH9C46",
   "rows": [
@@ -15930,6 +15874,7 @@
   "total": 3340.62
  },
  {
+  "group": "Maio 2025",
   "sheet": "KWID 2020 POR-9185",
   "plate": "POR9185",
   "rows": [
@@ -15982,12 +15927,7 @@
   "total": 4228.2
  },
  {
-  "sheet": "JUNHO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Junho 2025",
   "sheet": "FOX 1.6 2013 OIB-5986",
   "plate": "OIB5986",
   "rows": [
@@ -16155,6 +16095,7 @@
   "total": 8914.67
  },
  {
+  "group": "Junho 2025",
   "sheet": "HILUX BLINDADA ORV-7A00",
   "plate": "ORV7A00",
   "rows": [
@@ -16262,6 +16203,7 @@
   "total": 15043.91
  },
  {
+  "group": "Junho 2025",
   "sheet": "GOL 2011 NQY-9B76",
   "plate": "NQY9B76",
   "rows": [
@@ -16339,12 +16281,14 @@
   "total": 3157.29
  },
  {
+  "group": "Junho 2025",
   "sheet": "TORO VOLC 2025 SAN-3F33",
   "plate": "SAN3F33",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Junho 2025",
   "sheet": "SANDERO 2015 OSD-7970",
   "plate": "OSD7970",
   "rows": [
@@ -16437,6 +16381,7 @@
   "total": 3066.86
  },
  {
+  "group": "Junho 2025",
   "sheet": "MOBI 2018 PNS-4F17",
   "plate": "PNS4F17",
   "rows": [
@@ -16499,12 +16444,7 @@
   "total": 2498.66
  },
  {
-  "sheet": "JULHO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Julho 2025",
   "sheet": "KWID ZEN 2020 PNO-6405",
   "plate": "PNO6405",
   "rows": [
@@ -16537,6 +16477,7 @@
   "total": 2561.07
  },
  {
+  "group": "Julho 2025",
   "sheet": "HB20S 1.6 A COMF 2015 PWU-1I75",
   "plate": "PWU1I75",
   "rows": [
@@ -16579,6 +16520,7 @@
   "total": 1442.87
  },
  {
+  "group": "Julho 2025",
   "sheet": "PRISMA LT 2015 OVV-6D73",
   "plate": "OVV6D73",
   "rows": [
@@ -16666,6 +16608,7 @@
   "total": 7104.66
  },
  {
+  "group": "Julho 2025",
   "sheet": "HB20 1.0 2018 QNY-4H81",
   "plate": "QNY4H81",
   "rows": [
@@ -16713,6 +16656,7 @@
   "total": 1391.0
  },
  {
+  "group": "Julho 2025",
   "sheet": "AGILE 1.4 2011 OCN-0H47 .",
   "plate": "OCN0H47",
   "rows": [
@@ -16725,6 +16669,7 @@
   "total": 50.0
  },
  {
+  "group": "Julho 2025",
   "sheet": "POLO TRACK 2024 SSU-6J25",
   "plate": "SSU6J25",
   "rows": [
@@ -16777,6 +16722,7 @@
   "total": 3398.26
  },
  {
+  "group": "Julho 2025",
   "sheet": "SPACEFOX 2012 LSR-4C73",
   "plate": "LSR4C73",
   "rows": [
@@ -16919,12 +16865,14 @@
   "total": 11193.6
  },
  {
+  "group": "Julho 2025",
   "sheet": "PALIO FIRE 2008 HIU-5G02",
   "plate": "HIU5G02",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Julho 2025",
   "sheet": "HB20 C PLUS PRATA 2024 SYB-7I05",
   "plate": "SYB7I05",
   "rows": [
@@ -16957,6 +16905,7 @@
   "total": 1738.26
  },
  {
+  "group": "Julho 2025",
   "sheet": "PALIO WEEK 2009 HWP-4G47",
   "plate": "HWP4G47",
   "rows": [
@@ -16969,6 +16918,7 @@
   "total": 200.0
  },
  {
+  "group": "Julho 2025",
   "sheet": "POLO TRACK MA 2025 SVN-6G72",
   "plate": "SVN6G72",
   "rows": [
@@ -16991,12 +16941,7 @@
   "total": 1158.26
  },
  {
-  "sheet": "AGOSTO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Agosto 2025",
   "sheet": "T-CROS SAV-4H70",
   "plate": "SAV4H70",
   "rows": [
@@ -17014,6 +16959,7 @@
   "total": 400.0
  },
  {
+  "group": "Agosto 2025",
   "sheet": "TORO 2018 PIX-8F00",
   "plate": "PIX8F00",
   "rows": [
@@ -17046,6 +16992,7 @@
   "total": 2238.35
  },
  {
+  "group": "Agosto 2025",
   "sheet": "HB20S 2014 OJZ-5G19",
   "plate": "OJZ5G19",
   "rows": [
@@ -17103,6 +17050,7 @@
   "total": 1519.05
  },
  {
+  "group": "Agosto 2025",
   "sheet": "KWID OUTSID 2020 POU-0464",
   "plate": "POU0464",
   "rows": [
@@ -17185,6 +17133,7 @@
   "total": 5089.36
  },
  {
+  "group": "Agosto 2025",
   "sheet": "ECOSPORT FSL 2015 PME-8427",
   "plate": "PME8427",
   "rows": [
@@ -17357,6 +17306,7 @@
   "total": 22331.49
  },
  {
+  "group": "Agosto 2025",
   "sheet": "COROLLA CROS 2023 SAX-5A56",
   "plate": "SAX5A56",
   "rows": [
@@ -17414,6 +17364,7 @@
   "total": 1734.69
  },
  {
+  "group": "Agosto 2025",
   "sheet": "POLO TRACK 2024 SGA-5F08",
   "plate": "SGA5F08",
   "rows": [
@@ -17461,6 +17412,7 @@
   "total": 2463.48
  },
  {
+  "group": "Agosto 2025",
   "sheet": "CELTA 2011 NUN-9C88",
   "plate": "NUN9C88",
   "rows": [
@@ -17593,6 +17545,7 @@
   "total": 6826.52
  },
  {
+  "group": "Agosto 2025",
   "sheet": "PALIO ATTRAC 2014 OSG-5G86",
   "plate": "OSG5G86",
   "rows": [
@@ -17745,6 +17698,7 @@
   "total": 9964.28
  },
  {
+  "group": "Agosto 2025",
   "sheet": "GOL 2022 QRW-2F06",
   "plate": "QRW2F06",
   "rows": [
@@ -17762,6 +17716,7 @@
   "total": 2600.0
  },
  {
+  "group": "Agosto 2025",
   "sheet": "COBALT LTZ 2018 POR-2B31.",
   "plate": "POR2B31",
   "rows": [
@@ -17789,6 +17744,7 @@
   "total": 1192.99
  },
  {
+  "group": "Agosto 2025",
   "sheet": "HB20S COMF 2014 OSC-6117",
   "plate": "OSC6117",
   "rows": [
@@ -17821,12 +17777,7 @@
   "total": 363.59
  },
  {
-  "sheet": "SETEMBRO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Setembro 2025",
   "sheet": "VOYAGE 2011 NRA-2536",
   "plate": "NRA2536",
   "rows": [
@@ -17989,6 +17940,7 @@
   "total": 14828.38
  },
  {
+  "group": "Setembro 2025",
   "sheet": "HB20 2017 PNU-6E71",
   "plate": "PNU6E71",
   "rows": [
@@ -18021,6 +17973,7 @@
   "total": 1894.42
  },
  {
+  "group": "Setembro 2025",
   "sheet": "TUCSON 2012 NZE-7F13",
   "plate": "NZE7F13",
   "rows": [
@@ -18043,12 +17996,14 @@
   "total": 746.0
  },
  {
+  "group": "Setembro 2025",
   "sheet": "PULSE IMPETUS 2025 SAO-0A42",
   "plate": "SAO0A42",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Setembro 2025",
   "sheet": "ONIX JOYE 2017 PMT-8314",
   "plate": "PMT8314",
   "rows": [
@@ -18111,6 +18066,7 @@
   "total": 4810.61
  },
  {
+  "group": "Setembro 2025",
   "sheet": "MOBI LIKE 2024 SJD-8I24",
   "plate": "SJD8I24",
   "rows": [
@@ -18168,6 +18124,7 @@
   "total": 3083.49
  },
  {
+  "group": "Setembro 2025",
   "sheet": "ETIOS KRN-4H99",
   "plate": "KRN4H99",
   "rows": [
@@ -18185,12 +18142,14 @@
   "total": 180.0
  },
  {
+  "group": "Setembro 2025",
   "sheet": "PALIO ATTRACTIVE 2013 OIB-7829",
   "plate": "OIB7829",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Setembro 2025",
   "sheet": "POLO TRACK 2025 QFZ-3H21.",
   "plate": "QFZ3H21",
   "rows": [
@@ -18248,12 +18207,7 @@
   "total": 4877.0
  },
  {
-  "sheet": "OUTUBRO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Outubro 2025",
   "sheet": "PALIO ATTRAC 2014 OSG-5G86 (2)",
   "plate": "OSG5G86",
   "rows": [
@@ -18296,6 +18250,7 @@
   "total": 2472.0
  },
  {
+  "group": "Outubro 2025",
   "sheet": "ARGO 2023 SBJ-9I76",
   "plate": "SBJ9I76",
   "rows": [
@@ -18313,6 +18268,7 @@
   "total": 330.0
  },
  {
+  "group": "Outubro 2025",
   "sheet": "GOL 2008 MYR-3D12",
   "plate": "MYR3D12",
   "rows": [
@@ -18325,6 +18281,7 @@
   "total": 350.0
  },
  {
+  "group": "Outubro 2025",
   "sheet": "POLO 2023 RPU-6J64",
   "plate": "RPU6J64",
   "rows": [
@@ -18347,6 +18304,7 @@
   "total": 958.26
  },
  {
+  "group": "Outubro 2025",
   "sheet": "HB20 C PLUS PRETO 2024 SYB-0E26",
   "plate": "SYB0E26",
   "rows": [
@@ -18389,6 +18347,7 @@
   "total": 1728.26
  },
  {
+  "group": "Outubro 2025",
   "sheet": "PALIO 2016 PMJ-3I51",
   "plate": "PMJ3I51",
   "rows": [
@@ -18441,6 +18400,7 @@
   "total": 2080.79
  },
  {
+  "group": "Outubro 2025",
   "sheet": "HB20 COMF 2015 OWG-4H96",
   "plate": "OWG4H96",
   "rows": [
@@ -18498,6 +18458,7 @@
   "total": 11406.77
  },
  {
+  "group": "Outubro 2025",
   "sheet": "FOX XTREME 2022 RIE-4C10",
   "plate": "RIE4C10",
   "rows": [
@@ -18555,6 +18516,7 @@
   "total": 2241.53
  },
  {
+  "group": "Outubro 2025",
   "sheet": "HB20 COMF 2017 PMI-7A32",
   "plate": "PMI7A32",
   "rows": [
@@ -18587,12 +18549,7 @@
   "total": 4040.31
  },
  {
-  "sheet": "NOVEMBRO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Novembro 2025",
   "sheet": "ONIX 2019 POH-0575",
   "plate": "POH0575",
   "rows": [
@@ -18640,6 +18597,7 @@
   "total": 3194.99
  },
  {
+  "group": "Novembro 2025",
   "sheet": "CLASSIC 2003 HXB-6A37",
   "plate": "HXB6A37",
   "rows": [
@@ -18657,6 +18615,7 @@
   "total": 60.0
  },
  {
+  "group": "Novembro 2025",
   "sheet": "GOL 2013 OIN-9188",
   "plate": "OIN9188",
   "rows": [
@@ -18729,6 +18688,7 @@
   "total": 2174.49
  },
  {
+  "group": "Novembro 2025",
   "sheet": "STRADA ORT-3H86",
   "plate": "ORT3H86",
   "rows": [
@@ -18776,6 +18736,7 @@
   "total": 10411.51
  },
  {
+  "group": "Novembro 2025",
   "sheet": "FORD KA 2015 PWG-9793",
   "plate": "PWG9793",
   "rows": [
@@ -18868,6 +18829,7 @@
   "total": 11066.28
  },
  {
+  "group": "Novembro 2025",
   "sheet": "FORD KA 2019 BCR-3H71.",
   "plate": "BCR3H71",
   "rows": [
@@ -18910,6 +18872,7 @@
   "total": 5881.47
  },
  {
+  "group": "Novembro 2025",
   "sheet": "ARGO 2022 RUJ-1E97",
   "plate": "RUJ1E97",
   "rows": [
@@ -18937,6 +18900,7 @@
   "total": 628.0
  },
  {
+  "group": "Novembro 2025",
   "sheet": "ONIX LT2 RIC-7I41",
   "plate": "RIC7I41",
   "rows": [
@@ -18959,6 +18923,7 @@
   "total": 1090.0
  },
  {
+  "group": "Novembro 2025",
   "sheet": "HILUX OXR-5214",
   "plate": "OXR5214",
   "rows": [
@@ -18976,12 +18941,7 @@
   "total": 722.99
  },
  {
-  "sheet": "DEZEMBRO 2025",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Dezembro 2025",
   "sheet": "CELTA HYX4629",
   "plate": "HYX4629",
   "rows": [
@@ -18994,6 +18954,7 @@
   "total": 350.0
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "HB20 SENSE 2021 PMT-4E33",
   "plate": "PMT4E33",
   "rows": [
@@ -19056,6 +19017,7 @@
   "total": 3781.64
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "HB20S COMF 2015 PMK-7309",
   "plate": "PMK7309",
   "rows": [
@@ -19188,6 +19150,7 @@
   "total": 10747.81
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "PRISMA  2013 OSS-3261",
   "plate": "OSS3261",
   "rows": [
@@ -19360,6 +19323,7 @@
   "total": 6779.29
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "HB20 2024 SYB-0E26",
   "plate": "SYB0E26",
   "rows": [
@@ -19392,6 +19356,7 @@
   "total": 410.9
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "ETIOS  VERM KRN-4H99",
   "plate": "KRN4H99",
   "rows": [
@@ -19434,6 +19399,7 @@
   "total": 1510.0
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "PALIO FAX-3I60",
   "plate": "FAX3I60",
   "rows": [
@@ -19486,6 +19452,7 @@
   "total": 2320.16
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "STRADA 2022 RTJ-3H86",
   "plate": "RTJ3H86",
   "rows": [
@@ -19553,6 +19520,7 @@
   "total": 2209.11
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "COROLLA GLI 2014 OWD-4144",
   "plate": "OWD4144",
   "rows": [
@@ -19565,6 +19533,7 @@
   "total": 30.0
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "POLO 2025 SVN-6G72",
   "plate": "SVN6G72",
   "rows": [
@@ -19587,6 +19556,7 @@
   "total": 1143.82
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "POLO MB 2024 SAQ-9E69",
   "plate": "SAQ9E69",
   "rows": [
@@ -19624,6 +19594,7 @@
   "total": 1668.5
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "KWID POU-0464",
   "plate": "POU0464",
   "rows": [
@@ -19681,6 +19652,7 @@
   "total": 4774.43
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "GOL 2011 NQW-6A45",
   "plate": "NQW6A45",
   "rows": [
@@ -19738,6 +19710,7 @@
   "total": 1841.12
  },
  {
+  "group": "Dezembro 2025",
   "sheet": "RENEGADE SPORT 2019 PNC-5G33",
   "plate": "PNC5G33",
   "rows": [
@@ -19785,12 +19758,7 @@
   "total": 2468.9
  },
  {
-  "sheet": "JANEIRO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Janeiro 2026",
   "sheet": "COMPASS QGZ-7H75",
   "plate": "QGZ7H75",
   "rows": [
@@ -19888,6 +19856,7 @@
   "total": 7918.24
  },
  {
+  "group": "Janeiro 2026",
   "sheet": "LOGAN 2011 KIM-7J31",
   "plate": "KIM7J31",
   "rows": [
@@ -19935,12 +19904,14 @@
   "total": 1891.74
  },
  {
+  "group": "Janeiro 2026",
   "sheet": "VIRTUS 2019 POX-739",
   "plate": null,
   "rows": [],
   "total": 0
  },
  {
+  "group": "Janeiro 2026",
   "sheet": "HB20 COMFOR 2016 PNL-2I46",
   "plate": "PNL2I46",
   "rows": [
@@ -19958,12 +19929,14 @@
   "total": 1385.1
  },
  {
+  "group": "Janeiro 2026",
   "sheet": "SAVEIRO 2009 EIB-5A21",
   "plate": "EIB5A21",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Janeiro 2026",
   "sheet": "SANDERO 2014 OQW-1188",
   "plate": "OQW1188",
   "rows": [
@@ -20021,6 +19994,7 @@
   "total": 3184.37
  },
  {
+  "group": "Janeiro 2026",
   "sheet": "UNO 2021 RMT-6F07.",
   "plate": "RMT6F07",
   "rows": [
@@ -20128,12 +20102,7 @@
   "total": 5427.0
  },
  {
-  "sheet": "FEVEREIRO 2026",
-  "plate": null,
-  "rows": [],
-  "total": 0
- },
- {
+  "group": "Fevereiro 2026",
   "sheet": "COROLLA XEI 2011 NVT-6I74",
   "plate": "NVT6I74",
   "rows": [
@@ -20231,6 +20200,7 @@
   "total": 8798.98
  },
  {
+  "group": "Fevereiro 2026",
   "sheet": "HB20S PREM 2015 PMK-8F06",
   "plate": "PMK8F06",
   "rows": [
@@ -20253,6 +20223,7 @@
   "total": 1994.42
  },
  {
+  "group": "Fevereiro 2026",
   "sheet": "UNO 2021 RND-7G89",
   "plate": "RND7G89",
   "rows": [
@@ -20345,12 +20316,14 @@
   "total": 5543.13
  },
  {
+  "group": "Fevereiro 2026",
   "sheet": "HB20 COMFORT 2017 PNU-6E71",
   "plate": "PNU6E71",
   "rows": [],
   "total": 0
  },
  {
+  "group": "Fevereiro 2026",
   "sheet": "ARGO 2025 UAI-6A71",
   "plate": "UAI6A71",
   "rows": [

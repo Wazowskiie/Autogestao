@@ -5,6 +5,8 @@
 export const PAGE_IDS = [
   'dashboard', 'inventory', 'sales', 'customers', 'leads', 'chat', 'sellers', 'financial', 'closing',
   'promissory', 'simulator', 'parts', 'renave', 'ads', 'site', 'settings', 'assistant',
+  // Só aparece para quem o dono marcar (não entra no padrão de ninguém)
+  'vehicle-costs',
 ] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 
@@ -30,6 +32,7 @@ const API_PAGES: Record<string, [PageId[], PageId[]]> = {
   assistant: [['assistant'], []],
   billing: [['settings'], []],
   workshop: [['closing', 'settings'], ['dashboard', 'inventory', 'financial']],
+  'vehicle-costs': [['vehicle-costs'], []],
 };
 /** Sempre liberado: login, plano da loja (para montar o menu) e site público */
 const ALWAYS = new Set(['auth', 'plans', 'storefront', '']);

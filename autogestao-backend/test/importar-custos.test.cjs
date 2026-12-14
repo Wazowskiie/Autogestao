@@ -50,6 +50,21 @@ test('simulação não grava; aplicar usa só a entrada mais recente e não dupl
   assert.equal(r.imported.length, 0);
   assert.equal(await prisma.vehicleExpense.count({ where: { vehicleId: etios.id } }), 2);
 
+  assert.equal(await prisma.vehicleCostSheet.count({ where: { dealershipId: shop.id } }), 4);
   r = await importCosts(prisma, sheets, { apply: true, includeWithExpenses: true, log: quiet });
+  assert.equal(await prisma.vehicleCostSheet.count({ where: { dealershipId: shop.id } }), 4);
   assert.equal(await prisma.vehicleExpense.count({ where: { vehicleId: gol.id } }), 2);
+});
+
+test('tela Gastos dos carros: histórico, gastos por período e acesso só para quem tem a tela', async () => {
+  const { VehicleCostsService } = require('../dist/src/vehicle-costs/vehicle-costs.service');
+  const { pageAllows } = require('../dist/src/common/page-access');
+  const svc = new VehicleCostsService(prisma);
+  const arch = await svc.archive(shop.id, { search: 'osv-5g33' });
+  assert.equal(arch.sheets.length, 2);
+  const exp = await svc.expenses(shop.id, { from: '2026-11-01', to: '2026-11-30' });
+  assert.equal(exp.vehicles.length, 1);
+  assert.equal(exp.total, 200);
+  assert.equal(pageAllows(['vehicle-costs'], 'GET', '/api/v1/vehicle-costs/archive'), true);
+  assert.equal(pageAllows(['closing', 'inventory'], 'GET', '/api/v1/vehicle-costs/archive'), false);
 });
