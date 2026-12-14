@@ -984,7 +984,7 @@ function CommissionRulesCard({ canEdit, store, onSaved }: { canEdit: boolean; st
   return (
     <div style={card}>
       <SectionTitle title="Comissão dos vendedores"
-        subtitle="Igual para todos os vendedores, calculada sobre o valor da venda conforme a forma de pagamento. Vale para as vendas registradas daqui em diante." />
+        subtitle="Igual para todos os vendedores. A % muda conforme a forma de pagamento e é calculada sobre o lucro do veículo: valor da venda − custo de compra − gastos do veículo." />
       {n.el && <div style={{ marginBottom: 12 }}>{n.el}</div>}
       <div style={{ maxWidth: 560 }}>
         {row("À vista (dinheiro, PIX, cartão, transferência)", pctInput("cash"))}

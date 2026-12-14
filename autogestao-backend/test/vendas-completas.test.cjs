@@ -36,9 +36,9 @@ test('Comissão automática, despesas e financiamento com retorno no lucro', asy
     expenses: [{ description: 'Transferência', amount: 250 }, { description: 'Brinde capacete', amount: 150, paid: false }],
     warrantyDays: 90, warrantyCoverage: 'Motor e câmbio',
   }, ownerActor);
-  // comissão 2% de 30.000 = 600; lucro = 30000-24000-400-600+800 = 5800
-  assert.equal(Number(s.commissionAmount), 600);
-  assert.equal(Number(s.profit), 5800);
+  // comissão 2% do lucro do veículo (30.000 − 24.000 = 6.000) = 120; lucro = 30000-24000-400-120+800 = 6280
+  assert.equal(Number(s.commissionAmount), 120);
+  assert.equal(Number(s.profit), 6280);
   assert.equal(s.expenses.length, 2);
   assert.equal(s.warrantyDays, 90);
   const f = await fin(s.id);
@@ -52,7 +52,7 @@ test('Comissão automática, despesas e financiamento com retorno no lucro', asy
 
   // Banco depositou: financiamento e retorno ficam pagos; retorno sobe para 1.000
   const s2 = await sales.updateFinancing(shop.id, s.id, p.id, { status: 'paid', receivedAt: '2026-10-20', returnAmount: 1000 });
-  assert.equal(Number(s2.profit), 6000);
+  assert.equal(Number(s2.profit), 6480); // 6280 + 200 a mais de retorno
   const f2 = await fin(s.id);
   assert.equal(f2.find((t) => t.id === financing.id).paid, true);
   const ret = f2.find((t) => t.category === 'Retorno de financiamento');
@@ -60,10 +60,10 @@ test('Comissão automática, despesas e financiamento com retorno no lucro', asy
 
   // Despesa nova e remoção
   const s3 = await sales.addExpense(shop.id, s.id, { description: 'Vistoria', amount: 120 });
-  assert.equal(Number(s3.profit), 5880);
+  assert.equal(Number(s3.profit), 6360);
   const vist = s3.expenses.find((e) => e.description === 'Vistoria');
   const s4 = await sales.removeExpense(shop.id, s.id, vist.id);
-  assert.equal(Number(s4.profit), 6000);
+  assert.equal(Number(s4.profit), 6480);
   const brinde = s4.expenses.find((e) => e.description === 'Brinde capacete');
   await sales.updateExpense(shop.id, s.id, brinde.id, { paid: true });
   assert.equal((await prisma.financialTransaction.findUnique({ where: { id: brinde.financialTransactionId } })).paid, true);
@@ -157,4 +157,37 @@ test('Cancelamento (distrato): histórico fica, veículo volta e pode ser vendid
   assert.equal(again.status, 'active');
   const list = await sales.findAll(shop.id, { status: 'canceled' });
   assert.equal(list.total, 1);
+});
+
+test('Comissão é % sobre o lucro do veículo e acompanha os gastos da moto', async () => {
+  const { recomputeProfitForVehicle } = require('../dist/src/sales/sale-profit');
+  const v = await mkVehicle(20000, 15000);
+  await prisma.vehicleExpense.create({ data: { dealershipId: shop.id, vehicleId: v.id, kind: 'expense', description: 'Pneu', amount: 1000, status: 'paid', addToCost: true } });
+  const s = await sales.create(shop.id, owner.id, { vehicleId: v.id, customerId: cust.id, sellerId: seller.id, price: 20000, cost: 15000, payments: [{ method: 'pix', amount: 20000 }] }, ownerActor);
+  // 2% de (20.000 − 15.000 − 1.000) = 80
+  assert.equal(Number(s.commissionAmount), 80);
+  // Gasto lançado depois da venda: comissão (e o Financeiro) acompanham
+  await prisma.vehicleExpense.create({ data: { dealershipId: shop.id, vehicleId: v.id, kind: 'expense', description: 'Pintura', amount: 2000, status: 'paid', addToCost: true } });
+  await recomputeProfitForVehicle(prisma, v.id);
+  const after = await prisma.sale.findUnique({ where: { id: s.id } });
+  assert.equal(Number(after.commissionAmount), 40);
+  assert.equal(Number((await prisma.financialTransaction.findUnique({ where: { id: after.commissionTransactionId } })).amount), 40);
+  assert.equal(Number(after.profit), 20000 - 15000 - 3000 - 40);
+});
+
+test('Script recalcula comissões não pagas (ex.: vendedor sem % passa a usar a comissão da loja)', async () => {
+  const { recalcCommissions } = require('../scripts/recalcular-comissoes.cjs');
+  const semPct = await prisma.user.create({ data: { dealershipId: shop.id, role: 'seller', name: 'Gil', email: 'gil@vc.invalid', passwordHash: 'x' } });
+  const v = await mkVehicle(20000, 15000);
+  const s = await sales.create(shop.id, owner.id, { vehicleId: v.id, customerId: cust.id, sellerId: semPct.id, price: 20000, cost: 15000, payments: [{ method: 'pix', amount: 20000 }] }, ownerActor);
+  assert.equal(Number(s.commissionAmount), 0);
+  await prisma.dealership.update({ where: { id: shop.id }, data: { commissionRules: { cash: 10, financing: 10, promissoryHigh: 8, promissoryHighMinDown: 50, promissoryLow: 5 } } });
+  const quiet = () => {};
+  let ch = await recalcCommissions(prisma, { slug: shop.slug, log: quiet });
+  assert.ok(ch.some((c) => c.contract === s.contractNumber && c.after === 500));
+  assert.equal(Number((await prisma.sale.findUnique({ where: { id: s.id } })).commissionAmount), 0); // simulação não grava
+  await recalcCommissions(prisma, { slug: shop.slug, apply: true, log: quiet });
+  const after = await prisma.sale.findUnique({ where: { id: s.id } });
+  assert.equal(Number(after.commissionAmount), 500);
+  assert.ok(after.commissionTransactionId);
 });

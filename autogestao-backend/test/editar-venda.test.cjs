@@ -106,7 +106,7 @@ test('edição completa: mesmo contrato, valores, cliente, vendedor e pagamentos
   assert.equal(edited.customerId, cliente2.id);
   assert.equal(edited.sellerId, seller2.id);
   assert.equal(Number(edited.alienationFee), 450);
-  assert.equal(Number(edited.commissionAmount), 210, 'comissão recalculada: 2% do vendedor novo');
+  assert.equal(Number(edited.commissionAmount), 66, 'comissão recalculada: 2% do vendedor novo sobre o lucro (10.500 − 7.200)');
   assert.ok(edited.editedAt);
   assert.deepEqual(edited.payments.map((p) => p.method).sort(), ['cash', 'promissory']);
 
@@ -188,7 +188,7 @@ test('comissão já paga continua igual na edição', async () => {
   await prisma.sale.update({ where: { id: sale.id }, data: { commissionPaidAt: new Date() } });
   await prisma.financialTransaction.update({ where: { id: sale.commissionTransactionId }, data: { paid: true } });
   const edited = await sales.replace(shop.id, sale.id, owner.id, { vehicleId: v.id, customerId: cliente.id, price: 20000, cost: 7000, payments: [{ method: 'pix', amount: 20000 }] }, actor());
-  assert.equal(Number(edited.commissionAmount), 100);
+  assert.equal(Number(edited.commissionAmount), 30); // 1% de 3.000 (lucro), já paga: não muda
   assert.equal(edited.commissionTransactionId, sale.commissionTransactionId);
   assert.equal((await txs(sale.id)).filter((x) => x.category === 'Comissão de vendedor').length, 1);
 });
