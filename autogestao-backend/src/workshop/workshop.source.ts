@@ -19,6 +19,8 @@ export interface SourceWorkOrder {
 export interface StockVehicle {
   id: string; type: string; brand: string; model: string; version: string | null; year: number;
   color: string | null; plate: string | null; km: number; chassis: string | null; status: string;
+  /** Moto vendida: nome do comprador (para escolher o cliente na OS) */
+  customerName?: string | null;
 }
 export interface WorkshopSource {
   closedSessions(days: number): Promise<SourceClosing[]>;
