@@ -750,12 +750,13 @@ function duplicataBody(doc: SaleDocuments) {
 
 // ---------------- Demais impressos ----------------
 
-function warrantyBody(doc: SaleDocuments, copy = false): [string, string] {
+/** model: força o modelo de moto ou de carro; sem ele, segue o tipo do veículo da venda */
+function warrantyBody(doc: SaleDocuments, copy = false, model?: "moto" | "carro"): [string, string] {
   const s = doc.dealership, c = doc.customer, v = doc.vehicle;
   const days = doc.warrantyDays ?? 0;
   const period = days === 90 ? "três meses" : days ? `${days} (${integerWords(days)}) dias` : blank(80);
   const daysText = days ? `${integerWords(days)} (${days}) dias` : `${blank(80)} dias`;
-  const isMoto = v.type === "moto";
+  const isMoto = model ? model === "moto" : v.type === "moto";
   const cl: string[] = isMoto ? [
     `A empresa ${esc(s.name)} assegura ao cliente acima identificado uma garantia de ${daysText} contados a partir da data DA COMPRA ou emissão deste documento.`,
     `Essa garantia cobre somente ${doc.warrantyCoverage ? esc(doc.warrantyCoverage) : "caixa de marcha, pistão, segmento, embreagem, biela, corrente de comando, vazamentos, campana, regulagem de válvula como um todo"}.`,
@@ -1140,10 +1141,13 @@ export interface SalePrint {
 const needsWarranty = (doc: SaleDocuments) => (doc.warrantyDays ? null : "Esta venda foi registrada sem garantia da loja.");
 const needsNotes = (doc: SaleDocuments) => (doc.promissoryNotes.length ? null : "Esta venda não tem promissórias.");
 
+/** Atalho "garantia" fora da lista: usa o modelo pelo tipo do veículo da venda */
+const WARRANTY_AUTO: SalePrint = { id: "warranty-auto", title: "Certificado de Garantia Saída", build: (d) => warrantyBody(d), unavailable: needsWarranty };
+
 /** Lista na mesma ordem da tela "Impressos de saída" */
 export const SALE_PRINTS: SalePrint[] = [
-  { id: "warranty", title: "Certificado de Garantia Saída", build: (d) => warrantyBody(d), unavailable: needsWarranty },
-  { id: "warranty-copy", title: "Certificado de Garantia Saída (Cópia)", build: (d) => warrantyBody(d, true), unavailable: needsWarranty },
+  { id: "warranty", title: "Certificado de Garantia Saída - moto", build: (d) => warrantyBody(d, false, "moto"), unavailable: needsWarranty },
+  { id: "warranty-car", title: "Certificado de Garantia Saída - carro", build: (d) => warrantyBody(d, false, "carro"), unavailable: needsWarranty },
   { id: "checklist-car", title: "Checklist de Saída - carro", build: (d) => checklistBody(d, "carro") },
   { id: "checklist-moto", title: "Checklist de Saída - moto", build: (d) => checklistBody(d, "moto") },
   { id: "contract", title: "Contrato de venda", build: (d) => contractBody(d, "default") },
@@ -1227,7 +1231,7 @@ const safeFileName = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").r
  * A aba é aberta antes de buscar os dados para o navegador não bloquear como pop-up.
  */
 export async function openSalePrint(saleId: string, printId: string, format: PrintFormat = "html", docData?: SaleDocuments) {
-  const print = SALE_PRINTS.find((p) => p.id === printId);
+  const print = printId === WARRANTY_AUTO.id ? WARRANTY_AUTO : SALE_PRINTS.find((p) => p.id === printId);
   if (!print) throw new Error("Impresso não encontrado");
   const win = format === "doc" ? null : window.open("", "_blank");
   if (format !== "doc" && !win) throw new Error("O navegador bloqueou a nova aba. Libere os pop-ups para este site e tente de novo.");
@@ -1266,7 +1270,7 @@ export async function openSaleDocument(saleId: string, kind: SaleDocumentKind, o
     } catch (e) { win.close(); throw e; }
     return;
   }
-  return openSalePrint(saleId, kind, "html");
+  return openSalePrint(saleId, kind === "warranty" ? WARRANTY_AUTO.id : kind, "html");
 }
 
 /** Usado pelos testes: HTML completo de um impresso */
