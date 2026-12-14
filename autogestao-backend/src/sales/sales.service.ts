@@ -1075,11 +1075,20 @@ export class SalesService {
     return isSeller(actor) ? saleForSeller(sale) : sale;
   }
 
-  async summary(dealershipId: string, period?: string | { month?: string; from?: string; to?: string }, actor?: AuthenticatedUser) {
+  async summary(dealershipId: string, period?: string | { month?: string; from?: string; to?: string }, actor?: AuthenticatedUser, sellerId?: string) {
     const where: any = { dealershipId };
-    if(actor?.role==='seller') where.sellerId=actor.userId;
     const range = periodRange(typeof period === 'string' ? { month: period } : period ?? {});
     if (range) where.soldAt = range;
+    // Quem vendeu no período (para o filtro por vendedor da tela Vendas)
+    const sellerGroups = isSeller(actor) ? [] : await this.prisma.sale.groupBy({ by: ['sellerId'], where: { ...where, status: 'active' }, _count: { _all: true } });
+    const sellerNames = sellerGroups.length
+      ? await this.prisma.user.findMany({ where: { id: { in: sellerGroups.map((g) => g.sellerId) } }, select: { id: true, name: true } })
+      : [];
+    const sellers = sellerGroups
+      .map((g) => ({ id: g.sellerId, name: sellerNames.find((u) => u.id === g.sellerId)?.name ?? '—', count: g._count._all }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    if (actor?.role === 'seller') where.sellerId = actor.userId;
+    else if (sellerId) where.sellerId = sellerId;
 
     const canceledCount = await this.prisma.sale.count({ where: { ...where, status: 'canceled' } });
     const sales = await this.prisma.sale.findMany({ where: { ...where, status: 'active' } });
@@ -1098,7 +1107,7 @@ export class SalesService {
     const hatTrickBonus = Math.round(tricks.reduce((t, x) => t + x.bonus, 0) * 100) / 100;
     // Vendedor: só quantidade, valor vendido e a própria comissão
     if (isSeller(actor)) return { count: sales.length, totalRevenue, totalCost: null, totalProfit: null, avgMargin: null, totalCommission, hatTricks, hatTrickBonus, canceledCount };
-    return { count: sales.length, totalRevenue, totalCost, totalProfit, avgMargin, totalCommission, hatTricks, hatTrickBonus, canceledCount };
+    return { count: sales.length, totalRevenue, totalCost, totalProfit, avgMargin, totalCommission, hatTricks, hatTrickBonus, canceledCount, sellers };
   }
 
   // Só owner/admin podem editar — proteção feita no controller via @Roles
