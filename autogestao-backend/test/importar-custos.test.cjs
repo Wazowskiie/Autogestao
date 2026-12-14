@@ -92,3 +92,19 @@ test('tela Gastos dos carros: lançar, editar e apagar gasto', async () => {
   await ctl.remove(user, v.id, e.id);
   assert.equal(await prisma.vehicleExpense.count({ where: { vehicleId: v.id } }), 0);
 });
+
+test('carro que voltou para a loja: gastos da entrada anterior saem do carro e ficam no histórico', async () => {
+  const sf = await car('Spacefox', 'LSR4C73');
+  const old = [{ group: 'Julho 2025', sheet: 'SPACEFOX LSR-4C73', plate: 'LSR4C73', total: 300, rows: [{ date: '2025-07-17', desc: 'BUZINA', amount: 300 }] }];
+  // simula a importação antiga (antes da regra)
+  await prisma.vehicleExpense.create({ data: { dealershipId: shop.id, vehicleId: sf.id, kind: 'expense', description: 'BUZINA', supplier: 'Planilha CUSTOS CARROS 2026', amount: 300, status: 'paid', addToCost: true } });
+  let r = await importCosts(prisma, old, { log: quiet });
+  assert.equal(r.removed.length, 1);
+  assert.equal(await prisma.vehicleExpense.count({ where: { vehicleId: sf.id } }), 1);
+  r = await importCosts(prisma, old, { apply: true, log: quiet });
+  assert.equal(await prisma.vehicleExpense.count({ where: { vehicleId: sf.id } }), 0);
+  r = await importCosts(prisma, old, { apply: true, log: quiet });
+  assert.equal(r.imported.length, 0);
+  assert.match(r.skipped[0].why, /entrada anterior/);
+  assert.equal(await prisma.vehicleCostSheet.count({ where: { dealershipId: shop.id, plate: 'LSR4C73' } }), 1);
+});
