@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSaleDto, EXPENSE_CATEGORY, ReplaceSaleDto, SaleExpenseKind, TRADE_IN_DEBT_NAMES } from './dto/create-sale.dto';
 import { hatTricksBySeller } from './hat-trick';
-import { recomputeSaleProfit, vehicleCostsTotal } from './sale-profit';
+import { commissionBase, commissionFrom, recomputeSaleProfit, vehicleCostsTotal } from './sale-profit';
 import { QuerySaleDto } from './dto/query-sale.dto';
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type';
 import { Prisma } from '../generated/prisma/client';
@@ -381,19 +381,20 @@ export class SalesService {
     const commissionRate = shopRules ? commissionRateByRules(shopRules, kind, downPercent) : commissionRateFor(seller, kind);
     // Comissão já paga ao vendedor não muda na edição
     const keepCommission = !!existing?.commissionPaidAt;
+    // Gastos lançados na moto (oficina, peças...) saem do lucro e da base da comissão
+    const vehicleCosts = await vehicleCostsTotal(this.prisma, dto.vehicleId);
+    // Comissão = % (conforme a forma de pagamento) sobre o lucro do veículo: venda − custo − gastos
     const commissionAmount = keepCommission
       ? round2(Number(existing!.commissionAmount))
       : dto.commissionAmount != null
         ? round2(Number(dto.commissionAmount))
-        : round2((dto.price * commissionRate) / 100);
+        : commissionFrom(commissionBase(dto.price, dto.cost, vehicleCosts), commissionRate);
     // Taxa de alienação: só em venda com promissórias. Vira uma promissória própria, fora do preço do veículo
     const alienationFee = promissory ? round2(Number(dto.alienationFee ?? 0)) : 0;
     if (alienationFee > 0 && !dto.alienationDueDate) throw new BadRequestException('Informe o vencimento da promissória da taxa de alienação.');
     const alienationDueDate = alienationFee > 0 ? parseDateOnly(dto.alienationDueDate) : null;
     const returnsTotal = round2(payments.reduce((t, p) => t + p.returnAmount, 0));
 
-    // Gastos lançados na moto (oficina, peças...) também saem do lucro
-    const vehicleCosts = await vehicleCostsTotal(this.prisma, dto.vehicleId);
     const profit = round2(dto.price - dto.cost - vehicleCosts - feesTotal - expensesTotal - commissionAmount + returnsTotal);
     const margin = dto.cost > 0 ? (profit / dto.cost) * 100 : 0;
     const soldAt = parseDateOnly(dto.soldAt);

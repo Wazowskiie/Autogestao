@@ -54,8 +54,8 @@ test('Venda do vendedor: custo vem do veículo, comissão vem do cadastro e a re
   assert.equal(saleAna.vehicle.cost, null);
   const stored = await prisma.sale.findUnique({ where: { id: saleAna.id } });
   assert.equal(Number(stored.cost), 15000);            // ignorou o "1" enviado
-  assert.equal(Number(stored.commissionAmount), 400);  // 2% de 20.000, ignorou 9999
-  assert.equal(Number(stored.profit), 20000 - 15000 - 400);
+  assert.equal(Number(stored.commissionAmount), 100);  // 2% do lucro (20.000 − 15.000), ignorou 9999
+  assert.equal(Number(stored.profit), 20000 - 15000 - 100);
   await assert.rejects(() => sales.create(shop.id, ana.id, { vehicleId: moto2.id, customerId: cliAna.id, price: 20000, cost: 0, sellerId: beto.id }, asUser(ana)), /somente para si/);
   saleBeto = await sales.create(shop.id, owner.id, { vehicleId: moto2.id, customerId: cliBeto.id, price: 20000, cost: 15000, sellerId: beto.id, payments: [{ method: 'promissory', amount: 20000 }] }, asUser(owner));
 });
@@ -66,7 +66,7 @@ test('Vendas: vendedor vê só as dele, sem custo/lucro; resumo só com a própr
   assert.equal(mine.items[0].profit, null);
   await assert.rejects(() => sales.findOne(shop.id, saleBeto.id, asUser(ana)), /não encontrada/);
   const sum = await sales.summary(shop.id, undefined, asUser(ana));
-  assert.deepEqual({ count: sum.count, rev: sum.totalRevenue, profit: sum.totalProfit, cost: sum.totalCost, com: sum.totalCommission }, { count: 1, rev: 20000, profit: null, cost: null, com: 400 });
+  assert.deepEqual({ count: sum.count, rev: sum.totalRevenue, profit: sum.totalProfit, cost: sum.totalCost, com: sum.totalCommission }, { count: 1, rev: 20000, profit: null, cost: null, com: 100 });
   const all = await sales.summary(shop.id, undefined, asUser(owner));
   assert.equal(all.count, 2); assert.ok(all.totalProfit > 0);
 });
@@ -74,7 +74,7 @@ test('Vendas: vendedor vê só as dele, sem custo/lucro; resumo só com a própr
 test('Vendedores: cada vendedor enxerga só os próprios números', async () => {
   const mine = await sellers.findAll(shop.id, undefined, asUser(ana));
   assert.deepEqual(mine.map((s) => s.id), [ana.id]);
-  assert.equal(mine[0].metrics.commission, 400); assert.equal(mine[0].metrics.totalProfit, null);
+  assert.equal(mine[0].metrics.commission, 100); assert.equal(mine[0].metrics.totalProfit, null);
   await assert.rejects(() => sellers.findOne(shop.id, beto.id, asUser(ana)), /não encontrado/);
   assert.equal((await sellers.findAll(shop.id, undefined, asUser(owner))).length, 2);
 });

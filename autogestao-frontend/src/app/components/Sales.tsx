@@ -1142,7 +1142,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
   const feesTotal = round2(payments.reduce((s, p) => s + (isCard(p.method) ? (num(p.amount) * num(p.feePercent)) / 100 : 0), 0));
   const expensesTotal = round2(saleExpenses.reduce((s, e) => s + num(e.amount), 0));
   const returnsTotal = round2(payments.reduce((s, p) => s + (isFinancing(p.method) ? num(p.returnAmount ?? "") : 0), 0));
-  // Comissão: % do vendedor sobre o preço (o dono/admin pode mudar o valor)
+  // Comissão: % (pela forma de pagamento) sobre o lucro do veículo = venda − custo − gastos (o dono/admin pode mudar o valor)
   const sellerForCommission = sellers.find(x => x.id === (sellerId || auth.user?.id));
   // Mesma regra do servidor: financiamento/consórcio > promissórias > à vista
   const saleKind: "financing" | "promissory" | "cash" =
@@ -1157,7 +1157,8 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
     : saleKind === "promissory" ? sellerForCommission?.commissionRatePromissory ?? baseRate
     : baseRate);
   const saleKindLabel = { financing: "venda financiada", promissory: "venda com promissórias", cash: "venda à vista" }[saleKind];
-  const autoCommission = Number.isFinite(priceNum) ? round2((priceNum * commissionRate) / 100) : 0;
+  const commissionBase = Number.isFinite(priceNum) && Number.isFinite(costNum) ? Math.max(0, round2(priceNum - costNum - vehicleCostsTotal)) : 0;
+  const autoCommission = round2((commissionBase * commissionRate) / 100);
   const commissionAmount = commissionText !== null ? num(commissionText) : autoCommission;
   const profit = Number.isFinite(priceNum) && Number.isFinite(costNum)
     ? round2(priceNum - costNum - vehicleCostsTotal - feesTotal - expensesTotal - commissionAmount + returnsTotal) : null;

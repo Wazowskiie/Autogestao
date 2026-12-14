@@ -47,13 +47,14 @@ test('Vendedor com CPF e três comissões; venda usa a comissão certa', async (
     const s = await sales.create(shop.id, owner.id, { vehicleId: v.id, customerId: cliente.id, sellerId: ana.id, price: 10000, cost: 7000, payments: [{ method, amount: 10000 }] });
     return [Number(s.commissionAmount), Number(s.commissionRate)];
   };
-  assert.deepEqual(await venda('pix'), [200, 2]);
-  assert.deepEqual(await venda('promissory'), [300, 3]);
-  assert.deepEqual(await venda('financing'), [150, 1.5]);
+  // Comissão é % sobre o lucro do veículo: 10.000 − 7.000 = 3.000
+  assert.deepEqual(await venda('pix'), [60, 2]);
+  assert.deepEqual(await venda('promissory'), [90, 3]);
+  assert.deepEqual(await venda('financing'), [45, 1.5]);
   // Limpar uma das comissões: volta a usar a da venda à vista; CPF vazio apaga
   const upd = await sellers.update(shop.id, ana.id, { commissionRateFinancing: null, cpf: '' });
   assert.equal(upd.commissionRateFinancing, null); assert.equal(upd.cpf, null);
-  assert.deepEqual(await venda('financing'), [200, 2]);
+  assert.deepEqual(await venda('financing'), [60, 2]);
 });
 
 test('Cliente com contato de recado', async () => {
@@ -109,10 +110,10 @@ test('Comissão da loja: à vista 9%, financiada 10%, promissória 7% (entrada �
     const s = await sales.create(shop.id, beto.id, { vehicleId: v.id, customerId: meuCliente.id, price: 10000, cost: 7000, payments }, asBeto);
     return [Number(s.commissionRate), Number(s.commissionAmount)];
   };
-  assert.deepEqual(await venda([{ method: 'pix', amount: 10000 }]), [9, 900]);
-  assert.deepEqual(await venda([{ method: 'financing', amount: 10000 }]), [10, 1000]);
-  assert.deepEqual(await venda([{ method: 'pix', amount: 6500 }, { method: 'promissory', amount: 3500 }]), [7, 700]);
-  assert.deepEqual(await venda([{ method: 'cash', amount: 6200 }, { method: 'promissory', amount: 3800 }]), [5, 500]);
+  assert.deepEqual(await venda([{ method: 'pix', amount: 10000 }]), [9, 270]);
+  assert.deepEqual(await venda([{ method: 'financing', amount: 10000 }]), [10, 300]);
+  assert.deepEqual(await venda([{ method: 'pix', amount: 6500 }, { method: 'promissory', amount: 3500 }]), [7, 210]);
+  assert.deepEqual(await venda([{ method: 'cash', amount: 6200 }, { method: 'promissory', amount: 3800 }]), [5, 150]);
   // Entrada abaixo de 60%: vendedor não consegue registrar
   await assert.rejects(venda([{ method: 'pix', amount: 5000 }, { method: 'promissory', amount: 5000 }]), /abaixo do mínimo de 60%/);
   await prisma.dealership.update({ where: { id: shop.id }, data: { commissionRules: require('../dist/src/generated/prisma/client').Prisma.DbNull, minDownPaymentPercent: null } });
