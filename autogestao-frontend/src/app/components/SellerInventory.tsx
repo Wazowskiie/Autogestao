@@ -214,7 +214,7 @@ function VehicleSheet({ vehicle: v, onClose, onReserve, onSell }: { vehicle: api
   const yes = (b: boolean | null) => (b == null ? null : b ? "Sim" : "Não");
   const rows: [string, string | number | null][] = [
     ["Ano", yearOf(v)], ["Km", v.type === "other" ? null : `${v.km.toLocaleString("pt-BR")} km`],
-    ["Cor", v.color], ["Placa", v.plate], ["Combustível", v.fuel], ["Câmbio", v.transmission],
+    ["Cor", v.color], ["Placa", v.plate], ["Chassi", v.chassis], ["Renavam", v.renavam], ["Combustível", v.fuel], ["Câmbio", v.transmission],
     ["Cilindrada", v.engineCc ? `${v.engineCc} cc` : null], ["Portas", v.doors], ["Donos", v.ownerCount],
     ["IPVA pago", yes(v.ipvaPaid)], ["Aceita troca", yes(v.acceptsTrade)], ["Chave reserva", yes(v.hasSpareKey)], ["Manual", yes(v.hasManual)],
   ];
