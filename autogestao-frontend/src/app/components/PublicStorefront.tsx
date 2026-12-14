@@ -155,7 +155,9 @@ export function PublicStorefront({ slug, preview }: { slug: string; onNavigate?:
   }
 
   return (
-    <div className="size-full overflow-y-auto bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
+    // "relative": os textos escondidos dos leitores de tela (sr-only, que são position:absolute)
+    // ficam presos aqui dentro. Sem isso eles esticavam a página e aparecia uma área branca embaixo.
+    <div className="size-full overflow-y-auto relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
       <div className="mx-auto px-4 sm:px-6 py-6" style={{ maxWidth: 1200 }}>
         {/* Cabeçalho da loja */}
         <header className="mb-8">
