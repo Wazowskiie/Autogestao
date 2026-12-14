@@ -124,7 +124,7 @@ export function Dashboard({ onNavigate }: PageProps) {
       <div className="flex items-center justify-between px-6 py-4 flex-shrink-0"
         style={{ background: "#fff", borderBottom: "0.5px solid rgba(0,0,0,0.08)" }}>
         <div>
-          <h2 style={{ marginBottom: 2 }}>Bom dia, {userName} 👋</h2>
+          <h2 style={{ marginBottom: 2 }}>{(() => { const h = new Date().getHours(); return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; })()}, {userName} 👋</h2>
           <p style={{ fontSize: 13, color: "#6B7280" }}>{todayFormatted}</p>
         </div>
         <div className="flex items-center gap-3">

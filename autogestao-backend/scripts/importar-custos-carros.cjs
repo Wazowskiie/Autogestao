@@ -14,6 +14,9 @@
 // - Os gastos entram como "Gasto" já pago, somando no custo (e no lucro da venda, se já foi vendido).
 //   Não criam lançamento no Financeiro (são gastos antigos, já pagos).
 // - Rodar de novo não duplica: carro que já recebeu a importação é pulado.
+// - Só entram gastos da entrada ATUAL (aba na seção "Em estoque" da planilha). Se a aba mais recente
+//   é de uma seção de vendidos (ex.: "Julho 2025"), o carro voltou para a loja e aqueles gastos são da
+//   entrada anterior: ficam só no histórico. Gastos assim importados antes são retirados do carro.
 // - Também guarda a planilha inteira (todas as abas) no histórico da tela "Gastos dos carros";
 //   rodar de novo substitui o histórico pela planilha atual.
 require('dotenv/config');
@@ -47,12 +50,30 @@ async function importCosts(prisma, sheets, opts = {}) {
   const byPlate = new Map();
   for (const v of vehicles) { const k = plateKey(v.plate); if (k && !byPlate.has(k)) byPlate.set(k, v); }
 
-  const result = { imported: [], skipped: [], notFound: [] };
+  const result = { imported: [], skipped: [], notFound: [], removed: [] };
   for (const [plate, sheet] of latestByPlate(sheets)) {
     const v = byPlate.get(plate);
     if (!v) { result.notFound.push({ plate, sheet: sheet.sheet }); continue; }
     if (!sheet.rows.length) { result.skipped.push({ plate, sheet: sheet.sheet, why: 'entrada mais recente sem gastos' }); continue; }
-    const existing = await prisma.vehicleExpense.findMany({ where: { vehicleId: v.id, kind: 'expense' }, select: { supplier: true, amount: true } });
+    const existing = await prisma.vehicleExpense.findMany({ where: { vehicleId: v.id, kind: 'expense' }, select: { id: true, supplier: true, amount: true } });
+    const isCurrentEntry = (sheet.group ?? 'Em estoque') === 'Em estoque';
+    if (!isCurrentEntry) {
+      // Carro voltou para a loja: gastos da planilha são da entrada anterior (só histórico)
+      const imported = existing.filter((e) => e.supplier === MARK);
+      if (imported.length) {
+        if (apply) {
+          await prisma.$transaction(async (tx) => {
+            await tx.vehicleExpense.deleteMany({ where: { id: { in: imported.map((e) => e.id) } } });
+            const { recomputeProfitForVehicle } = require(path.join(__dirname, '../dist/src/sales/sale-profit'));
+            await recomputeProfitForVehicle(tx, v.id);
+          });
+        }
+        result.removed.push({ plate, sheet: sheet.sheet, vehicle: `${v.brand} ${v.model}`, count: imported.length, total: imported.reduce((t, e) => t + Number(e.amount), 0) });
+      } else {
+        result.skipped.push({ plate, sheet: sheet.sheet, why: `gastos da entrada anterior (${sheet.group}): ficam só no histórico` });
+      }
+      continue;
+    }
     if (existing.some((e) => e.supplier === MARK)) { result.skipped.push({ plate, sheet: sheet.sheet, why: 'já importado' }); continue; }
     if (existing.length && !includeWithExpenses) {
       const tot = existing.reduce((t, e) => t + Number(e.amount), 0);
@@ -79,6 +100,10 @@ async function importCosts(prisma, sheets, opts = {}) {
   log(`Loja: ${shop.name}`);
   log(`\n${apply ? 'IMPORTADOS' : 'VÃO SER IMPORTADOS'} (${result.imported.length} carros):`);
   for (const r of result.imported) log(`  ${r.plate.padEnd(8)} ${r.vehicle.slice(0, 28).padEnd(28)} ${String(r.count).padStart(3)} gastos  ${brl(r.total).padStart(14)}   (aba "${r.sheet}")${r.status === 'sold' ? '  · vendido: lucro recalculado' : ''}`);
+  if (result.removed.length) {
+    log(`\n${apply ? 'RETIRADOS' : 'VÃO SER RETIRADOS'} (gastos de entrada anterior, ficam só no histórico):`);
+    for (const r of result.removed) log(`  ${r.plate.padEnd(8)} ${r.vehicle.slice(0, 28).padEnd(28)} ${String(r.count).padStart(3)} gastos  ${brl(r.total).padStart(14)}   (aba "${r.sheet}")`);
+  }
   log(`\nPULADOS (${result.skipped.length}):`);
   for (const r of result.skipped) log(`  ${r.plate.padEnd(8)} ${r.why}   (aba "${r.sheet}")`);
   log(`\nPlacas da planilha que não estão no sistema: ${result.notFound.length}`);
@@ -93,7 +118,7 @@ async function importCosts(prisma, sheets, opts = {}) {
   }
   result.history = sheets.length;
   log(`Histórico da tela "Gastos dos carros": ${sheets.length} abas ${apply ? 'gravadas' : 'vão ser gravadas'}.`);
-  if (!apply) log('\nNada foi gravado. Para gravar: node scripts/importar-custos-carros.cjs --aplicar');
+  if (!apply) log(`\nNada foi gravado. Para gravar: node scripts/importar-custos-carros.cjs${slug ? ` --loja ${slug}` : ''} --aplicar`);
   return result;
 }
 
