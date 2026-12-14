@@ -1,13 +1,12 @@
 import {
   LayoutDashboard, Car, Users, DollarSign, Megaphone,
   Globe, Settings, ChevronRight, Plus, LogOut, ShoppingBag,
-  UserCheck, FileText, Package, Plug, MessageSquare, ClipboardCheck, Calculator, Wrench, ExternalLink
-} from "lucide-react";
+  UserCheck, FileText, Package, Plug, MessageSquare, ClipboardCheck, Calculator, Wrench, ExternalLink, Receipt } from "lucide-react";
 
 type Page =
   | "dashboard" | "inventory" | "leads" | "financial"
   | "ads" | "site" | "settings" | "plans" | "login" | "storefront" | "onboarding"
-  | "sales" | "customers" | "sellers" | "promissory" | "parts" | "renave" | "chat" | "closing" | "simulator";
+  | "sales" | "customers" | "sellers" | "promissory" | "parts" | "renave" | "chat" | "closing" | "simulator" | "vehicle-costs";
 
 interface SidebarProps {
   currentPage: Page;
@@ -38,6 +37,8 @@ export const navItems = [
   { id: "sellers", label: "Vendedores", icon: UserCheck },
   { id: "financial", label: "Financeiro", icon: DollarSign },
   { id: "closing", label: "Fechamento", icon: ClipboardCheck },
+  // Só aparece para quem o dono marcar nas telas da pessoa
+  { id: "vehicle-costs", label: "Gastos dos carros", icon: Receipt },
   { id: "promissory", label: "Promissórias", icon: FileText },
   { id: "simulator", label: "Simular promissória", icon: Calculator },
   { id: "parts", label: "Peças", icon: Package },

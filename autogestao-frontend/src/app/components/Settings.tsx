@@ -1082,7 +1082,8 @@ const EXTRA_PAGES = [
 ];
 function PagesDialog({ user, onClose, onSave }: { user: s.StoreUser; onClose: () => void; onSave: (pages: string[] | null) => Promise<void> }) {
   const base = (user.role === "seller" ? sellerNavItems : navItems).filter((i) => i.id !== "settings");
-  const defaultAll = [...base.map((i) => i.id), ...EXTRA_PAGES.map((i) => i.id)];
+  // "Gastos dos carros" só fica marcado se o dono marcar
+  const defaultAll = [...base.map((i) => i.id), ...EXTRA_PAGES.map((i) => i.id)].filter((id) => id !== "vehicle-costs");
   const [custom, setCustom] = useState(!!user.pages);
   const [sel, setSel] = useState<string[]>(user.pages ?? defaultAll);
   const [saving, setSaving] = useState(false);
@@ -1110,7 +1111,7 @@ function PagesDialog({ user, onClose, onSave }: { user: s.StoreUser; onClose: ()
             <input type="radio" checked={custom} onChange={() => setCustom(true)} /> Escolher as telas
           </label>
           <div style={{ borderTop: "1px solid #EEF0F3", paddingTop: 6 }}>
-            {base.map((i) => row(i.id, i.label))}
+            {base.map((i) => row(i.id, i.label, i.id === "vehicle-costs" ? "Gastos de cada carro e histórico da planilha de custos. Só aparece para quem você marcar." : undefined))}
             {EXTRA_PAGES.map((i) => row(i.id, i.label, i.hint))}
             <p style={{ fontSize: 12, color: "#6B7280", marginTop: 6 }}>Minha conta (nome, telefone e senha) fica sempre liberada.</p>
           </div>

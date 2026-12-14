@@ -1124,3 +1124,22 @@ model WorkshopWorkOrder {
   @@unique([dealershipId, externalId])
   @@map("workshop_work_orders")
 }
+
+/// Histórico de gastos por entrada de carro, importado da planilha da loja (uma linha por aba)
+model VehicleCostSheet {
+  id           String   @id @default(uuid())
+  dealershipId String   @map("dealership_id")
+  /// Seção da planilha: "Em estoque", "Novembro 2026", "Vendidos 2022"...
+  group        String
+  title        String
+  plate        String?
+  position     Int
+  /// [{ date: "2026-11-10" | null, desc: string, amount: number }]
+  items        Json
+  total        Decimal  @db.Decimal(12, 2)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([dealershipId, position])
+  @@index([dealershipId, plate])
+  @@map("vehicle_cost_sheets")
+}

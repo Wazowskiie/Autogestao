@@ -20,6 +20,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { PromissoryNotesModule } from './promissory-notes/promissory-notes.module';
 import { SalesModule } from './sales/sales.module';
 import { ReservationsModule } from './reservations/reservations.module';
+import { VehicleCostsModule } from './vehicle-costs/vehicle-costs.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
 import { EsignModule } from './esign/esign.module';
 import { AdsModule } from './ads/ads.module';
@@ -53,6 +54,7 @@ import { PlansModule } from './plans/plans.module';
     LeadsModule,
     SalesModule,
     ReservationsModule,
+    VehicleCostsModule,
     WhatsappModule,
     EsignModule,
     AdsModule,
