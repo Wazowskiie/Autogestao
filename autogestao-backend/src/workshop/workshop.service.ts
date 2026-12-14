@@ -32,7 +32,7 @@ export function workOrderLines(wo: SourceWorkOrder) {
  * concluídas, e grava na loja configurada (OFICINA_LOJA):
  * - caixa fechado → registro travado, mostrado no Fechamento;
  * - OS de moto do estoque (pela placa) → lançamentos de despesa da moto, que entram no custo dela.
- * - motos/carros disponíveis e reservados → lista do estoque na oficina (escolhidos na Nova OS).
+ * - motos/carros (no estoque e vendidos, com o comprador) → lista na oficina, para escolher na Nova OS.
  * OS cancelada depois → os lançamentos dela são desfeitos.
  */
 @Injectable()
@@ -107,16 +107,21 @@ export class WorkshopService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Manda para a oficina as motos/carros que estão na loja (disponíveis e reservados), para escolher na Nova OS */
+  /** Manda para a oficina as motos/carros da loja (no estoque e vendidos, com o comprador), para escolher na Nova OS */
   private async pushStock(dealershipId: string, source: WorkshopSource) {
     if (!source.pushStock) return null;
     const vehicles = await this.prisma.vehicle.findMany({
-      where: { dealershipId, status: { in: ['available', 'reserved'] } },
-      select: { id: true, type: true, brand: true, model: true, version: true, year: true, color: true, plate: true, km: true, chassis: true, status: true },
+      where: { dealershipId },
+      select: {
+        id: true, type: true, brand: true, model: true, version: true, year: true, color: true, plate: true, km: true, chassis: true, status: true,
+        sales: { where: { status: 'active' }, orderBy: { soldAt: 'desc' }, take: 1, select: { customer: { select: { name: true } } } },
+      },
       orderBy: [{ brand: 'asc' }, { model: 'asc' }],
     });
     try {
-      return await source.pushStock(vehicles.map((v) => ({ ...v, type: String(v.type), status: String(v.status) })));
+      return await source.pushStock(vehicles.map(({ sales, ...v }) => ({
+        ...v, type: String(v.type), status: String(v.status), customerName: v.status === 'sold' ? sales[0]?.customer?.name ?? null : null,
+      })));
     } catch (e) {
       // Sem a função no banco da oficina, o resto da leitura continua valendo
       this.log.warn(`Estoque não enviado para a oficina: ${e instanceof Error ? e.message : String(e)}`);

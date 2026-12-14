@@ -84,16 +84,21 @@ test('Valor do mecânico entra como mão de obra no custo da moto', () => {
   assert.equal(workOrderLines({ id: 'z', code: null, status: 'completed', finishedAt: today, plate: 'x', mechanicAmount: 0, parts: [], services: [] }).length, 0);
 });
 
-test('Manda para a oficina só o estoque da loja configurada (disponíveis e reservados)', async () => {
-  await prisma.vehicle.create({ data: { dealershipId: milton.id, brand: 'Yamaha', model: 'FAZER 250', year: 2023, type: 'moto', price: 1, cost: 1, plate: 'VND1A11', status: 'sold' } });
+test('Manda para a oficina os veículos da loja configurada (estoque e vendidos, com o comprador)', async () => {
+  const vendida = await prisma.vehicle.create({ data: { dealershipId: milton.id, brand: 'Yamaha', model: 'FAZER 250', year: 2023, type: 'moto', price: 1, cost: 1, plate: 'VND1A11', status: 'sold' } });
+  const comprador = await prisma.customer.create({ data: { dealershipId: milton.id, name: 'JOÃO COMPRADOR' } });
+  const vend = await prisma.user.create({ data: { dealershipId: milton.id, role: 'seller', name: 'Vendedor', email: 'v@oficina.invalid', passwordHash: 'unused' } });
+  await prisma.sale.create({ data: { dealershipId: milton.id, vehicleId: vendida.id, customerId: comprador.id, sellerId: vend.id, price: 1, cost: 1 } });
   await prisma.vehicle.create({ data: { dealershipId: milton.id, brand: 'Ford', model: 'KA', year: 2019, type: 'car', price: 1, cost: 1, plate: 'RSV2B22', status: 'reserved', km: 50000 } });
   let pushed = null;
   ws.sourceFactory = () => ({ ...fake(), pushStock: async (v) => { pushed = v; return v.length; } });
   fakeData.orders = []; fakeData.sessions = [];
   const r = await ws.sync();
   const plates = pushed.map((v) => v.plate).sort();
-  assert.deepEqual(plates, ['RSV2B22', 'SBS0C29']);
-  assert.equal(r.stock, 2);
+  assert.deepEqual(plates, ['RSV2B22', 'SBS0C29', 'VND1A11']);
+  assert.equal(r.stock, 3);
+  assert.equal(pushed.find((v) => v.plate === 'VND1A11').customerName, 'JOÃO COMPRADOR');
+  assert.equal(pushed.find((v) => v.plate === 'SBS0C29').customerName, null);
   assert.equal(pushed.find((v) => v.plate === 'RSV2B22').type, 'car');
   // Se a oficina recusar (função ainda não criada), o resto da leitura segue
   ws.sourceFactory = () => ({ ...fake(), pushStock: async () => { throw new Error('function does not exist'); } });
