@@ -86,7 +86,7 @@ test('Valor do mecânico entra como mão de obra no custo da moto', () => {
 
 test('Manda para a oficina os veículos da loja configurada (estoque e vendidos, com o comprador)', async () => {
   const vendida = await prisma.vehicle.create({ data: { dealershipId: milton.id, brand: 'Yamaha', model: 'FAZER 250', year: 2023, type: 'moto', price: 1, cost: 1, plate: 'VND1A11', status: 'sold' } });
-  const comprador = await prisma.customer.create({ data: { dealershipId: milton.id, name: 'JOÃO COMPRADOR' } });
+  const comprador = await prisma.customer.create({ data: { dealershipId: milton.id, name: 'JOÃO COMPRADOR', phone: '85999990000', document: '123.456.789-09' } });
   const vend = await prisma.user.create({ data: { dealershipId: milton.id, role: 'seller', name: 'Vendedor', email: 'v@oficina.invalid', passwordHash: 'unused' } });
   await prisma.sale.create({ data: { dealershipId: milton.id, vehicleId: vendida.id, customerId: comprador.id, sellerId: vend.id, price: 1, cost: 1 } });
   await prisma.vehicle.create({ data: { dealershipId: milton.id, brand: 'Ford', model: 'KA', year: 2019, type: 'car', price: 1, cost: 1, plate: 'RSV2B22', status: 'reserved', km: 50000 } });
@@ -97,7 +97,8 @@ test('Manda para a oficina os veículos da loja configurada (estoque e vendidos,
   const plates = pushed.map((v) => v.plate).sort();
   assert.deepEqual(plates, ['RSV2B22', 'SBS0C29', 'VND1A11']);
   assert.equal(r.stock, 3);
-  assert.equal(pushed.find((v) => v.plate === 'VND1A11').customerName, 'JOÃO COMPRADOR');
+  const vend2 = pushed.find((v) => v.plate === 'VND1A11');
+  assert.deepEqual([vend2.customerName, vend2.customerPhone, vend2.customerDocument], ['JOÃO COMPRADOR', '85999990000', '123.456.789-09']);
   assert.equal(pushed.find((v) => v.plate === 'SBS0C29').customerName, null);
   assert.equal(pushed.find((v) => v.plate === 'RSV2B22').type, 'car');
   // Se a oficina recusar (função ainda não criada), o resto da leitura segue

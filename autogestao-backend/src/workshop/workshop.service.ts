@@ -114,13 +114,16 @@ export class WorkshopService implements OnModuleInit, OnModuleDestroy {
       where: { dealershipId },
       select: {
         id: true, type: true, brand: true, model: true, version: true, year: true, color: true, plate: true, km: true, chassis: true, status: true,
-        sales: { where: { status: 'active' }, orderBy: { soldAt: 'desc' }, take: 1, select: { customer: { select: { name: true } } } },
+        sales: { where: { status: 'active' }, orderBy: { soldAt: 'desc' }, take: 1, select: { customer: { select: { name: true, phone: true, document: true } } } },
       },
       orderBy: [{ brand: 'asc' }, { model: 'asc' }],
     });
     try {
       return await source.pushStock(vehicles.map(({ sales, ...v }) => ({
-        ...v, type: String(v.type), status: String(v.status), customerName: v.status === 'sold' ? sales[0]?.customer?.name ?? null : null,
+        ...v, type: String(v.type), status: String(v.status),
+        ...(v.status === 'sold' && sales[0]?.customer
+          ? { customerName: sales[0].customer.name, customerPhone: sales[0].customer.phone, customerDocument: sales[0].customer.document }
+          : { customerName: null, customerPhone: null, customerDocument: null }),
       })));
     } catch (e) {
       // Sem a função no banco da oficina, o resto da leitura continua valendo
