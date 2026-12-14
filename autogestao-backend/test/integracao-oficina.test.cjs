@@ -76,3 +76,28 @@ test('Sincroniza caixas e OS só na loja configurada; nada duplica; OS cancelada
   assert.equal((await ws.status(outra.id)).enabled, false);
   await assert.rejects(ws.syncFor(outra.id), /não está ligada/);
 });
+
+test('Valor do mecânico entra como mão de obra no custo da moto', () => {
+  const lines = workOrderLines({ id: 'y', code: 'OS-2', status: 'completed', finishedAt: today, plate: 'x', mechanicAmount: 150,
+    parts: [{ description: 'Carburador', quantity: 1, consumedQuantity: 1, unitCost: 120, status: 'consumed' }], services: [] });
+  assert.deepEqual(lines.map((l) => [l.description, l.amount]), [['Peça: Carburador', 120], ['Mão de obra (mecânico)', 150]]);
+  assert.equal(workOrderLines({ id: 'z', code: null, status: 'completed', finishedAt: today, plate: 'x', mechanicAmount: 0, parts: [], services: [] }).length, 0);
+});
+
+test('Manda para a oficina só o estoque da loja configurada (disponíveis e reservados)', async () => {
+  await prisma.vehicle.create({ data: { dealershipId: milton.id, brand: 'Yamaha', model: 'FAZER 250', year: 2023, type: 'moto', price: 1, cost: 1, plate: 'VND1A11', status: 'sold' } });
+  await prisma.vehicle.create({ data: { dealershipId: milton.id, brand: 'Ford', model: 'KA', year: 2019, type: 'car', price: 1, cost: 1, plate: 'RSV2B22', status: 'reserved', km: 50000 } });
+  let pushed = null;
+  ws.sourceFactory = () => ({ ...fake(), pushStock: async (v) => { pushed = v; return v.length; } });
+  fakeData.orders = []; fakeData.sessions = [];
+  const r = await ws.sync();
+  const plates = pushed.map((v) => v.plate).sort();
+  assert.deepEqual(plates, ['RSV2B22', 'SBS0C29']);
+  assert.equal(r.stock, 2);
+  assert.equal(pushed.find((v) => v.plate === 'RSV2B22').type, 'car');
+  // Se a oficina recusar (função ainda não criada), o resto da leitura segue
+  ws.sourceFactory = () => ({ ...fake(), pushStock: async () => { throw new Error('function does not exist'); } });
+  const r2 = await ws.sync();
+  assert.equal(r2.stock, null);
+  ws.sourceFactory = fake;
+});

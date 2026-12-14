@@ -10,13 +10,22 @@ export interface SourceClosing {
 /** OS lida do banco da oficina */
 export interface SourceWorkOrder {
   id: string; code: string | null; status: string; finishedAt: Date | null; plate: string | null;
+  /** Valor do mecânico (mão de obra da OS) */
+  mechanicAmount?: number;
   parts: { description: string; quantity: number; consumedQuantity: number; unitCost: number | null; status: string }[];
   services: { description: string; total: number; status: string }[];
+}
+/** Veículo do estoque enviado para a oficina */
+export interface StockVehicle {
+  id: string; type: string; brand: string; model: string; version: string | null; year: number;
+  color: string | null; plate: string | null; km: number; chassis: string | null; status: string;
 }
 export interface WorkshopSource {
   closedSessions(days: number): Promise<SourceClosing[]>;
   /** OS concluídas/entregues e canceladas nos últimos dias */
   workOrders(days: number): Promise<SourceWorkOrder[]>;
+  /** Substitui, no banco da oficina, a lista de motos/carros em estoque (usada na Nova OS) */
+  pushStock?(vehicles: StockVehicle[]): Promise<number>;
   close(): Promise<void>;
 }
 
@@ -24,7 +33,7 @@ const num = (v: unknown) => (v == null ? 0 : Number(v));
 
 /**
  * Lê o Supabase da oficina com o usuário `autogestao_leitura` (só SELECT em 7 tabelas).
- * Nada aqui escreve no banco da oficina.
+ * A única escrita é a lista do estoque, pela função `autogestao_sync_estoque`, que só mexe na tabela dela.
  */
 export class PgWorkshopSource implements WorkshopSource {
   private pool: Pool;
@@ -56,7 +65,7 @@ export class PgWorkshopSource implements WorkshopSource {
 
   async workOrders(days: number): Promise<SourceWorkOrder[]> {
     const { rows } = await this.pool.query(
-      `select wo.id, wo.code, wo.status, wo.finished_at, v.plate
+      `select wo.id, wo.code, wo.status, wo.finished_at, wo.mechanic_amount, v.plate
          from public.work_orders wo left join public.vehicles v on v.id = wo.vehicle_id
         where (wo.status in ('completed', 'delivered') and wo.finished_at >= now() - make_interval(days => $1))
            or (wo.status = 'cancelled' and wo.updated_at >= now() - make_interval(days => $1))`,
@@ -72,7 +81,7 @@ export class PgWorkshopSource implements WorkshopSource {
         `select work_order_id, description_snapshot, total, status from public.work_order_services where work_order_id = any($1)`, [ids]),
     ]);
     return rows.map((r) => ({
-      id: String(r.id), code: r.code, status: r.status, finishedAt: r.finished_at, plate: r.plate,
+      id: String(r.id), code: r.code, status: r.status, finishedAt: r.finished_at, plate: r.plate, mechanicAmount: num(r.mechanic_amount),
       parts: parts.rows.filter((p) => p.work_order_id === r.id).map((p) => ({
         description: p.description_snapshot ?? 'Peça', quantity: num(p.quantity), consumedQuantity: num(p.consumed_quantity),
         unitCost: p.unit_cost_snapshot == null ? null : num(p.unit_cost_snapshot), status: p.status,
@@ -81,6 +90,11 @@ export class PgWorkshopSource implements WorkshopSource {
         description: s.description_snapshot ?? 'Serviço', total: num(s.total), status: s.status,
       })),
     }));
+  }
+
+  async pushStock(vehicles: StockVehicle[]) {
+    const { rows } = await this.pool.query('select public.autogestao_sync_estoque($1::jsonb) as n', [JSON.stringify(vehicles)]);
+    return num(rows[0]?.n);
   }
 
   close() { return this.pool.end(); }

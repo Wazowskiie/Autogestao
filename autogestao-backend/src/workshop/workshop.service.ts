@@ -23,6 +23,7 @@ export function workOrderLines(wo: SourceWorkOrder) {
     if (s.status === 'cancelled' || !(s.total > 0)) continue;
     lines.push({ kind: 'service', description: `Serviço: ${s.description}`, amount: r2(s.total) });
   }
+  if ((wo.mechanicAmount ?? 0) > 0) lines.push({ kind: 'service', description: 'Mão de obra (mecânico)', amount: r2(wo.mechanicAmount!) });
   return lines;
 }
 
@@ -31,6 +32,7 @@ export function workOrderLines(wo: SourceWorkOrder) {
  * concluídas, e grava na loja configurada (OFICINA_LOJA):
  * - caixa fechado → registro travado, mostrado no Fechamento;
  * - OS de moto do estoque (pela placa) → lançamentos de despesa da moto, que entram no custo dela.
+ * - motos/carros disponíveis e reservados → lista do estoque na oficina (escolhidos na Nova OS).
  * OS cancelada depois → os lançamentos dela são desfeitos.
  */
 @Injectable()
@@ -91,9 +93,10 @@ export class WorkshopService implements OnModuleInit, OnModuleDestroy {
       if (!shop) throw new Error(`Loja "${this.slug}" não encontrada (OFICINA_LOJA)`);
       const closings = await this.importClosings(shop.id, source);
       const orders = await this.importWorkOrders(shop.id, source);
+      const stock = await this.pushStock(shop.id, source);
       this.lastSyncAt = new Date();
       this.lastError = null;
-      return { closings, ...orders };
+      return { closings, ...orders, stock };
     } catch (e) {
       this.lastError = e instanceof Error ? e.message : String(e);
       this.log.error(`Falha ao ler a oficina: ${this.lastError}`);
@@ -101,6 +104,23 @@ export class WorkshopService implements OnModuleInit, OnModuleDestroy {
     } finally {
       this.running = false;
       await source.close().catch(() => undefined);
+    }
+  }
+
+  /** Manda para a oficina as motos/carros que estão na loja (disponíveis e reservados), para escolher na Nova OS */
+  private async pushStock(dealershipId: string, source: WorkshopSource) {
+    if (!source.pushStock) return null;
+    const vehicles = await this.prisma.vehicle.findMany({
+      where: { dealershipId, status: { in: ['available', 'reserved'] } },
+      select: { id: true, type: true, brand: true, model: true, version: true, year: true, color: true, plate: true, km: true, chassis: true, status: true },
+      orderBy: [{ brand: 'asc' }, { model: 'asc' }],
+    });
+    try {
+      return await source.pushStock(vehicles.map((v) => ({ ...v, type: String(v.type), status: String(v.status) })));
+    } catch (e) {
+      // Sem a função no banco da oficina, o resto da leitura continua valendo
+      this.log.warn(`Estoque não enviado para a oficina: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
     }
   }
 
