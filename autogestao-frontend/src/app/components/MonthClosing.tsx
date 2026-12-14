@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Printer, TrendingUp, Wallet, HandCoins, ShoppingBag, AlertTriangle, ChevronDown, ChevronUp, CheckCircle2, FileSpreadsheet, Lock, RefreshCw } from "lucide-react";
 import * as api from "../../lib/api";
-import { downloadClosingExcel } from "./closing-excel";
+import { downloadClosingExcel, downloadReportExcel, downloadSellerReportsExcel, filterReports, REPORT_NAMES, type ReportKind } from "./closing-excel";
 import { PeriodPicker, periodLabel, monthPeriod, type Period } from "./PeriodPicker";
 
 function currency(v: number) {
@@ -358,16 +358,44 @@ function StockTab({ d, expanded }: { d: api.MonthClosing; expanded?: boolean }) 
 
 const FIN_STATUS: Record<string, string> = { analysis: "Em análise", approved: "Aprovado", rejected: "Recusado", paid: "Pago pelo banco" };
 
+/** Abre uma janela só com esse pedaço do relatório e manda imprimir (ou salvar em PDF) */
+function printElement(el: HTMLElement | null, title: string) {
+  if (!el) return;
+  const w = window.open("", "_blank");
+  if (!w) { window.alert("Libere as janelas pop-up deste site para imprimir."); return; }
+  w.document.write(`<!doctype html><html><head><base href="${window.location.origin}/">${document.head.innerHTML}
+    <title>${title}</title>
+    <style>html,body{height:auto!important;overflow:visible!important;background:#fff}body{padding:24px}.no-print{display:none!important}.print-block{break-inside:avoid}.only-print{display:block!important}</style>
+    </head><body>${el.innerHTML}</body></html>`);
+  w.document.close();
+  let printed = false;
+  const go = () => { if (!printed && !w.closed) { printed = true; w.focus(); w.print(); } };
+  w.onload = go;
+  setTimeout(go, 1200);
+}
+
+const smallBtn: React.CSSProperties = { fontSize: 12, fontWeight: 500, padding: "5px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "#fff", display: "inline-flex", alignItems: "center", gap: 5 };
+
 /** Uma lista do relatório: título, total e tabela (vazia vira uma linha cinza) */
-function ReportBlock({ title, subtitle, total, children, empty }: { title: string; subtitle: string; total: string; children: React.ReactNode; empty: boolean }) {
+function ReportBlock({ title, subtitle, total, children, empty, heading, onExcel }: { title: string; subtitle: string; total: string; children: React.ReactNode; empty: boolean; heading?: string; onExcel?: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
   return (
-    <div style={box} className="print-block">
+    <div ref={ref} style={box} className="print-block">
+      {heading && <div className="only-print" style={{ fontSize: 12, color: "#6B7280", marginBottom: 6 }}>{heading}</div>}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <div style={{ fontSize: 16, fontWeight: 600 }}>{title}</div>
           <div style={{ fontSize: 12, color: "#6B7280", marginTop: 2 }}>{subtitle}</div>
         </div>
-        <div style={{ fontSize: 20, fontWeight: 700 }}>{total}</div>
+        <div className="flex items-center gap-3">
+          {onExcel && !empty && (
+            <span className="flex gap-1.5 no-print">
+              <button style={{ ...smallBtn, color: "#166534" }} onClick={onExcel}><FileSpreadsheet size={13} /> Excel</button>
+              <button style={smallBtn} onClick={() => printElement(ref.current, `${title}${heading ? ` - ${heading}` : ""}`)}><Printer size={13} /> Imprimir</button>
+            </span>
+          )}
+          <div style={{ fontSize: 20, fontWeight: 700 }}>{total}</div>
+        </div>
       </div>
       {empty ? <p style={{ fontSize: 12, color: "#9CA3AF", marginTop: 10 }}>Nada no período.</p> : <div style={{ overflowX: "auto" }}>{children}</div>}
     </div>
@@ -375,11 +403,29 @@ function ReportBlock({ title, subtitle, total, children, empty }: { title: strin
 }
 
 function ReportsTab({ d }: { d: api.MonthClosing }) {
-  const r = d.reports;
+  const [seller, setSeller] = useState<string>("");
+  const allRefs = [...d.reports.financed.list, ...d.reports.promissory.list, ...d.reports.referrals.list, ...d.reports.promo.list, ...d.reports.discounts.list];
+  const sellers = [...new Set(allRefs.map((x) => x.seller).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const r = filterReports(d.reports, seller || null);
+  const allRef = useRef<HTMLDivElement>(null);
+  const heading = `${periodLabel({ from: d.from, to: d.to })}${seller ? ` · Vendedor: ${seller}` : ""}`;
+  const excel = (k: ReportKind) => () => { downloadReportExcel(d, k, seller || null).catch(() => window.alert("Não foi possível gerar o Excel")); };
   const ref = (x: api.ClosingSaleRef) => (<><td style={td}>{formatDate(x.soldAt)}</td><td style={td}>{x.vehicle}</td><td style={td}>{x.customer}</td><td style={td}>{x.seller}</td></>);
   const refHead = (<><th style={th}>Data</th><th style={th}>Veículo</th><th style={th}>Cliente</th><th style={th}>Vendedor</th></>);
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={allRef} className="flex flex-col gap-4">
+      <div className="flex items-center gap-3 flex-wrap no-print">
+        <span style={{ fontSize: 13, color: "#6B7280" }}>Vendedor:</span>
+        <select value={seller} onChange={(e) => setSeller(e.target.value)} className="rounded-lg px-3 py-2" style={{ fontSize: 13, border: "1px solid var(--border)", background: "#fff" }}>
+          <option value="">Todos os vendedores</option>
+          {sellers.map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+        <span className="ml-auto flex gap-2">
+          {seller && <button style={{ ...smallBtn, color: "#166534" }} onClick={() => { downloadSellerReportsExcel(d, seller).catch(() => window.alert("Não foi possível gerar o Excel")); }}><FileSpreadsheet size={13} /> Excel de {seller.split(" ")[0]}</button>}
+          <button style={smallBtn} onClick={() => printElement(allRef.current, `Relatórios - ${heading}`)}><Printer size={13} /> Imprimir {seller ? `relatórios de ${seller.split(" ")[0]}` : "todos os relatórios"}</button>
+        </span>
+      </div>
+      {seller && <div className="only-print" style={{ fontSize: 14, fontWeight: 600 }}>Relatórios · {heading}</div>}
       <div className="grid grid-cols-4 gap-4">
         <Stat label="Vendas financiadas" value={plural(r.financed.count, "venda", "vendas")} hint={`${currency(r.financed.total)} pelo banco`} />
         <Stat label="Vendas na promissória" value={plural(r.promissory.count, "venda", "vendas")} hint={`${currency(r.promissory.total)} em promissórias`} />
@@ -387,7 +433,7 @@ function ReportsTab({ d }: { d: api.MonthClosing }) {
         <Stat label="Promoção do mês e descontos" value={currency(r.promo.total + r.discounts.total)} hint={`brindes ${currency(r.promo.total)} · descontos ${currency(r.discounts.total)}`} />
       </div>
 
-      <ReportBlock title="Vendas financiadas" subtitle="Financiamento ou consórcio" total={currency(r.financed.total)} empty={!r.financed.count}>
+      <ReportBlock heading={heading} onExcel={excel("financed")} title="Vendas financiadas" subtitle="Financiamento ou consórcio" total={currency(r.financed.total)} empty={!r.financed.count}>
         <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
           <thead><tr>{refHead}<th style={th}>Banco</th><th style={th}>Situação</th><th style={{ ...th, textAlign: "right" }}>Venda</th><th style={{ ...th, textAlign: "right" }}>Financiado</th><th style={{ ...th, textAlign: "right" }}>Retorno</th></tr></thead>
           <tbody>{r.financed.list.map((x) => (
@@ -396,7 +442,7 @@ function ReportsTab({ d }: { d: api.MonthClosing }) {
         </table>
       </ReportBlock>
 
-      <ReportBlock title="Vendas na promissória" subtitle="Entrada e o que ficou nas promissórias" total={currency(r.promissory.total)} empty={!r.promissory.count}>
+      <ReportBlock heading={heading} onExcel={excel("promissory")} title="Vendas na promissória" subtitle="Entrada e o que ficou nas promissórias" total={currency(r.promissory.total)} empty={!r.promissory.count}>
         <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
           <thead><tr>{refHead}<th style={{ ...th, textAlign: "right" }}>Venda</th><th style={{ ...th, textAlign: "right" }}>Entrada</th><th style={{ ...th, textAlign: "right" }}>Promissórias</th><th style={{ ...th, textAlign: "right" }}>Parcelas</th></tr></thead>
           <tbody>{r.promissory.list.map((x) => (
@@ -405,7 +451,7 @@ function ReportsTab({ d }: { d: api.MonthClosing }) {
         </table>
       </ReportBlock>
 
-      <ReportBlock title="Comissão por indicação" subtitle="Quem indicou cada venda e quanto recebe" total={currency(r.referrals.total)} empty={!r.referrals.count}>
+      <ReportBlock heading={heading} onExcel={excel("referrals")} title="Comissão por indicação" subtitle="Quem indicou cada venda e quanto recebe" total={currency(r.referrals.total)} empty={!r.referrals.count}>
         <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
           <thead><tr>{refHead}<th style={th}>Quem indicou</th><th style={th}>Situação</th><th style={{ ...th, textAlign: "right" }}>Valor</th></tr></thead>
           <tbody>{r.referrals.list.map((x, i) => (
@@ -414,7 +460,7 @@ function ReportsTab({ d }: { d: api.MonthClosing }) {
         </table>
       </ReportBlock>
 
-      <ReportBlock title="Promoção do mês" subtitle="Brindes dados nas vendas (tanque cheio, troca de óleo, DUT...)" total={currency(r.promo.total)} empty={!r.promo.count}>
+      <ReportBlock heading={heading} onExcel={excel("promo")} title="Promoção do mês" subtitle="Brindes dados nas vendas (tanque cheio, troca de óleo, DUT...)" total={currency(r.promo.total)} empty={!r.promo.count}>
         <div className="flex flex-wrap gap-2 mt-3">
           {r.promo.byItem.map((g) => (
             <span key={g.item} className="rounded-full px-3 py-1" style={{ fontSize: 12, background: "#F3E8FF", color: "#6B21A8" }}><b>{g.item}</b> · {g.count}× · {currency(g.total)}</span>
@@ -428,7 +474,7 @@ function ReportsTab({ d }: { d: api.MonthClosing }) {
         </table>
       </ReportBlock>
 
-      <ReportBlock title="Descontos nas motos" subtitle="Preço do anúncio menos o preço da venda" total={currency(r.discounts.total)} empty={!r.discounts.count}>
+      <ReportBlock heading={heading} onExcel={excel("discounts")} title="Descontos nas motos" subtitle="Preço do anúncio menos o preço da venda" total={currency(r.discounts.total)} empty={!r.discounts.count}>
         <table className="w-full mt-3" style={{ borderCollapse: "collapse" }}>
           <thead><tr>{refHead}<th style={{ ...th, textAlign: "right" }}>Anúncio</th><th style={{ ...th, textAlign: "right" }}>Vendida por</th><th style={{ ...th, textAlign: "right" }}>Desconto</th></tr></thead>
           <tbody>{r.discounts.list.map((x) => (
@@ -603,7 +649,7 @@ export function MonthClosing() {
     if (!w) { window.alert("Libere as janelas pop-up deste site para imprimir."); return; }
     w.document.write(`<!doctype html><html><head><base href="${window.location.origin}/">${document.head.innerHTML}
       <title>Fechamento - ${periodLabel(period)}</title>
-      <style>html,body{height:auto!important;overflow:visible!important;background:#fff}body{padding:24px}.no-print{display:none!important}.print-block{break-inside:avoid}</style>
+      <style>html,body{height:auto!important;overflow:visible!important;background:#fff}body{padding:24px}.no-print{display:none!important}.print-block{break-inside:avoid}.only-print{display:block!important}</style>
       </head><body>${el.innerHTML}</body></html>`);
     w.document.close();
     let printed = false;
