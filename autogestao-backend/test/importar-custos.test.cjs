@@ -68,3 +68,27 @@ test('tela Gastos dos carros: histórico, gastos por período e acesso só para 
   assert.equal(pageAllows(['vehicle-costs'], 'GET', '/api/v1/vehicle-costs/archive'), true);
   assert.equal(pageAllows(['closing', 'inventory'], 'GET', '/api/v1/vehicle-costs/archive'), false);
 });
+
+test('tela Gastos dos carros: lançar, editar e apagar gasto', async () => {
+  const { VehicleCostsController } = require('../dist/src/vehicle-costs/vehicle-costs.controller');
+  const { VehicleCostsService } = require('../dist/src/vehicle-costs/vehicle-costs.service');
+  const { VehicleDetailsService } = require('../dist/src/vehicle-details/vehicle-details.service');
+  const owner = await prisma.user.create({ data: { dealershipId: shop.id, role: 'owner', name: 'dono', email: 'dono-gc@x.invalid', passwordHash: 'x' } });
+  const ctl = new VehicleCostsController(new VehicleCostsService(prisma), new VehicleDetailsService(prisma, {}));
+  const user = { userId: owner.id, dealershipId: shop.id, role: 'owner' };
+  const v = await car('Polo', 'SUH1A25');
+  assert.equal((await ctl.vehicles(user, 'suh-1a25')).length, 1);
+
+  await ctl.create(user, v.id, { description: 'GASOLINA', amount: 50, date: '2026-12-10', status: 'paid' });
+  let e = await prisma.vehicleExpense.findFirst({ where: { vehicleId: v.id } });
+  assert.equal(Number(e.amount), 50);
+  assert.ok(e.addToCost && e.financialTransactionId);
+
+  await ctl.update(user, v.id, e.id, { amount: 80, description: 'GASOLINA FEIRÃO' });
+  e = await prisma.vehicleExpense.findUnique({ where: { id: e.id } });
+  assert.equal(Number(e.amount), 80);
+  assert.equal(Number((await prisma.financialTransaction.findUnique({ where: { id: e.financialTransactionId } })).amount), 80);
+
+  await ctl.remove(user, v.id, e.id);
+  assert.equal(await prisma.vehicleExpense.count({ where: { vehicleId: v.id } }), 0);
+});

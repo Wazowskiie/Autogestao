@@ -6,5 +6,6 @@ import { VehicleDetailsService } from './vehicle-details.service';
 @Module({
   controllers: [VehicleDetailsController],
   providers: [VehicleDetailsService, StorageService],
+  exports: [VehicleDetailsService],
 })
 export class VehicleDetailsModule {}
