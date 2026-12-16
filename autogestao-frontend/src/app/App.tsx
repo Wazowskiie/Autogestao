@@ -327,7 +327,7 @@ export default function App() {
           </div>}
         </div>
 
-        <div className={`flex-1 overflow-hidden${isMobile ? " app-mobile" : ""}`}>
+        <div className={`app-content flex-1 overflow-hidden${isMobile ? " app-mobile" : ""}`}>
           {renderPage()}
         </div>
       </div>
