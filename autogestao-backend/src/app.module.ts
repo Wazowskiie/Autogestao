@@ -34,6 +34,7 @@ import { VehicleDetailsModule } from './vehicle-details/vehicle-details.module';
 import { AssistantModule } from './assistant/assistant.module';
 import { SettingsModule } from './settings/settings.module';
 import { PlansModule } from './plans/plans.module';
+import { ReportsModule } from './reports/reports.module';
 
 @Module({
   imports: [
@@ -60,6 +61,7 @@ import { PlansModule } from './plans/plans.module';
     AdsModule,
     SellersModule,
     FinancialModule,
+    ReportsModule,
     PromissoryNotesModule,
     PartsModule,
     WorkshopModule,
