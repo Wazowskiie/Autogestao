@@ -42,6 +42,7 @@ before(async () => {
   await prisma.vehicleAcquisition.create({ data: { dealershipId: shop.id, vehicleId: e1.id, entryDate: new Date(Date.now() - 100 * 864e5) } });
   await prisma.vehicleExpense.create({ data: { dealershipId: shop.id, vehicleId: e1.id, kind: 'expense', description: 'Revisão', amount: 500, addToCost: true } });
   await veh('ONIX', 'FFF6F66', 'car', 'reserved', 50000, 60000);
+  await veh('CG SEM PRECO', 'GGG7G77', 'moto', 'available', 7000, 0);
   await prisma.vehicle.create({ data: { dealershipId: outra.id, brand: 'X', model: 'Y', year: 2020, type: 'moto', price: 1, cost: 1, status: 'available' } });
   // Financeiro
   const tx = (type, category, amount, date, paid = true) => prisma.financialTransaction.create({ data: { dealershipId: shop.id, type, category, amount, date: d(date), paid } });
@@ -82,7 +83,10 @@ test('Promissórias: recebido no período, com atraso, vencidas por cliente', as
 
 test('Estoque: só a loja, investido com gastos, dias parado', async () => {
   const r = await rep.stock(shop.id);
-  assert.deepEqual([r.totals.count, r.totals.motos, r.totals.cars], [2, 1, 1]);
+  assert.deepEqual([r.totals.count, r.totals.motos, r.totals.cars], [3, 2, 1]);
+  // Sem preço: fica fora do lucro esperado e é contado à parte
+  assert.equal(r.rows.find((x) => x.plate === 'GGG7G77').expectedProfit, null);
+  assert.deepEqual([r.totals.expectedProfit, r.totals.withoutPrice, r.totals.investedWithoutPrice], [14500, 1, 7000]);
   const bros = r.rows.find((x) => x.plate === 'EEE5E55');
   assert.deepEqual([bros.invested, bros.expectedProfit, bros.days], [18500, 4500, 100]);
   assert.equal(r.rows[0].plate, 'EEE5E55');
@@ -93,4 +97,17 @@ test('Financeiro: entradas e saídas do período por categoria', async () => {
   const r = await rep.financial(shop.id, '2026-11-01', '2026-11-30');
   assert.deepEqual([r.totals.revenue, r.totals.expense, r.totals.balance, r.totals.expensePending], [15000, 2400, 12600, 400]);
   assert.deepEqual(r.expenseByCategory.map((c) => [c.key, c.total]), [['Aluguel', 2000], ['Energia', 400]]);
+});
+
+test('Filtro de tipo: só motos, só carros ou todos', async () => {
+  const motos = await rep.sales(shop.id, '2026-11-01', '2026-11-30', 'moto');
+  assert.deepEqual([motos.totals.count, motos.totals.revenue], [1, 15000]);
+  const carros = await rep.sales(shop.id, '2026-11-01', '2026-11-30', 'car');
+  assert.deepEqual([carros.totals.count, carros.totals.revenue], [1, 40000]);
+  assert.equal((await rep.sales(shop.id, '2026-11-01', '2026-11-30', 'all')).totals.count, 2);
+  assert.equal((await rep.stock(shop.id, 'car')).totals.count, 1);
+  assert.equal((await rep.stock(shop.id, 'moto')).totals.count, 2);
+  assert.equal((await rep.promissory(shop.id, '2026-11-01', '2026-11-30', 'car')).totals.receivedCount, 0);
+  assert.equal((await rep.promissory(shop.id, '2026-11-01', '2026-11-30', 'moto')).totals.receivedCount, 2);
+  assert.throws(() => require('../dist/src/reports/reports.service').typeFilter('barco'));
 });

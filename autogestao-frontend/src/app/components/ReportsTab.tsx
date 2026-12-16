@@ -20,9 +20,9 @@ type PromissoryReport = {
   received: { paidAt: string; dueDate: string; daysLate: number; customer: string; installment: string; vehicle: string; plate: string | null; amount: number }[];
 };
 type StockReport = {
-  totals: { count: number; motos: number; cars: number; cost: number; expenses: number; invested: number; price: number; expectedProfit: number; averageDays: number };
+  totals: { count: number; motos: number; cars: number; cost: number; expenses: number; invested: number; price: number; expectedProfit: number; averageDays: number; withoutPrice: number; investedWithoutPrice: number };
   byAge: Group[];
-  rows: { id: string; vehicle: string; type: string; plate: string | null; status: string; consigned: boolean; entryDate: string; days: number; cost: number; expenses: number; invested: number; price: number; expectedProfit: number }[];
+  rows: { id: string; vehicle: string; type: string; plate: string | null; status: string; consigned: boolean; entryDate: string; days: number; cost: number; expenses: number; invested: number; price: number; expectedProfit: number | null }[];
 };
 type FinancialReport = {
   period: { from: string; to: string };
@@ -205,7 +205,7 @@ function stockSheets(d: StockReport): Sheet[] {
   const hoje = new Date().toLocaleDateString("pt-BR");
   return [{
     name: "Estoque", title: `Estoque em ${hoje}`,
-    summary: [["Veículos", t.count], ["Motos", t.motos], ["Carros", t.cars], ["Custo de compra", t.cost, true], ["Gastos", t.expenses, true], ["Investido", t.invested, true], ["Valor de venda", t.price, true], ["Lucro esperado", t.expectedProfit, true], ["Dias parado (média)", t.averageDays]],
+    summary: [["Veículos", t.count], ["Motos", t.motos], ["Carros", t.cars], ["Custo de compra", t.cost, true], ["Gastos", t.expenses, true], ["Investido", t.invested, true], ["Valor de venda", t.price, true], ["Lucro esperado (com preço)", t.expectedProfit, true], ["Sem preço de venda", t.withoutPrice], ["Investido nos sem preço", t.investedWithoutPrice, true], ["Dias parado (média)", t.averageDays]],
     tables: [
       { title: "Tempo parado", cols: [{ h: "Faixa", v: (g: any) => g.key }, { h: "Veículos", v: (g: any) => g.count, right: true }, { h: "Investido", v: (g: any) => g.total, money: true }], rows: d.byAge },
       {
@@ -215,7 +215,8 @@ function stockSheets(d: StockReport): Sheet[] {
           { h: "Situação", v: (r) => `${r.status === "reserved" ? "Reservado" : "Disponível"}${r.consigned ? " · consignado" : ""}` },
           { h: "Entrada", v: (r) => dia(r.entryDate) }, { h: "Dias parado", v: (r) => r.days, right: true, color: (r) => (r.days > 90 ? "#B91C1C" : r.days > 60 ? "#B45309" : undefined) },
           { h: "Custo", v: (r) => r.cost, money: true }, { h: "Gastos", v: (r) => r.expenses, money: true }, { h: "Investido", v: (r) => r.invested, money: true },
-          { h: "Preço", v: (r) => r.price, money: true }, { h: "Lucro esperado", v: (r) => r.expectedProfit, money: true, color: (r) => (r.expectedProfit < 0 ? "#B91C1C" : undefined) },
+          { h: "Preço", v: (r) => (r.price > 0 ? r.price : "sem preço"), money: true, color: (r) => (r.price > 0 ? undefined : "#B45309") },
+          { h: "Lucro esperado", v: (r) => r.expectedProfit ?? "—", money: true, color: (r) => ((r.expectedProfit ?? 0) < 0 ? "#B91C1C" : undefined) },
         ] as Col<any>[],
         rows: d.rows, wide: true, total: ["Total", "", "", "", "", "", t.cost, t.expenses, t.invested, t.price, t.expectedProfit],
       },
@@ -257,9 +258,13 @@ const btn: React.CSSProperties = { fontSize: 13, fontWeight: 500, padding: "7px 
 export function ReportsTab() {
   const [kind, setKind] = useState<Kind>("sales");
   const [period, setPeriod] = useState<Period>(monthPeriod());
+  // Todos, só motos ou só carros (vale para tela, Excel e impressão)
+  const [vtype, setVtype] = useState<"all" | "moto" | "car">("all");
+  const hasType = kind !== "financial";
   // Guarda de qual relatório são os dados: ao trocar de aba, os do anterior não são usados no novo
-  const [loaded, setLoaded] = useState<{ kind: Kind; data: unknown } | null>(null);
-  const data = loaded?.kind === kind ? loaded.data : null;
+  const [loaded, setLoaded] = useState<{ key: string; data: unknown } | null>(null);
+  const key = `${kind}|${kind === "financial" ? "all" : vtype}`;
+  const data = loaded?.key === key ? loaded.data : null;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
@@ -267,10 +272,11 @@ export function ReportsTab() {
   useEffect(() => {
     let alive = true;
     setLoading(true); setError(null);
-    const url = kind === "stock" ? "/reports/stock" : `/reports/${kind}?${periodQuery(period)}`;
-    request<unknown>(url).then((d) => alive && setLoaded({ kind, data: d })).catch((e) => alive && setError(e instanceof Error ? e.message : "Erro ao gerar o relatório")).finally(() => alive && setLoading(false));
+    const typeQ = kind === "financial" || vtype === "all" ? "" : `type=${vtype}`;
+    const url = kind === "stock" ? `/reports/stock${typeQ ? `?${typeQ}` : ""}` : `/reports/${kind}?${periodQuery(period)}${typeQ ? `&${typeQ}` : ""}`;
+    request<unknown>(url).then((d) => alive && setLoaded({ key, data: d })).catch((e) => alive && setError(e instanceof Error ? e.message : "Erro ao gerar o relatório")).finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [kind, period]);
+  }, [kind, period, vtype]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const label = KINDS.find((k) => k.id === kind)!.label;
   const sheets: Sheet[] | null = !data ? null
@@ -278,7 +284,8 @@ export function ReportsTab() {
     : kind === "promissory" ? promissorySheets(data as PromissoryReport)
     : kind === "stock" ? stockSheets(data as StockReport)
     : financialSheets(data as FinancialReport);
-  const title = kind === "stock" ? `Relatório de estoque - ${new Date().toLocaleDateString("pt-BR")}` : `Relatório de ${label.toLowerCase()} - ${periodLabel(period)}`;
+  const typeLabel = hasType && vtype !== "all" ? (vtype === "moto" ? " (motos)" : " (carros)") : "";
+  const title = kind === "stock" ? `Relatório de estoque${typeLabel} - ${new Date().toLocaleDateString("pt-BR")}` : `Relatório de ${label.toLowerCase()}${typeLabel} - ${periodLabel(period)}`;
 
   const kpis = (): { label: string; value: string; sub?: string; tone?: "red" | "green" | "blue" }[] => {
     if (kind === "sales") { const t = (data as SalesReport).totals; return [
@@ -296,7 +303,8 @@ export function ReportsTab() {
     if (kind === "stock") { const t = (data as StockReport).totals; return [
       { label: "Veículos", value: String(t.count), sub: `${t.motos} motos · ${t.cars} carros` },
       { label: "Investido", value: brl(t.invested), sub: `custo + ${brl(t.expenses)} de gastos`, tone: "blue" },
-      { label: "Valor de venda", value: brl(t.price) }, { label: "Lucro esperado", value: brl(t.expectedProfit), tone: "green" },
+      { label: "Valor de venda", value: brl(t.price), sub: t.withoutPrice ? `${t.withoutPrice} sem preço cadastrado` : undefined },
+      { label: "Lucro esperado", value: brl(t.expectedProfit), sub: t.withoutPrice ? `não conta os ${t.withoutPrice} sem preço` : undefined, tone: t.expectedProfit < 0 ? "red" : "green" },
       { label: "Parado em média", value: `${t.averageDays} dias` },
     ]; }
     const t = (data as FinancialReport).totals; return [
@@ -318,6 +326,16 @@ export function ReportsTab() {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {hasType && (
+            <div className="flex gap-1 rounded-lg p-1" style={{ background: "#F4F6F9" }} title="Filtra a tela, o Excel e a impressão">
+              {([["all", "Todos"], ["moto", "Motos"], ["car", "Carros"]] as const).map(([v, t]) => (
+                <button key={v} onClick={() => setVtype(v)} className="px-3 py-1 rounded-md"
+                  style={{ fontSize: 13, fontWeight: 500, background: vtype === v ? "#fff" : "transparent", color: vtype === v ? "#185FA5" : "#6B7280", boxShadow: vtype === v ? "0 1px 2px rgba(0,0,0,.08)" : "none" }}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
           {kind !== "stock" ? <PeriodPicker value={period} onChange={(p) => p && setPeriod(p)} /> : <span style={{ fontSize: 13, color: "#6B7280" }}>Como está hoje</span>}
           <button style={btn} disabled={!sheets} onClick={() => sheets && downloadExcel(fileSlug(title), sheets)}><FileSpreadsheet size={15} style={{ color: "#15803D" }} /> Excel</button>
           <button style={btn} disabled={!sheets} onClick={() => printElement(printRef.current, title)}><Printer size={15} /> Imprimir</button>

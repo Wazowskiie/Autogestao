@@ -30,6 +30,13 @@ export function reportPeriod(from?: string, to?: string) {
   return { start, end, from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) };
 }
 
+/** Filtro de tipo: moto, carro (car) ou todos */
+export function typeFilter(type?: string): { type?: 'moto' | 'car' } {
+  if (!type || type === 'all') return {};
+  if (type === 'moto' || type === 'car') return { type };
+  throw new BadRequestException('Tipo inválido (use moto, car ou all)');
+}
+
 const vehicleName = (v: { brand: string; model: string; version?: string | null; year: number }) =>
   `${v.brand} ${v.model}${v.version ? ` ${v.version}` : ''} ${v.year}`.replace(/\s+/g, ' ').trim();
 
@@ -38,10 +45,11 @@ export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Vendas do período: lista, totais e agrupados por vendedor, forma de pagamento e tipo de veículo */
-  async sales(dealershipId: string, from?: string, to?: string) {
+  async sales(dealershipId: string, from?: string, to?: string, type?: string) {
     const p = reportPeriod(from, to);
+    const t = typeFilter(type);
     const sales = await this.prisma.sale.findMany({
-      where: { dealershipId, soldAt: { gte: p.start, lte: p.end } },
+      where: { dealershipId, soldAt: { gte: p.start, lte: p.end }, ...(t.type ? { vehicle: { type: t.type } } : {}) },
       orderBy: { soldAt: 'asc' },
       select: {
         id: true, soldAt: true, contractNumber: true, price: true, cost: true, profit: true, commissionAmount: true, tradeInValue: true,
@@ -84,11 +92,12 @@ export class ReportsService {
   }
 
   /** Promissórias: recebido e vencendo no período, em aberto e vencidas hoje, e quem mais atrasa */
-  async promissory(dealershipId: string, from?: string, to?: string) {
+  async promissory(dealershipId: string, from?: string, to?: string, type?: string) {
     const p = reportPeriod(from, to);
+    const t = typeFilter(type);
     const today = new Date(); today.setUTCHours(0, 0, 0, 0);
     const notes = await this.prisma.promissoryNote.findMany({
-      where: { dealershipId, sale: { status: { not: 'canceled' } } },
+      where: { dealershipId, sale: { status: { not: 'canceled' }, ...(t.type ? { vehicle: { type: t.type } } : {}) } },
       select: {
         id: true, amount: true, dueDate: true, paid: true, paidAt: true, installmentNumber: true, totalInstallments: true,
         customer: { select: { id: true, name: true, phone: true } },
@@ -146,10 +155,11 @@ export class ReportsService {
   }
 
   /** Estoque hoje: valor investido, dias parado e gastos por veículo */
-  async stock(dealershipId: string) {
+  async stock(dealershipId: string, type?: string) {
     const today = new Date();
+    const t = typeFilter(type);
     const vehicles = await this.prisma.vehicle.findMany({
-      where: { dealershipId, status: { in: ['available', 'reserved'] } },
+      where: { dealershipId, status: { in: ['available', 'reserved'] }, ...(t.type ? { type: t.type } : {}) },
       select: {
         id: true, type: true, brand: true, model: true, version: true, year: true, plate: true, status: true, cost: true, price: true, createdAt: true,
         acquisition: { select: { entryDate: true, ownershipType: true } },
@@ -164,7 +174,8 @@ export class ReportsService {
         id: v.id, vehicle: vehicleName(v), type: String(v.type), plate: v.plate, status: String(v.status),
         consigned: v.acquisition?.ownershipType === 'consigned',
         entryDate: entry, days: Math.max(0, daysBetween(entry, today)),
-        cost, expenses, invested: r2(cost + expenses), price, expectedProfit: r2(price - cost - expenses),
+        // Sem preço de venda cadastrado não há lucro esperado (senão o custo inteiro entra como prejuízo)
+        cost, expenses, invested: r2(cost + expenses), price, expectedProfit: price > 0 ? r2(price - cost - expenses) : null,
       };
     }).sort((a, b) => b.days - a.days);
     const sum = (f: (r: (typeof rows)[number]) => number) => r2(rows.reduce((t, r) => t + f(r), 0));
@@ -174,7 +185,9 @@ export class ReportsService {
       totals: {
         count: rows.length, motos: rows.filter((r) => r.type === 'moto').length, cars: rows.filter((r) => r.type !== 'moto').length,
         cost: sum((r) => r.cost), expenses: sum((r) => r.expenses), invested: sum((r) => r.invested), price: sum((r) => r.price),
-        expectedProfit: sum((r) => r.expectedProfit),
+        expectedProfit: sum((r) => r.expectedProfit ?? 0),
+        withoutPrice: rows.filter((r) => r.price <= 0).length,
+        investedWithoutPrice: sum((r) => (r.price > 0 ? 0 : r.invested)),
         averageDays: rows.length ? Math.round(rows.reduce((t, r) => t + r.days, 0) / rows.length) : 0,
       },
       byAge: order.map((k) => { const l = rows.filter((r) => bucket(r.days) === k); return { key: k, count: l.length, total: r2(l.reduce((t, r) => t + r.invested, 0)) }; }),
