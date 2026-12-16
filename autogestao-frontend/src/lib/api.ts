@@ -180,6 +180,23 @@ export function lookupDocument(doc: string) { return request<DocumentLookup>(`/c
 export function updateCustomer(id: string, input: Partial<CustomerInput>) { return request<Customer>(`/customers/${id}`, { method: "PATCH", body: input }); }
 export function deleteCustomer(id: string) { return request<{ success: boolean }>(`/customers/${id}`, { method: "DELETE" }); }
 
+/** Histórico do cliente com a revenda */
+export interface HistoryVehicle { id: string; type: string; brand: string; model: string; version: string | null; year: number; color: string | null; plate: string | null; }
+export interface CustomerHistory {
+  summary: { purchases: number; totalSpent: number; firstPurchase: string | null; lastPurchase: string | null; openPromissory: number; overduePromissory: number };
+  sales: {
+    id: string; soldAt: string; price: number; paymentMethod: string | null; contractNumber: string | null; status: string;
+    canceledAt: string | null; cancelReason: string | null; tradeInValue: number; warrantyDays: number | null;
+    vehicle: HistoryVehicle; seller: { id: string; name: string } | null; tradeIns: HistoryVehicle[];
+    payments: { method: string; amount: number }[];
+    promissory: { total: number; paid: number; openAmount: number; overdueCount: number; overdueAmount: number; nextDue: string | null } | null;
+  }[];
+  reservations: { id: string; createdAt: string; status: string; deposit: number; expiresAt: string | null; closedAt: string | null; vehicle: HistoryVehicle }[];
+  leads: { id: string; createdAt: string; stage: string; source: string | null; lostReason: string | null; closedAt: string | null; vehicle: HistoryVehicle | null }[];
+}
+export function getCustomer(id: string) { return request<Customer>(`/customers/${id}`); }
+export function getCustomerHistory(id: string) { return request<CustomerHistory>(`/customers/${id}/history`); }
+
 // ---------- Leads ----------
 export type LeadStage = "new" | "contacted" | "negotiating" | "won" | "lost";
 export interface LeadCustomer { id: string; name: string; phone: string | null; email: string | null; }

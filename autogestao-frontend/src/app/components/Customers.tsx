@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Search, Plus, Phone, Mail, Edit2, Trash2, X, Tag, Loader2 } from "lucide-react";
 import * as api from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
+import { CustomerDetail } from "./CustomerDetail";
 
 const HOW_MET_OPTIONS = [
   "Indicação", "Instagram", "Facebook", "WhatsApp", "Site",
@@ -82,6 +83,8 @@ export function Customers() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [modal, setModal] = useState<api.Customer | "new" | null>(null);
+  // Ficha aberta (clique na linha)
+  const [detail, setDetail] = useState<api.Customer | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search), 300);
@@ -159,7 +162,8 @@ export function Customers() {
                 <tr><td colSpan={7} style={{ padding: "32px 16px", textAlign: "center", fontSize: 13, color: "#9CA3AF" }}>Nenhum cliente encontrado.</td></tr>
               )}
               {customers.map((c, i) => (
-                <tr key={c.id} style={{ borderBottom: i < customers.length - 1 ? "0.5px solid rgba(0,0,0,0.06)" : "none" }}>
+                <tr key={c.id} onClick={() => setDetail(c)} className="cursor-pointer hover:bg-gray-50" title="Abrir ficha do cliente"
+                  style={{ borderBottom: i < customers.length - 1 ? "0.5px solid rgba(0,0,0,0.06)" : "none" }}>
                   <td className="px-4 py-3">
                     <div style={{ fontSize: 13, fontWeight: 500, color: "#374151" }}>{c.name}</div>
                     {c.birthDate && (
@@ -193,7 +197,7 @@ export function Customers() {
                   </td>
                   <td className="px-4 py-3" style={{ fontSize: 13, color: "#6B7280" }}>{new Date(c.createdAt).toLocaleDateString("pt-BR")}</td>
                   <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                       <button onClick={() => setModal(c)} className="p-1.5 rounded" style={{ color: "#6B7280", background: "#F4F6F9" }}><Edit2 size={13} /></button>
                       {canDelete && <button onClick={() => handleDelete(c)} className="p-1.5 rounded" style={{ color: "#DC2626", background: "#FEE2E2" }}><Trash2 size={13} /></button>}
                     </div>
@@ -205,11 +209,20 @@ export function Customers() {
         </div>
       </div>
 
+      {detail && (
+        <CustomerDetail customer={detail} onClose={() => setDetail(null)} onEdit={() => setModal(detail)} />
+      )}
+
       {modal !== null && (
         <CustomerModal key={modal === "new" ? "new" : modal.id}
           initial={modal === "new" ? null : modal}
           onClose={() => setModal(null)}
-          onSaved={() => { setModal(null); fetchCustomers(); }} />
+          onSaved={async () => {
+            const id = modal === "new" ? null : modal.id;
+            setModal(null); fetchCustomers();
+            // Ficha aberta: mostra os dados novos
+            if (id && detail?.id === id) setDetail(await api.getCustomer(id).catch(() => detail));
+          }} />
       )}
     </div>
   );
