@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Search, Plus, Phone, Mail, Edit2, Trash2, X, Tag, Loader2 } from "lucide-react";
+import { Search, Plus, Phone, Mail, Edit2, Trash2, X, Tag, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
 import * as api from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { CustomerDetail } from "./CustomerDetail";
@@ -85,9 +85,14 @@ export function Customers() {
   const [modal, setModal] = useState<api.Customer | "new" | null>(null);
   // Ficha aberta (clique na linha)
   const [detail, setDetail] = useState<api.Customer | null>(null);
+  // Páginas de 100 clientes
+  const PAGE_SIZE = 100;
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const topRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    const t = setTimeout(() => { setDebouncedSearch(search); setPage(1); }, 300);
     return () => clearTimeout(t);
   }, [search]);
 
@@ -95,7 +100,7 @@ export function Customers() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.listCustomers({ search: debouncedSearch || undefined, pageSize: 100 });
+      const res = await api.listCustomers({ search: debouncedSearch || undefined, page, pageSize: PAGE_SIZE });
       setCustomers(res.items);
       setTotal(res.total);
     } catch (e) {
@@ -103,7 +108,12 @@ export function Customers() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedSearch]);
+  }, [debouncedSearch, page]);
+
+  const goTo = (p: number) => {
+    setPage(Math.min(Math.max(1, p), pages));
+    topRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
 
@@ -147,7 +157,7 @@ export function Customers() {
         </div>
       )}
 
-      <div className="flex-1 overflow-auto px-6 py-4">
+      <div ref={topRef} className="flex-1 overflow-auto px-6 py-4">
         <div className="rounded-xl overflow-hidden" style={{ background: "#fff", border: "0.5px solid rgba(0,0,0,0.08)" }}>
           <table className="w-full" style={{ borderCollapse: "collapse" }}>
             <thead style={{ background: "#F9FAFB", borderBottom: "0.5px solid rgba(0,0,0,0.08)" }}>
@@ -207,6 +217,31 @@ export function Customers() {
             </tbody>
           </table>
         </div>
+        {total > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
+            <span style={{ fontSize: 13, color: "#6B7280" }}>
+              Mostrando {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} de {total.toLocaleString("pt-BR")} clientes
+            </span>
+            {pages > 1 && (
+              <div className="flex items-center gap-1">
+                <button onClick={() => goTo(page - 1)} disabled={page === 1 || loading} className="flex items-center gap-1 px-3 py-1.5 rounded-lg"
+                  style={{ fontSize: 13, background: "#fff", border: "0.5px solid rgba(0,0,0,0.12)", color: page === 1 ? "#D1D5DB" : "#374151" }}>
+                  <ChevronLeft size={15} /> Anterior
+                </button>
+                {pageList(page, pages).map((p, i) => p === 0
+                  ? <span key={`g${i}`} style={{ padding: "0 4px", color: "#9CA3AF" }}>…</span>
+                  : <button key={p} onClick={() => goTo(p)} disabled={loading} className="px-3 py-1.5 rounded-lg"
+                      style={{ fontSize: 13, minWidth: 36, fontWeight: p === page ? 600 : 400, background: p === page ? "#185FA5" : "#fff", color: p === page ? "#fff" : "#374151", border: p === page ? "none" : "0.5px solid rgba(0,0,0,0.12)" }}>
+                      {p}
+                    </button>)}
+                <button onClick={() => goTo(page + 1)} disabled={page === pages || loading} className="flex items-center gap-1 px-3 py-1.5 rounded-lg"
+                  style={{ fontSize: 13, background: "#fff", border: "0.5px solid rgba(0,0,0,0.12)", color: page === pages ? "#D1D5DB" : "#374151" }}>
+                  Próxima <ChevronRight size={15} />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {detail && (
@@ -226,6 +261,15 @@ export function Customers() {
       )}
     </div>
   );
+}
+
+/** Números das páginas com "…": 1 … 4 5 6 … 30 (0 = reticências) */
+function pageList(page: number, pages: number): number[] {
+  const set = new Set([1, pages, page - 1, page, page + 1].filter((p) => p >= 1 && p <= pages));
+  const sorted = [...set].sort((a, b) => a - b);
+  const out: number[] = [];
+  sorted.forEach((p, i) => { if (i && p - sorted[i - 1] > 1) out.push(0); out.push(p); });
+  return out;
 }
 
 const inputStyle = { border: "0.5px solid rgba(0,0,0,0.12)", fontSize: 13, outline: "none" as const, background: "#FAFAFA" };
