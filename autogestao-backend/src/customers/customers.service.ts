@@ -111,16 +111,28 @@ export class CustomersService {
     const notes = sales.length
       ? await this.prisma.promissoryNote.findMany({
           where: { dealershipId, customerId: id, saleId: { in: sales.map((x) => x.id) } },
-          select: { saleId: true, amount: true, dueDate: true, paid: true },
+          select: { saleId: true, amount: true, dueDate: true, paid: true, paidAt: true },
         })
       : [];
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const num = (v: unknown) => Number(v ?? 0);
+    // Dias entre duas datas (contando o dia do calendário, sem a hora)
+    const dayNum = (d: Date) => Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 864e5);
+    const daysBetween = (from: Date, to: Date) => dayNum(to) - dayNum(from);
+    const allLate: number[] = []; let paidWithDate = 0;
     const salesOut = sales.map((x) => {
       const ns = notes.filter((n) => n.saleId === x.id);
       const open = ns.filter((n) => !n.paid);
       const overdue = open.filter((n) => n.dueDate < today);
       const next = open.map((n) => n.dueDate).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+      // Atraso: cada parcela paga com data → dias depois do vencimento
+      const paidDated = ns.filter((n) => n.paid && n.paidAt);
+      const late = paidDated.map((n) => daysBetween(n.dueDate, n.paidAt!)).filter((d) => d > 0);
+      if (x.status !== 'canceled') { allLate.push(...late); paidWithDate += paidDated.length; }
+      const expectedEnd = ns.length ? new Date(Math.max(...ns.map((n) => n.dueDate.getTime()))) : null;
+      const allPaid = ns.length > 0 && open.length === 0;
+      const paidOffAt = allPaid && paidDated.length === ns.length ? new Date(Math.max(...ns.map((n) => n.paidAt!.getTime()))) : null;
+      const oldestOverdue = overdue.map((n) => n.dueDate).sort((a, b) => a.getTime() - b.getTime())[0];
       return {
         ...x, price: num(x.price), tradeInValue: num(x.tradeInValue),
         payments: x.payments.map((p) => ({ method: p.method, amount: num(p.amount) })),
@@ -129,6 +141,16 @@ export class CustomersService {
           openAmount: open.reduce((t, n) => t + num(n.amount), 0),
           overdueCount: overdue.length, overdueAmount: overdue.reduce((t, n) => t + num(n.amount), 0),
           nextDue: next,
+          lateCount: late.length,
+          maxDaysLate: late.length ? Math.max(...late) : 0,
+          avgDaysLate: late.length ? Math.round(late.reduce((t, d) => t + d, 0) / late.length) : 0,
+          paidWithoutDate: ns.filter((n) => n.paid && !n.paidAt).length,
+          expectedEnd,
+          paidOffAt,
+          // Quitou depois do previsto: quantos dias além da última parcela
+          payoffDelayDays: paidOffAt && expectedEnd ? Math.max(0, daysBetween(expectedEnd, paidOffAt)) : null,
+          // Ainda em aberto: há quantos dias está atrasada a parcela mais antiga
+          currentDaysOverdue: oldestOverdue ? daysBetween(oldestOverdue, today) : 0,
         } : null,
       };
     });
@@ -141,6 +163,11 @@ export class CustomersService {
         lastPurchase: active.length ? active[0].soldAt : null,
         openPromissory: active.reduce((t, x) => t + (x.promissory?.openAmount ?? 0), 0),
         overduePromissory: active.reduce((t, x) => t + (x.promissory?.overdueAmount ?? 0), 0),
+        // Pontualidade nas promissórias (parcelas pagas com data)
+        paidNotes: paidWithDate,
+        lateNotes: allLate.length,
+        maxDaysLate: allLate.length ? Math.max(...allLate) : 0,
+        avgDaysLate: allLate.length ? Math.round(allLate.reduce((t, d) => t + d, 0) / allLate.length) : 0,
       },
       sales: salesOut,
       reservations: reservations.map((r) => ({ ...r, deposit: num(r.deposit) })),

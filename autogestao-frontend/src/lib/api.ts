@@ -183,13 +183,18 @@ export function deleteCustomer(id: string) { return request<{ success: boolean }
 /** Histórico do cliente com a revenda */
 export interface HistoryVehicle { id: string; type: string; brand: string; model: string; version: string | null; year: number; color: string | null; plate: string | null; }
 export interface CustomerHistory {
-  summary: { purchases: number; totalSpent: number; firstPurchase: string | null; lastPurchase: string | null; openPromissory: number; overduePromissory: number };
+  summary: { purchases: number; totalSpent: number; firstPurchase: string | null; lastPurchase: string | null; openPromissory: number; overduePromissory: number;
+    paidNotes: number; lateNotes: number; maxDaysLate: number; avgDaysLate: number };
   sales: {
     id: string; soldAt: string; price: number; paymentMethod: string | null; contractNumber: string | null; status: string;
     canceledAt: string | null; cancelReason: string | null; tradeInValue: number; warrantyDays: number | null;
     vehicle: HistoryVehicle; seller: { id: string; name: string } | null; tradeIns: HistoryVehicle[];
     payments: { method: string; amount: number }[];
-    promissory: { total: number; paid: number; openAmount: number; overdueCount: number; overdueAmount: number; nextDue: string | null } | null;
+    promissory: {
+      total: number; paid: number; openAmount: number; overdueCount: number; overdueAmount: number; nextDue: string | null;
+      lateCount: number; maxDaysLate: number; avgDaysLate: number; paidWithoutDate: number;
+      expectedEnd: string | null; paidOffAt: string | null; payoffDelayDays: number | null; currentDaysOverdue: number;
+    } | null;
   }[];
   reservations: { id: string; createdAt: string; status: string; deposit: number; expiresAt: string | null; closedAt: string | null; vehicle: HistoryVehicle }[];
   leads: { id: string; createdAt: string; stage: string; source: string | null; lostReason: string | null; closedAt: string | null; vehicle: HistoryVehicle | null }[];

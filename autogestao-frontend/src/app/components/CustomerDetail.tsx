@@ -20,6 +20,16 @@ const ETAPA: Record<string, { t: string; bg: string; c: string }> = {
 };
 const RESERVA: Record<string, string> = { active: "Ativa", converted: "Virou venda", canceled: "Cancelada" };
 
+/** 720 → "720 dias (1 ano e 11 meses)" */
+function diasTexto(d: number) {
+  if (d <= 0) return "em dia";
+  const base = `${d} ${d === 1 ? "dia" : "dias"}`;
+  if (d < 60) return base;
+  const meses = Math.floor(d / 30.44), anos = Math.floor(meses / 12), resto = meses % 12;
+  const partes = [anos ? `${anos} ${anos === 1 ? "ano" : "anos"}` : "", resto ? `${resto} ${resto === 1 ? "mês" : "meses"}` : ""].filter(Boolean);
+  return `${base} (${partes.join(" e ")})`;
+}
+
 function veiculo(v: api.HistoryVehicle | null) {
   if (!v) return "—";
   return `${vehicleTitle(v)} ${v.year}${v.color ? ` ${v.color}` : ""}`;
@@ -126,6 +136,16 @@ export function CustomerDetail({ customer, onClose, onEdit }: { customer: api.Cu
                     <Resumo rotulo="Promissórias em aberto" valor={brl(hist.summary.openPromissory)} />
                     <Resumo rotulo="Vencidas" valor={brl(hist.summary.overduePromissory)} alerta={hist.summary.overduePromissory > 0} />
                   </div>
+                  {hist.summary.paidNotes > 0 && (
+                    <div className="rounded-xl px-4 py-3" style={{ background: hist.summary.lateNotes ? "#FFF7ED" : "#F0FDF4", border: `0.5px solid ${hist.summary.lateNotes ? "#FED7AA" : "#BBF7D0"}` }}>
+                      <p style={{ fontSize: 12, fontWeight: 600, color: hist.summary.lateNotes ? "#C2410C" : "#15803D" }}>Pontualidade nas promissórias</p>
+                      <p style={{ fontSize: 13, color: "#374151", marginTop: 2 }}>
+                        {hist.summary.lateNotes === 0
+                          ? `Pagou todas as ${hist.summary.paidNotes} parcelas em dia.`
+                          : `Pagou ${hist.summary.lateNotes} de ${hist.summary.paidNotes} parcelas com atraso · atraso médio de ${diasTexto(hist.summary.avgDaysLate)} · maior atraso: ${diasTexto(hist.summary.maxDaysLate)}.`}
+                      </p>
+                    </div>
+                  )}
 
                   <Secao titulo="Compras">
                     {hist.sales.length === 0 && <Vazio texto="Nenhuma compra na loja." />}
@@ -164,12 +184,35 @@ export function CustomerDetail({ customer, onClose, onEdit }: { customer: api.Cu
                             </p>
                           )}
                           {s.promissory && (
-                            <div className="mt-3 rounded-lg px-3 py-2 flex flex-wrap gap-x-4 gap-y-1" style={{ background: s.promissory.overdueCount ? "#FEF2F2" : "#F9FAFB", fontSize: 12, color: "#374151" }}>
+                            <div className="mt-3 rounded-lg px-3 py-2 flex flex-wrap gap-x-4 gap-y-1" style={{ background: s.promissory.overdueCount ? "#FEF2F2" : s.promissory.lateCount || s.promissory.payoffDelayDays ? "#FFF7ED" : "#F9FAFB", fontSize: 12, color: "#374151" }}>
                               <span>Promissórias: <b>{s.promissory.paid}/{s.promissory.total}</b> pagas</span>
                               {s.promissory.openAmount > 0 && <span>Em aberto: <b>{brl(s.promissory.openAmount)}</b></span>}
                               {s.promissory.overdueCount > 0 && <span style={{ color: "#B91C1C" }}>{s.promissory.overdueCount} vencida(s): <b>{brl(s.promissory.overdueAmount)}</b></span>}
                               {s.promissory.nextDue && <span>Próximo vencimento: <b>{dia(s.promissory.nextDue)}</b></span>}
                               {s.promissory.openAmount === 0 && <span style={{ color: "#27500A" }}>Quitadas</span>}
+                              {s.promissory.expectedEnd && (
+                                <span className="w-full" style={{ marginTop: 2 }}>
+                                  Última parcela prevista: <b>{dia(s.promissory.expectedEnd)}</b>
+                                  {s.promissory.paidOffAt && (
+                                    <> · quitou em <b>{dia(s.promissory.paidOffAt)}</b>{" "}
+                                      {s.promissory.payoffDelayDays
+                                        ? <span style={{ color: "#B91C1C", fontWeight: 600 }}>— {diasTexto(s.promissory.payoffDelayDays)} depois do previsto</span>
+                                        : <span style={{ color: "#27500A", fontWeight: 600 }}>— no prazo</span>}
+                                    </>
+                                  )}
+                                  {!s.promissory.paidOffAt && s.promissory.currentDaysOverdue > 0 && (
+                                    <span style={{ color: "#B91C1C" }}> · parcela mais antiga atrasada há <b>{diasTexto(s.promissory.currentDaysOverdue)}</b></span>
+                                  )}
+                                </span>
+                              )}
+                              {s.promissory.lateCount > 0 && (
+                                <span className="w-full">
+                                  Pagou <b>{s.promissory.lateCount}</b> {s.promissory.lateCount === 1 ? "parcela" : "parcelas"} com atraso · média de {diasTexto(s.promissory.avgDaysLate)} · maior atraso: <b>{diasTexto(s.promissory.maxDaysLate)}</b>
+                                </span>
+                              )}
+                              {s.promissory.paidWithoutDate > 0 && (
+                                <span className="w-full" style={{ color: "#9CA3AF" }}>{s.promissory.paidWithoutDate} parcela(s) paga(s) sem data registrada não entram na conta do atraso.</span>
+                              )}
                             </div>
                           )}
                         </div>
