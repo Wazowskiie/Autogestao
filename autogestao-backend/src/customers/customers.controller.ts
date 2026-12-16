@@ -36,6 +36,11 @@ export class CustomersController {
     return this.customersService.findAll(user.dealershipId, query, user);
   }
 
+  @Get(':id/history')
+  history(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.customersService.history(user.dealershipId, id, user);
+  }
+
   @Get(':id')
   findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.customersService.findOne(user.dealershipId, id, user);
