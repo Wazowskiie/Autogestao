@@ -257,16 +257,18 @@ const btn: React.CSSProperties = { fontSize: 13, fontWeight: 500, padding: "7px 
 export function ReportsTab() {
   const [kind, setKind] = useState<Kind>("sales");
   const [period, setPeriod] = useState<Period>(monthPeriod());
-  const [data, setData] = useState<unknown>(null);
+  // Guarda de qual relatório são os dados: ao trocar de aba, os do anterior não são usados no novo
+  const [loaded, setLoaded] = useState<{ kind: Kind; data: unknown } | null>(null);
+  const data = loaded?.kind === kind ? loaded.data : null;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const printRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
-    setLoading(true); setError(null); setData(null);
+    setLoading(true); setError(null);
     const url = kind === "stock" ? "/reports/stock" : `/reports/${kind}?${periodQuery(period)}`;
-    request<unknown>(url).then((d) => alive && setData(d)).catch((e) => alive && setError(e instanceof Error ? e.message : "Erro ao gerar o relatório")).finally(() => alive && setLoading(false));
+    request<unknown>(url).then((d) => alive && setLoaded({ kind, data: d })).catch((e) => alive && setError(e instanceof Error ? e.message : "Erro ao gerar o relatório")).finally(() => alive && setLoading(false));
     return () => { alive = false; };
   }, [kind, period]);
 
