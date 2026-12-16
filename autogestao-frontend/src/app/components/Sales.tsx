@@ -1005,6 +1005,8 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
   const [entryMethod, setEntryMethod] = useState<sapi.SalePaymentMethod>("cash");
   const [entryKey, setEntryKey] = useState<number | null>(null); // linha de pagamento criada para a entrada
   const [customRate, setCustomRate] = useState("");
+  // Exceção: faixa da tabela escolhida pelo dono/admin para outro nº de parcelas (ex.: 36x a 75% da faixa 13–18x)
+  const [pickedRateId, setPickedRateId] = useState<string | null>(null);
 
   // Reserva do veículo (o sinal entra como forma de pagamento)
   const [reservation, setReservation] = useState<sapi.Reservation | null>(null);
@@ -1179,10 +1181,11 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
   const pctText = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
   const installmentsNum = Number(installments) || 0;
   const activeRate = interestRates.find(r => installmentsNum >= r.minInstallments && installmentsNum <= r.maxInstallments);
-  const ownerOverrideActive = isOwner && useCustomRate && customRate !== "";
+  // Taxa fora da tabela: só dono e administrador (como a parcela autorizada)
+  const ownerOverrideActive = canAuthorize && useCustomRate && customRate !== "";
   const rate = ownerOverrideActive
     ? Number(customRate)
-    : activeRate ? Number(activeRate.rate) : (isOwner && manualRate ? Number(manualRate) : null);
+    : activeRate ? Number(activeRate.rate) : (canAuthorize && manualRate ? Number(manualRate) : null);
 
   let totalPromissory = 0;
   let installmentValue = 0;
@@ -2065,44 +2068,61 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                     </div>
                   </div>
 
-                  {interestRates.length > 0 && !useCustomRate && (
+                  {interestRates.length > 0 && (
                     <div>
                       <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
-                        <span style={{ fontSize: 12, color: "#6B7280" }}>Taxa por faixa de parcelas</span>
-                        {isOwner && (
-                          <button type="button" onClick={() => { setUseCustomRate(true); setCustomRate(String(rate ?? "")); }}
-                            style={{ fontSize: 11, color: "#185FA5", fontWeight: 600 }}>Personalizar taxa</button>
+                        <span style={{ fontSize: 12, color: "#6B7280" }}>
+                          Taxa por faixa de parcelas{canAuthorize && <span style={{ color: "#9CA3AF" }}> · clique numa faixa para usar a taxa dela</span>}
+                        </span>
+                        {canAuthorize && !useCustomRate && (
+                          <button type="button" onClick={() => { setUseCustomRate(true); setPickedRateId(null); setCustomRate(String(rate ?? "")); }}
+                            style={{ fontSize: 11, color: "#185FA5", fontWeight: 600 }}>Digitar outra taxa</button>
                         )}
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         {interestRates.map(r => {
-                          const active = installmentsNum >= r.minInstallments && installmentsNum <= r.maxInstallments;
+                          const inRange = installmentsNum >= r.minInstallments && installmentsNum <= r.maxInstallments;
+                          // Destacada: a faixa escolhida na exceção ou, sem exceção, a da quantidade de parcelas
+                          const active = ownerOverrideActive ? pickedRateId === r.id : inRange;
+                          const pick = () => {
+                            if (!canAuthorize) return;
+                            if (inRange) { setUseCustomRate(false); setCustomRate(""); setPickedRateId(null); return; }
+                            setUseCustomRate(true); setCustomRate(String(Number(r.rate))); setPickedRateId(r.id);
+                          };
                           return (
-                            <div key={r.id} className="flex items-center justify-between px-2.5 py-2 rounded-lg"
-                              style={{ background: active ? "#EBF2FA" : "#F9FAFB", border: active ? "1.5px solid #185FA5" : "0.5px solid rgba(0,0,0,0.08)" }}>
+                            <button type="button" key={r.id} onClick={pick} disabled={!canAuthorize}
+                              className="flex items-center justify-between px-2.5 py-2 rounded-lg text-left"
+                              title={canAuthorize ? (inRange ? "Taxa da tabela para esta quantidade de parcelas" : `Usar ${Number(r.rate)}% em ${installmentsNum || "—"}x (exceção)`) : undefined}
+                              style={{ background: active ? "#EBF2FA" : "#F9FAFB", border: active ? "1.5px solid #185FA5" : "0.5px solid rgba(0,0,0,0.08)", cursor: canAuthorize ? "pointer" : "default" }}>
                               <span style={{ fontSize: 11, color: active ? "#185FA5" : "#6B7280" }}>{r.minInstallments}–{r.maxInstallments}x</span>
                               <span className="text-right" style={{ lineHeight: 1.2 }}>
                                 <span style={{ fontSize: 12, fontWeight: 700, color: active ? "#185FA5" : "#374151", display: "block" }}>{Number(r.rate)}%</span>
                                 <span style={{ fontSize: 10, color: active ? "#185FA5" : "#9CA3AF" }}>{truncPct(monthlyOf(r))} a.m.</span>
                               </span>
-                            </div>
+                            </button>
                           );
                         })}
                       </div>
                     </div>
                   )}
 
-                  {isOwner && useCustomRate && (
-                    <div className="flex items-center gap-2">
-                      <input type="number" min="0" max="500" step="0.01" value={customRate} onChange={(e) => setCustomRate(e.target.value)}
-                        className="rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", width: 110 }} autoFocus />
-                      <span style={{ fontSize: 12, color: "#374151" }}>% sobre o valor em promissórias</span>
-                      <button type="button" onClick={() => { setUseCustomRate(false); setCustomRate(""); }} style={{ fontSize: 11, color: "#6B7280", marginLeft: "auto" }}>Usar tabela</button>
+                  {canAuthorize && useCustomRate && (
+                    <div className="rounded-lg p-3 space-y-2" style={{ background: "#FEF3C7" }}>
+                      <div className="flex items-center gap-2">
+                        <input type="number" min="0" max="500" step="0.01" value={customRate} onChange={(e) => { setCustomRate(e.target.value); setPickedRateId(null); }}
+                          className="rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", width: 110 }} />
+                        <span style={{ fontSize: 12, color: "#92400E" }}>% sobre o valor em promissórias</span>
+                        <button type="button" onClick={() => { setUseCustomRate(false); setCustomRate(""); setPickedRateId(null); }} style={{ fontSize: 11, color: "#92400E", fontWeight: 600, marginLeft: "auto" }}>Voltar para a tabela</button>
+                      </div>
+                      <p style={{ fontSize: 11, color: "#92400E" }}>
+                        Exceção: {installmentsNum || "—"}x {(() => { const r = interestRates.find(x => x.id === pickedRateId); return r ? `com a taxa da faixa ${r.minInstallments}–${r.maxInstallments}x` : "com taxa digitada"; })()}
+                        {activeRate ? ` (a tabela daria ${Number(activeRate.rate)}%)` : ""}.
+                      </p>
                     </div>
                   )}
 
                   {!activeRate && installmentsNum > 0 && !useCustomRate && (
-                    isOwner ? (
+                    canAuthorize ? (
                       <div className="flex items-center gap-2 rounded-lg p-3" style={{ background: "#FEF3C7" }}>
                         <span style={{ fontSize: 12, color: "#92400E" }}>Sem taxa para {installmentsNum}x. Informe:</span>
                         <input type="number" min="0" max="500" step="0.01" value={manualRate} onChange={(e) => setManualRate(e.target.value)}
