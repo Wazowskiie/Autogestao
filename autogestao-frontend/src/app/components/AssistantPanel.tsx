@@ -175,16 +175,16 @@ export function AssistantPanel({ currentPage }: { currentPage?: string }) {
 
   return (
     <>
-      {/* Botão flutuante */}
+      {/* Botão flutuante: só o ícone, pequeno e no canto, para não cobrir botões e tabelas. O nome aparece ao passar o mouse. */}
       {!open && (
         <button
           onClick={() => setOpen(true)}
-          className="fixed flex items-center gap-2 rounded-full"
-          style={{ right: isMobile ? 14 : 20, bottom: isMobile ? 14 : 20, zIndex: 900, background: PURPLE, color: "#fff", padding: isMobile ? 14 : "12px 18px", fontSize: 14, fontWeight: 600, boxShadow: "0 8px 24px rgba(109,40,217,0.35)" }}
+          className="assistant-fab fixed flex items-center rounded-full"
+          style={{ right: isMobile ? 12 : 16, bottom: isMobile ? 12 : 16, zIndex: 900, background: PURPLE, color: "#fff", height: 44, fontSize: 14, fontWeight: 600 }}
           title="Abrir assistente" aria-label="Abrir assistente"
         >
-          {/* No celular fica só o ícone, para não cobrir o conteúdo */}
-          <Sparkles size={isMobile ? 20 : 18} />{!isMobile && " Assistente"}
+          <span className="flex items-center justify-center" style={{ width: 44, height: 44, flexShrink: 0 }}><Sparkles size={19} /></span>
+          {!isMobile && <span className="assistant-fab-label">Assistente</span>}
         </button>
       )}
 
