@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Store, Percent, FileText, Plug, UserCircle, Users, Upload, Trash2, Plus, Check, X, Pencil,
   CheckCircle2, AlertCircle, Eye, EyeOff, Image as ImageIcon, Lock, MessageCircle, Instagram, Facebook, Youtube, Music2, Globe,
+  BarChart3,
 } from "lucide-react";
+import { ReportsTab } from "./ReportsTab";
 import * as s from "../../lib/settings-api";
 import * as wa from "../../lib/whatsapp-api";
 import { launchEmbeddedSignup, loadSdk } from "../../lib/meta-embedded-signup";
@@ -11,7 +13,7 @@ import { usePlan } from "../../lib/plan-context";
 import { navItems, sellerNavItems } from "./Sidebar";
 import { maskMoney, parseMoney, moneyInputText } from "../../lib/money";
 
-type Tab = "loja" | "usuarios" | "juros" | "fiscal" | "integracoes" | "conta";
+type Tab = "loja" | "usuarios" | "juros" | "fiscal" | "integracoes" | "relatorios" | "conta";
 
 const BLUE = "#185FA5";
 const card: React.CSSProperties = { background: "#fff", border: "1px solid var(--border, rgba(0,0,0,0.08))", borderRadius: 12, padding: 20 };
@@ -117,6 +119,7 @@ export function Settings({ onNavigate }: { onNavigate?: (page: string) => void }
     { id: "fiscal", label: "Nota fiscal", icon: FileText, managerOnly: true },
     { id: "integracoes", label: "Integrações", icon: Plug, managerOnly: true },
     { id: "usuarios", label: "Usuários", icon: Users, managerOnly: true },
+    { id: "relatorios", label: "Relatórios", icon: BarChart3, managerOnly: true },
     { id: "conta", label: "Minha conta", icon: UserCircle },
   ];
   // A aba de nota fiscal só aparece se o plano tiver NF-e
@@ -157,6 +160,7 @@ export function Settings({ onNavigate }: { onNavigate?: (page: string) => void }
           {data && tab === "fiscal" && data.fiscal && <FiscalTab fiscal={data.fiscal} onSaved={onSaved} />}
           {data && tab === "integracoes" && <IntegrationsTab data={data} onNavigate={onNavigate} onGo={setTab} has={plan.has} />}
           {data && tab === "usuarios" && <UsersTab me={data.me} onNavigate={onNavigate} />}
+          {data && tab === "relatorios" && <ReportsTab />}
           {data && tab === "conta" && <AccountTab data={data} onSaved={onSaved} />}
         </div>
       </div>
