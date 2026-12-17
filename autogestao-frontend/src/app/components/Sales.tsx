@@ -1312,12 +1312,12 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
       setError(
         !customerId && customerQuery.trim()
           ? `Cliente "${customerQuery.trim()}" não está cadastrado. Clique em "Cadastrar como novo cliente" no campo Cliente.`
-          : isSeller ? "Preencha veículo, cliente e preço" : "Preencha veículo, cliente, preço e custo",
+          : isSeller ? "Preencha veículo, cliente e preço" : "Preencha veículo, cliente, preço e entrada do veículo",
       );
       return;
     }
     if (!Number.isFinite(priceNum) || priceNum <= 0) { setError("Preço de venda inválido. Ex: 28.000,00"); return; }
-    if (!isSeller && (!Number.isFinite(costNum) || costNum < 0)) { setError("Custo inválido. Ex: 25.000,00"); return; }
+    if (!isSeller && (!Number.isFinite(costNum) || costNum < 0)) { setError("Valor de entrada do veículo inválido. Ex: 25.000,00"); return; }
 
     for (const [i, t] of tradeIns.entries()) {
       const label = tradeIns.length > 1 ? ` (veículo ${i + 1})` : "";
@@ -1635,7 +1635,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
           <div className={`grid ${isSeller ? "grid-cols-1" : "grid-cols-2"} gap-4`}>
             {!isSeller && (
             <div>
-              <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Custo *</label>
+              <label style={{ fontSize: 13, color: "#374151", display: "block", marginBottom: 6 }}>Entrada do veículo *</label>
               <input placeholder="0,00" value={cost} onChange={(e) => setCost(maskMoney(e.target.value))} inputMode="decimal"
                 className="w-full rounded-lg px-3 py-2.5" style={{ ...inputStyle, background: "#FEF3C7" }} />
             </div>
