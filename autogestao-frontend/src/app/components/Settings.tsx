@@ -442,6 +442,7 @@ function InterestTab({ canEdit, store, onSaved }: { canEdit: boolean; store: s.S
       <MinDownPaymentCard canEdit={canEdit} store={store} onSaved={onSaved} />
       <CommissionRulesCard canEdit={canEdit} store={store} onSaved={onSaved} />
       <HatTrickCard canEdit={canEdit} store={store} onSaved={onSaved} />
+      <PresaleDeadlineCard canEdit={canEdit} store={store} onSaved={onSaved} />
       <div style={card}>
         <SectionTitle title="Juros das promissórias"
           subtitle="O juro é aplicado sobre o valor parcelado: total = valor × (1 + juros). O vendedor vê essa tabela na hora da venda." />
@@ -1006,6 +1007,32 @@ function CommissionRulesCard({ canEdit, store, onSaved }: { canEdit: boolean; st
           {r && <button onClick={() => save(true)} disabled={saving} style={ghostBtn}>Usar a comissão de cada vendedor</button>}
         </div>
       )}
+    </div>
+  );
+}
+
+// Pré-venda: prazo para o vendedor entregar o contrato assinado
+function PresaleDeadlineCard({ canEdit, store, onSaved }: { canEdit: boolean; store: s.StoreInfo; onSaved: (d: s.SettingsData) => void }) {
+  const [value, setValue] = useState(String(store.presaleDeadlineDays ?? 3));
+  const [saving, setSaving] = useState(false);
+  const n = useNotice();
+  const save = async () => {
+    const v = Number(value);
+    if (!Number.isInteger(v) || v < 1 || v > 60) return n.show("error", "Use de 1 a 60 dias.");
+    setSaving(true);
+    try { onSaved(await s.updateStore({ presaleDeadlineDays: v })); n.show("ok", "Prazo salvo."); }
+    catch (e) { n.show("error", msg(e)); } finally { setSaving(false); }
+  };
+  return (
+    <div style={card}>
+      <SectionTitle title="Pré-venda" subtitle="Toda venda nova entra como pré-venda: a moto sai da vitrine e só conta como vendida quando o contrato assinado é entregue e o dono ou o administrador confirma. Passou do prazo, a pré-venda fica em vermelho na tela Vendas." />
+      {n.el && <div style={{ marginBottom: 12 }}>{n.el}</div>}
+      <div className="flex items-center gap-2 flex-wrap">
+        <span style={{ fontSize: 14, color: "#374151" }}>Prazo para entregar o contrato:</span>
+        <input style={{ ...inputStyle, width: 70, textAlign: "right" }} inputMode="numeric" disabled={!canEdit} value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, "").slice(0, 2))} />
+        <span style={{ fontSize: 14, color: "#374151" }}>dias</span>
+        {canEdit && <button onClick={save} disabled={saving} style={{ ...primaryBtn, opacity: saving ? 0.6 : 1 }}>{saving ? "Salvando..." : "Salvar"}</button>}
+      </div>
     </div>
   );
 }

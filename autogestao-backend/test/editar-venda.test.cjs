@@ -141,7 +141,7 @@ test('veículo da troca é atualizado no lugar; removido da venda sai do estoque
   const v = await moto('Titan');
   const sale = await sales.create(shop.id, owner.id, {
     vehicleId: v.id, customerId: cliente.id, price: 15000, cost: 11000,
-    tradeIns: [{ type: 'moto', brand: 'Yamaha', model: 'Factor', year: 2018, plate: 'ABC1D23', value: 7000, debts: [{ kind: 'fines', amount: 1000 }] }],
+    tradeIns: [{ chassis: '9C2KC0810KR000001', renavam: '01234567890', documentOwnerName: 'Dono do documento', type: 'moto', brand: 'Yamaha', model: 'Factor', year: 2018, plate: 'ABC1D23', value: 7000, debts: [{ kind: 'fines', amount: 1000 }] }],
     payments: [{ method: 'pix', amount: 9000 }],
   }, actor());
   const tradeId = sale.tradeIns[0].id;
@@ -168,7 +168,7 @@ test('débito da troca já pago pela loja não volta a ficar a pagar', async () 
   const v = await moto('XRE');
   const sale = await sales.create(shop.id, owner.id, {
     vehicleId: v.id, customerId: cliente.id, price: 15000, cost: 11000,
-    tradeIns: [{ type: 'moto', brand: 'Honda', model: 'Bros', year: 2019, value: 7000, debts: [{ kind: 'ipva', amount: 500 }] }],
+    tradeIns: [{ chassis: '9C2KC0810KR000001', renavam: '01234567890', documentOwnerName: 'Dono do documento', type: 'moto', brand: 'Honda', model: 'Bros', year: 2019, value: 7000, debts: [{ kind: 'ipva', amount: 500 }] }],
     payments: [{ method: 'pix', amount: 8500 }],
   }, actor());
   await prisma.financialTransaction.updateMany({ where: { saleId: sale.id, category: 'Débitos de veículo da troca' }, data: { paid: true, paidAt: new Date() } });

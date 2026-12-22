@@ -185,6 +185,17 @@ export function Sales() {
   const [showAfterSales, setShowAfterSales] = useState(false);
   const [financing, setFinancing] = useState<Awaited<ReturnType<typeof sapi.getFinancingPending>> | null>(null);
   const [showFinancing, setShowFinancing] = useState(false);
+  const [presales, setPresales] = useState<Awaited<ReturnType<typeof sapi.getPresales>> | null>(null);
+  const [showPresales, setShowPresales] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  // Dono/admin recebeu o contrato assinado: confirma a pré-venda
+  const confirmPresale = async (id: string, label: string) => {
+    if (!window.confirm(`Confirmar a venda ${label}? Confirme só com o contrato assinado em mãos. A venda passa a contar no faturamento, na comissão e nas promissórias.`)) return;
+    setConfirming(id);
+    try { await sapi.confirmSale(id); await fetchSales(); }
+    catch (e) { alert(e instanceof Error ? e.message : "Não foi possível confirmar a venda"); }
+    finally { setConfirming(null); }
+  };
 
   const fetchSales = useCallback(async () => {
     setLoading(true);
@@ -200,6 +211,7 @@ export function Sales() {
       setSummary(sum);
       sapi.getAfterSales().then(setAfterSales).catch(() => setAfterSales(null));
       sapi.getFinancingPending().then(setFinancing).catch(() => setFinancing(null));
+      sapi.getPresales().then(setPresales).catch(() => setPresales(null));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erro ao carregar vendas");
     } finally {
@@ -291,6 +303,18 @@ export function Sales() {
           </button>
         )}
 
+        {presales && presales.count > 0 && (
+          <button onClick={() => setShowPresales(true)} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg mb-3 text-left"
+            style={{ background: presales.overdue ? "#FEF2F2" : "#FFF7ED", border: `1px solid ${presales.overdue ? "#FECACA" : "#FED7AA"}`, fontSize: 13, color: presales.overdue ? "#991B1B" : "#9A3412" }}>
+            <FileText size={14} />
+            <span className="flex-1">
+              <b>Pré-vendas:</b> {presales.count} aguardando o contrato
+              {presales.overdue ? ` · ${presales.overdue} passou do prazo de ${presales.deadlineDays} dia${presales.deadlineDays > 1 ? "s" : ""}` : ` · prazo de ${presales.deadlineDays} dia${presales.deadlineDays > 1 ? "s" : ""}`}
+            </span>
+            <span style={{ fontWeight: 600 }}>Ver lista</span>
+          </button>
+        )}
+
         {afterSales && afterSales.items.length > 0 && (
           <button onClick={() => setShowAfterSales(true)} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg mb-3 text-left"
             style={{ background: afterSales.overdue ? "#FEF2F2" : "#FFFBEB", border: `1px solid ${afterSales.overdue ? "#FECACA" : "#FDE68A"}`, fontSize: 13, color: afterSales.overdue ? "#991B1B" : "#92400E" }}>
@@ -347,6 +371,8 @@ export function Sales() {
                 const Icon = s.vehicle.type === "moto" ? Bike : s.vehicle.type === "truck" ? Truck : Car;
                 const m = Number(s.margin);
                 const canceled = (s as sapi.SaleFull).status === "canceled";
+                const pre = (s as sapi.SaleFull).status === "presale" ? presales?.items.find((x) => x.id === s.id) : undefined;
+                const isPre = (s as sapi.SaleFull).status === "presale";
                 return (
                   <tr key={s.id} onClick={() => setViewingSaleId(s.id)}
                     className="cursor-pointer hover:bg-[#F9FAFB]"
@@ -356,6 +382,11 @@ export function Sales() {
                         {s.contractNumber ?? "—"}
                       </span>
                       {canceled && <span style={{ display: "block", marginTop: 4, fontSize: 10, fontWeight: 600, color: "#DC2626" }}>CANCELADA</span>}
+                      {isPre && (
+                        <span title="Aguardando o contrato assinado" style={{ display: "block", marginTop: 4, fontSize: 10, fontWeight: 700, color: pre?.overdue ? "#DC2626" : "#C2410C" }}>
+                          PRÉ-VENDA{pre ? ` · ${pre.days} dia${pre.days === 1 ? "" : "s"}` : ""}{pre?.overdue ? " · ATRASADA" : ""}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3" style={{ fontSize: 13, color: "#6B7280" }}>{new Date(s.soldAt).toLocaleDateString("pt-BR")}</td>
                     <td className="px-4 py-3">
@@ -384,6 +415,12 @@ export function Sales() {
                         <div className="flex items-center gap-2">
                           <button onClick={() => openSaleDocument(s.id, "contract").catch((e) => alert(e instanceof Error ? e.message : "Erro ao gerar contrato"))}
                             className="p-1.5 rounded" style={{ color: "#374151", background: "#F4F6F9" }} title="Imprimir contrato"><Printer size={13} /></button>
+                          {isPre && (
+                            <button onClick={() => confirmPresale(s.id, s.contractNumber ?? "")} disabled={confirming === s.id} className="p-1.5 rounded"
+                              style={{ color: "#15803D", background: "#DCFCE7" }} title="Contrato entregue: confirmar venda">
+                              {confirming === s.id ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                            </button>
+                          )}
                           {!canceled && (
                             <button onClick={() => setEditingSale(s)} className="p-1.5 rounded"
                               style={{ color: "#185FA5", background: "#EBF2FA" }} title="Editar"><Edit2 size={13} /></button>
@@ -408,6 +445,47 @@ export function Sales() {
           )}
         </div>
       </div>
+
+      {showPresales && presales && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,0.45)" }} onClick={(e) => e.target === e.currentTarget && setShowPresales(false)}>
+          <div className="bg-white rounded-2xl w-full flex flex-col" style={{ maxWidth: 820, maxHeight: "88vh" }}>
+            <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "0.5px solid rgba(0,0,0,0.08)" }}>
+              <div>
+                <h3 style={{ fontSize: 17, fontWeight: 600 }}>Pré-vendas aguardando o contrato</h3>
+                <p style={{ fontSize: 12, color: "#6B7280" }}>Prazo para entregar o contrato: {presales.deadlineDays} dia{presales.deadlineDays > 1 ? "s" : ""} (muda em Configurações → Promissórias e comissão)</p>
+              </div>
+              <button onClick={() => setShowPresales(false)} className="p-1.5 rounded-lg hover:bg-gray-100"><X size={18} /></button>
+            </div>
+            <div className="overflow-y-auto px-6 py-3">
+              <table className="w-full" style={{ fontSize: 13, borderCollapse: "collapse" }}>
+                <thead><tr style={{ color: "#6B7280", fontSize: 12, textAlign: "left" }}>
+                  <th className="py-2">Contrato</th><th>Veículo</th><th>Cliente</th><th>Vendedor</th><th>Há</th><th />
+                </tr></thead>
+                <tbody>
+                  {presales.items.map((p) => (
+                    <tr key={p.id} style={{ borderTop: "0.5px solid rgba(0,0,0,0.06)", background: p.overdue ? "#FEF2F2" : undefined }}>
+                      <td className="py-2.5">{p.contractNumber ?? "—"}</td>
+                      <td>{p.vehicle.brand} {p.vehicle.model} {p.vehicle.year}{p.vehicle.plate ? <span style={{ color: "#6B7280" }}> · {plateText(p.vehicle.plate)}</span> : null}</td>
+                      <td>{p.customer.name}</td>
+                      <td>{p.seller.name}</td>
+                      <td style={{ color: p.overdue ? "#DC2626" : "#374151", fontWeight: p.overdue ? 700 : 400, whiteSpace: "nowrap" }}>{p.days} dia{p.days === 1 ? "" : "s"}{p.overdue ? " · atrasada" : ""}</td>
+                      <td className="text-right" style={{ whiteSpace: "nowrap" }}>
+                        <button onClick={() => { setShowPresales(false); setViewingSaleId(p.id); }} className="px-2.5 py-1 rounded-lg" style={{ fontSize: 12, color: "#185FA5", background: "#EBF2FA" }}>Abrir</button>
+                        {canEdit && (
+                          <button onClick={() => confirmPresale(p.id, p.contractNumber ?? "")} disabled={confirming === p.id} className="ml-2 px-2.5 py-1 rounded-lg" style={{ fontSize: 12, fontWeight: 600, color: "#fff", background: "#15803D" }}>
+                            {confirming === p.id ? "Confirmando..." : "Confirmar venda"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {presales.items.length === 0 && <p style={{ fontSize: 13, color: "#9CA3AF", padding: "16px 0" }}>Nenhuma pré-venda aguardando.</p>}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <NewSaleModal onClose={() => setShowModal(false)} onSaved={(saleId) => {
@@ -611,10 +689,20 @@ function SaleDetailsModal({
                 <span>· {new Date(sale.soldAt).toLocaleDateString("pt-BR", { timeZone: "UTC" })}</span>
                 {v?.plate && <span>· {v.plate}</span>}
                 <span>· {sale.customer.name}</span>
-                {isCanceled ? <Badge bg={VC.redBg} fg={VC.red}>Cancelada</Badge> : <Badge bg={VC.greenBg} fg={VC.green}>Vendido</Badge>}
+                {isCanceled ? <Badge bg={VC.redBg} fg={VC.red}>Cancelada</Badge>
+                  : sale.status === "presale" ? <Badge bg="#FFEDD5" fg="#C2410C">Pré-venda · aguardando o contrato</Badge>
+                  : <Badge bg={VC.greenBg} fg={VC.green}>Vendido</Badge>}
               </div>
             )}
           </div>
+          {sale && canEdit && sale.status === "presale" && (
+            <button onClick={async () => {
+              if (!window.confirm("Confirmar esta venda? Confirme só com o contrato assinado em mãos. A venda passa a contar no faturamento, na comissão e nas promissórias.")) return;
+              try { setSale(await sapi.confirmSale(sale.id)); } catch (e) { alert(e instanceof Error ? e.message : "Não foi possível confirmar a venda"); }
+            }} className="flex items-center gap-1.5 px-3 py-2 rounded-lg" style={{ fontSize: 13, fontWeight: 600, color: "#fff", background: "#15803D" }}>
+              <CheckCircle2 size={15} /> Contrato entregue: confirmar venda
+            </button>
+          )}
           {sale && <DocButton label="Contrato de venda" onClick={() => openSaleDocument(sale.id, "contract")} />}
           {sale && notes.length > 0 && <DocButton label="Promissórias" onClick={() => openSaleDocument(sale.id, "promissory")} />}
           {sale && canEdit && (
@@ -890,6 +978,8 @@ interface TradeInForm {
   id?: string;
   key: number; type: api.VehicleType; plate: string; brand: string; model: string; version: string;
   year: string; manufactureYear: string; color: string; km: string; engineCc: string; fuel: string; value: string;
+  /** Documento: chassi, renavam e em nome de quem está (obrigatórios), observações */
+  chassis: string; renavam: string; documentOwnerName: string; notes: string;
   lookup: "idle" | "loading" | "done" | "error"; lookupMessage?: string; fipe?: number | null;
   /** Débitos do veículo (multas, IPVA...) descontados da avaliação */
   debts: TradeInDebtForm[];
@@ -904,6 +994,7 @@ let formKey = 1;
 const newTradeIn = (): TradeInForm => ({
   key: formKey++, type: "moto", plate: "", brand: "", model: "", version: "", year: "", manufactureYear: "",
   color: "", km: "", engineCc: "", fuel: "", value: "", lookup: "idle", debts: [],
+  chassis: "", renavam: "", documentOwnerName: "", notes: "",
 });
 
 // Venda aberta a partir de um lead do CRM: cliente, veículo, vendedor e troca já preenchidos
@@ -923,6 +1014,8 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
   const es = editSale;
   const isOwner = auth.user?.role === "owner";
   const isManager = isOwner || auth.user?.role === "admin";
+  // Venda nova entra como pré-venda (aguarda o contrato). Dono/admin pode marcar que o contrato já foi entregue.
+  const [contractDelivered, setContractDelivered] = useState(false);
   // Vendedor não vê nem informa o custo (o servidor usa o custo cadastrado no veículo)
   const isSeller = auth.user?.role === "seller";
   // Entrada mínima da loja (Configurações → Juros das promissórias)
@@ -970,6 +1063,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
         version: t.version ?? "", year: String(t.year), manufactureYear: t.manufactureYear ? String(t.manufactureYear) : "",
         color: t.color ?? "", km: t.km ? String(t.km) : "", engineCc: t.engineCc ? String(t.engineCc) : "", fuel: t.fuel ?? "",
         value: toMoneyText(Number(t.cost)),
+        chassis: t.chassis ?? "", renavam: t.renavam ?? "", documentOwnerName: t.documentOwnerName ?? "", notes: t.tradeInNotes ?? "",
         debts: (t.tradeInDebts ?? []).map(d => ({ key: formKey++, kind: d.kind as sapi.TradeInDebtKind, description: d.description ?? "", amount: toMoneyText(d.amount) })),
       }));
     }
@@ -1328,6 +1422,9 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
       const y = Number(t.year);
       if (!y || y < 1950 || y > new Date().getFullYear() + 1) { setError(`Ano do veículo da troca inválido${label}.`); return; }
       if (!(num(t.value) > 0)) { setError(`Informe o valor da avaliação do veículo da troca${label}.`); return; }
+      if (!t.id && !t.chassis.trim()) { setError(`Informe o chassi do veículo da troca${label}.`); return; }
+      if (!t.id && !t.renavam.replace(/\D/g, "")) { setError(`Informe o renavam do veículo da troca${label}.`); return; }
+      if (!t.id && !t.documentOwnerName.trim()) { setError(`Informe em nome de quem está o documento do veículo da troca${label}.`); return; }
       if (t.debts.some(d => !(num(d.amount) > 0))) { setError(`Informe o valor de cada débito do veículo da troca${label}.`); return; }
       if (t.debts.length && tradeInCreditOf(t) < 0.01) { setError(`Os débitos do veículo da troca${label} são iguais ou maiores que a avaliação.`); return; }
     }
@@ -1397,6 +1494,10 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
           fuel: t.fuel.trim() || undefined,
           km: t.km ? Number(t.km.replace(/\D/g, "")) : undefined,
           engineCc: t.engineCc ? Number(t.engineCc.replace(/\D/g, "")) : undefined,
+          chassis: t.chassis.trim().toUpperCase() || undefined,
+          renavam: t.renavam.replace(/\D/g, "") || undefined,
+          documentOwnerName: t.documentOwnerName.trim() || undefined,
+          notes: t.notes.trim() || undefined,
           value: round2(num(t.value)),
           debts: t.debts.length
             ? t.debts.map(d => ({ kind: d.kind, description: d.description.trim() || undefined, amount: round2(num(d.amount)) }))
@@ -1423,6 +1524,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
         warrantyDays: Number(warrantyDays) > 0 ? Number(warrantyDays) : undefined,
         warrantyCoverage: Number(warrantyDays) > 0 ? warrantyCoverage.trim() || undefined : undefined,
         transferInfo: transferInfo.trim() || undefined,
+        presale: editing ? undefined : !(isManager && contractDelivered),
       };
       const sale = editing
         ? await sapi.replaceSaleFull(es!.id, { ...input, keepPromissoryNotes: notesKept })
@@ -1726,6 +1828,20 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                     <input value={t.value} inputMode="decimal" onChange={(e) => updateTradeIn(t.key, { value: maskMoney(e.target.value) })} placeholder="0,00"
                       className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#FEF3C7" }} /></div>
                 </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div><label style={smallLabel}>Chassi *</label>
+                    <input value={t.chassis} maxLength={20} onChange={(e) => updateTradeIn(t.key, { chassis: e.target.value.toUpperCase().replace(/\s/g, "") })} placeholder="9C2KC0810KR000000"
+                      className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", letterSpacing: 0.5 }} /></div>
+                  <div><label style={smallLabel}>Renavam *</label>
+                    <input value={t.renavam} maxLength={11} inputMode="numeric" onChange={(e) => updateTradeIn(t.key, { renavam: e.target.value.replace(/\D/g, "") })} placeholder="00000000000"
+                      className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} /></div>
+                  <div><label style={smallLabel}>Documento em nome de *</label>
+                    <input value={t.documentOwnerName} onChange={(e) => updateTradeIn(t.key, { documentOwnerName: e.target.value })} placeholder="Nome no documento"
+                      className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} /></div>
+                </div>
+                <div><label style={smallLabel}>Observações</label>
+                  <textarea value={t.notes} rows={2} onChange={(e) => updateTradeIn(t.key, { notes: e.target.value })} placeholder="Ex: documento no nome da mãe, chave reserva com o cliente..."
+                    className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff", resize: "vertical" }} /></div>
                 {t.fipe ? (
                   <p style={{ fontSize: 11, color: "#6B7280" }}>
                     Tabela FIPE: <strong>{currency(t.fipe)}</strong>{" "}
@@ -1845,6 +1961,13 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                         <div style={{ width: 82 }}>
                           <label style={smallLabel}>Taxa %</label>
                           <input value={p.feePercent} inputMode="decimal" placeholder="0" onChange={(e) => updatePayment(p.key, { feePercent: e.target.value })}
+                            className="w-full rounded-lg px-2 py-2" style={{ ...inputStyle, background: "#fff" }} />
+                        </div>
+                      )}
+                      {!["card_credit", "down_rest", "deposit", "promissory"].includes(p.method) && (
+                        <div style={{ width: 150 }}>
+                          <label style={smallLabel}>{isFinancing(p.method) ? "Data da ficha" : "Data"}</label>
+                          <input type="date" value={p.paymentDate ?? ""} onChange={(e) => updatePayment(p.key, { paymentDate: e.target.value })}
                             className="w-full rounded-lg px-2 py-2" style={{ ...inputStyle, background: "#fff" }} />
                         </div>
                       )}
@@ -2290,6 +2413,21 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
               className="w-full rounded-lg px-3 py-2.5" style={{ ...inputStyle, resize: "vertical" as const }} />
           </div>
 
+          {!editing && (
+            <div className="rounded-lg px-3 py-2.5" style={{ background: "#FFFBEB", border: "0.5px solid #FDE68A" }}>
+              <p style={{ fontSize: 12, color: "#92400E" }}>
+                <b>Pré-venda:</b> a moto sai da vitrine e fica em pré-venda. Imprima o contrato e as promissórias para assinar.
+                A venda só conta (faturamento, comissão e promissórias) quando o contrato assinado for entregue e o dono ou o administrador confirmar.
+              </p>
+              {isManager && (
+                <label className="flex items-center gap-2 mt-2" style={{ fontSize: 12, color: "#374151", cursor: "pointer" }}>
+                  <input type="checkbox" checked={contractDelivered} onChange={(e) => setContractDelivered(e.target.checked)} />
+                  Contrato já assinado e entregue: registrar direto como venda
+                </label>
+              )}
+            </div>
+          )}
+
           {error && <div className="rounded-lg px-3 py-2" style={{ background: "#FEE2E2", color: "#991B1B", fontSize: 13 }}>{error}</div>}
         </div>
 
@@ -2299,7 +2437,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
           <button onClick={handleSubmit} disabled={saving || (belowMinEntry && !isManager)} className="px-6 py-2 rounded-lg"
             title={belowMinEntry && !isManager ? "Entrada abaixo do mínimo: peça ao dono ou administrador" : undefined}
             style={{ background: "#185FA5", color: "#fff", fontSize: 13, fontWeight: 500, opacity: saving || (belowMinEntry && !isManager) ? 0.5 : 1 }}>
-            {saving ? (editing ? "Salvando..." : "Registrando...") : editing ? "Salvar alterações" : belowMinEntry && isManager ? "Liberar e confirmar venda" : "Confirmar venda"}
+            {saving ? (editing ? "Salvando..." : "Registrando...") : editing ? "Salvar alterações" : isManager && contractDelivered ? (belowMinEntry ? "Liberar e confirmar venda" : "Confirmar venda") : (belowMinEntry && isManager ? "Liberar e registrar pré-venda" : "Registrar pré-venda")}
           </button>
         </div>
       </div>

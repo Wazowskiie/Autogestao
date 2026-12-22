@@ -46,6 +46,7 @@ export class SettingsService {
         minDownPaymentPercent: d.minDownPaymentPercent != null ? Number(d.minDownPaymentPercent) : null,
         commissionRules: parseCommissionRules(d.commissionRules),
         hatTrickBonus: Number(d.hatTrickBonus ?? 0),
+        presaleDeadlineDays: d.presaleDeadlineDays ?? 3,
         socialLinks: (d.socialLinks ?? {}) as SocialLinks,
       },
       // O token da NF-e nunca sai do servidor: só dizemos se ele existe
@@ -108,6 +109,7 @@ export class SettingsService {
         primaryColor: dto.primaryColor,
         minDownPaymentPercent: dto.minDownPaymentPercent === undefined ? undefined : dto.minDownPaymentPercent || null,
         hatTrickBonus: dto.hatTrickBonus,
+        presaleDeadlineDays: dto.presaleDeadlineDays,
         ...(dto.commissionRules !== undefined ? { commissionRules: dto.commissionRules ? ({ ...dto.commissionRules } as unknown as Prisma.InputJsonValue) : Prisma.DbNull } : {}),
         focusNfeLogradouro: dto.street !== undefined ? dto.street || null : undefined,
         focusNfeNumero: dto.number !== undefined ? dto.number || null : undefined,

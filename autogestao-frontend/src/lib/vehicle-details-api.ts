@@ -12,7 +12,7 @@ export interface VehicleFull {
   id: string;
   type: "car" | "moto" | "truck" | "other";
   category?: string | null;
-  status: "available" | "reserved" | "sold";
+  status: "available" | "reserved" | "sold" | "presale";
   brand: string; model: string; version?: string | null;
   year: number; manufactureYear?: number | null; km: number;
   color?: string | null; plate?: string | null; chassis?: string | null; renavam?: string | null;

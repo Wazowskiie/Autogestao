@@ -66,7 +66,7 @@ export function getMe() { return request<{ user: AuthUser; dealership: Dealershi
 
 // ---------- Veículos ----------
 export type VehicleType = "car" | "moto" | "truck" | "other";
-export type VehicleStatus = "available" | "reserved" | "sold";
+export type VehicleStatus = "available" | "reserved" | "sold" | "presale";
 
 export interface VehiclePhoto { id: string; url: string; order: number; }
 

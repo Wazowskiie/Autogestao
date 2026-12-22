@@ -56,6 +56,15 @@ test('Venda do vendedor: custo vem do veículo, comissão vem do cadastro e a re
   assert.equal(Number(stored.cost), 15000);            // ignorou o "1" enviado
   assert.equal(Number(stored.commissionAmount), 100);  // 2% do lucro (20.000 − 15.000), ignorou 9999
   assert.equal(Number(stored.profit), 20000 - 15000 - 100);
+  // Venda do vendedor entra como pré-venda: não conta até o dono/admin confirmar (contrato entregue)
+  assert.equal(stored.status, 'presale');
+  assert.equal((await prisma.vehicle.findUnique({ where: { id: moto1.id } })).status, 'presale');
+  assert.equal(await prisma.financialTransaction.count({ where: { saleId: saleAna.id } }), 0);
+  assert.equal((await sales.summary(shop.id, undefined, asUser(ana))).count, 0);
+  await sales.confirm(shop.id, saleAna.id, asUser(owner));
+  const confirmed = await prisma.sale.findUnique({ where: { id: saleAna.id } });
+  assert.equal(confirmed.status, 'active'); assert.equal(Number(confirmed.cost), 15000); assert.equal(Number(confirmed.commissionAmount), 100);
+  assert.equal((await prisma.vehicle.findUnique({ where: { id: moto1.id } })).status, 'sold');
   await assert.rejects(() => sales.create(shop.id, ana.id, { vehicleId: moto2.id, customerId: cliAna.id, price: 20000, cost: 0, sellerId: beto.id }, asUser(ana)), /somente para si/);
   saleBeto = await sales.create(shop.id, owner.id, { vehicleId: moto2.id, customerId: cliBeto.id, price: 20000, cost: 15000, sellerId: beto.id, payments: [{ method: 'promissory', amount: 20000 }] }, asUser(owner));
 });

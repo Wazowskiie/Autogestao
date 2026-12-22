@@ -76,6 +76,7 @@ export function SellerInventory() {
         <select value={status} onChange={(e) => setStatus(e.target.value as api.VehicleStatus | "all")} className="rounded-lg px-3 py-2" style={select}>
           <option value="available">Disponíveis</option>
           <option value="reserved">Reservados</option>
+          <option value="presale">Em pré-venda</option>
           <option value="sold">Vendidos</option>
           <option value="all">Todos</option>
         </select>

@@ -74,6 +74,7 @@ const TYPE_LABEL: Record<string, string> = { car: "Carro", moto: "Moto", truck: 
 const STATUS_LABEL: Record<string, { text: string; bg: string; fg: string }> = {
   available: { text: "Disponível", bg: C.greenBg, fg: C.green },
   reserved: { text: "Reservado", bg: "#F3E8FF", fg: "#7C3AED" },
+  presale: { text: "Pré-venda", bg: "#FFEDD5", fg: "#C2410C" },
   sold: { text: "Vendido", bg: "#F1F5F9", fg: C.muted },
 };
 

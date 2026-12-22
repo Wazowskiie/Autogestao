@@ -85,19 +85,19 @@ export class ClosingService {
           select: { type: true, category: true, amount: true, paid: true, date: true },
         }),
         this.prisma.promissoryNote.findMany({
-          where: { dealershipId, paid: true, paidAt: range },
+          where: { dealershipId, sale: { status: { not: 'presale' } }, paid: true, paidAt: range },
           select: { amount: true },
         }),
         this.prisma.promissoryNote.findMany({
-          where: { dealershipId, dueDate: range },
+          where: { dealershipId, sale: { status: { not: 'presale' } }, dueDate: range },
           select: { amount: true, paid: true },
         }),
         this.prisma.promissoryNote.findMany({
-          where: { dealershipId, paid: false, dueDate: { lt: today } },
+          where: { dealershipId, sale: { status: { not: 'presale' } }, paid: false, dueDate: { lt: today } },
           select: { amount: true },
         }),
         this.prisma.promissoryNote.findMany({
-          where: { dealershipId, paid: false, dueDate: { gte: today } },
+          where: { dealershipId, sale: { status: { not: 'presale' } }, paid: false, dueDate: { gte: today } },
           select: { amount: true },
         }),
         this.prisma.salePayment.findMany({

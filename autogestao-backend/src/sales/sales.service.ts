@@ -52,6 +52,8 @@ const RECEIVED_LATER = ['financing', 'consortium', 'promissory', 'down_rest'];
  * Se a venda mistura, vale nesta ordem: financiada, promissórias, à vista.
  */
 export type CommissionKind = 'financing' | 'promissory' | 'cash';
+const FINANCING_METHODS = ['financing', 'consortium'];
+
 export function commissionKind(methods: (string | null | undefined)[]): CommissionKind {
   if (methods.some((m) => m === 'financing' || m === 'consortium')) return 'financing';
   if (methods.includes('promissory')) return 'promissory';
@@ -213,7 +215,12 @@ export class SalesService {
     return this.saveSale(dealershipId, userId, dto, actor, id);
   }
 
-  private async saveSale(dealershipId: string, userId: string, dto: ReplaceSaleDto, actor?: AuthenticatedUser, editId?: string) {
+  /**
+   * mode 'confirm': a pré-venda vira venda (refaz com os dados guardados e gera financeiro, comissão e estoque da troca).
+   * Pré-venda: a venda fica com status 'presale' e a moto 'presale'. As promissórias e o contrato saem (para assinar),
+   * mas nada entra no Financeiro, na comissão, no faturamento nem nas listas de promissórias até a confirmação.
+   */
+  private async saveSale(dealershipId: string, userId: string, dto: ReplaceSaleDto, actor?: AuthenticatedUser, editId?: string, mode?: 'confirm') {
     if(actor?.role==='seller' && dto.sellerId && dto.sellerId!==userId) throw new ForbiddenException('Vendedor pode registrar vendas somente para si');
     const existing = editId
       ? await this.prisma.sale.findFirst({
@@ -226,7 +233,8 @@ export class SalesService {
       : null;
     if (editId) {
       if (!existing) throw new NotFoundException('Venda não encontrada');
-      if (existing.status !== 'active') throw new BadRequestException('Venda cancelada não pode ser editada.');
+      if (existing.status !== 'active' && existing.status !== 'presale') throw new BadRequestException('Venda cancelada não pode ser editada.');
+      if (mode === 'confirm' && existing.status !== 'presale') throw new BadRequestException('Esta venda já foi confirmada.');
       if (existing.promissoryNotes.some((n) => n.paid)) {
         throw new BadRequestException('Esta venda já tem promissória paga. Estorne o pagamento das parcelas antes de editar.');
       }
@@ -235,6 +243,16 @@ export class SalesService {
       const tradeIds = new Set(existing.tradeIns.map((t) => t.id));
       if ((dto.tradeIns ?? []).some((t) => t.id && !tradeIds.has(t.id))) throw new BadRequestException('Veículo da troca não pertence a esta venda.');
     }
+    // Venda nova: vendedor sempre registra pré-venda; dono/admin escolhe (a tela manda presale: true por padrão)
+    const presale = mode === 'confirm' ? false : existing ? existing.status === 'presale' : isSeller(actor) || dto.presale === true;
+    // Veículo da troca: chassi, renavam e em nome de quem está o documento (obrigatórios nos novos)
+    (dto.tradeIns ?? []).forEach((t, i) => {
+      if (t.id) return;
+      const n = (dto.tradeIns?.length ?? 0) > 1 ? ` ${i + 1}` : '';
+      if (!t.chassis?.trim()) throw new BadRequestException(`Informe o chassi do veículo da troca${n}.`);
+      if (!t.renavam?.replace(/\D/g, '')) throw new BadRequestException(`Informe o renavam do veículo da troca${n}.`);
+      if (!t.documentOwnerName?.trim()) throw new BadRequestException(`Informe em nome de quem está o documento do veículo da troca${n}.`);
+    });
     const seller=await this.prisma.user.findFirst({where:{id:dto.sellerId??userId,dealershipId,active:true},select:{id:true,name:true,commissionRate:true,commissionRatePromissory:true,commissionRateFinancing:true}});
     if(!seller) throw new NotFoundException('Vendedor não encontrado');
     const vehicle = await this.prisma.vehicle.findFirst({
@@ -242,6 +260,7 @@ export class SalesService {
     });
     if (!vehicle) throw new NotFoundException('Veículo não encontrado');
     if (vehicle.status === 'sold' && vehicle.id !== existing?.vehicleId) throw new BadRequestException('Este veículo já foi vendido');
+    if (vehicle.status === 'presale' && vehicle.id !== existing?.vehicleId) throw new BadRequestException('Este veículo já está em pré-venda.');
     // O vendedor não vê nem informa o custo: vale sempre o custo cadastrado no veículo
     // e a comissão segue o percentual do cadastro (o vendedor não define a própria comissão).
     // Despesas da venda mexem no Financeiro: também ficam com o dono/admin
@@ -430,7 +449,13 @@ export class SalesService {
         warrantyCoverage: dto.warrantyCoverage?.trim() || null,
         transferInfo: dto.transferInfo?.trim() || null,
         ...(keepCommission ? {} : { commissionRate: dto.commissionAmount != null ? null : commissionRate, commissionAmount }),
+        status: presale ? 'presale' : 'active',
+        ...(mode === 'confirm' ? { confirmedAt: new Date(), confirmedById: userId, presaleData: Prisma.DbNull } : {}),
       };
+      // Pré-venda: nada vai para o Financeiro (as chamadas abaixo viram "não faz nada")
+      const ftx = presale
+        ? ({ create: async () => ({ id: null as unknown as string }), updateMany: async () => ({ count: 0 }) } as unknown as typeof tx.financialTransaction)
+        : tx.financialTransaction;
 
       let created;
       if (existing) {
@@ -459,7 +484,7 @@ export class SalesService {
         }
         created = await tx.sale.update({
           where: { id: existing.id },
-          data: { ...saleData, editedAt: new Date(), editedById: userId, ...(keepCommission ? {} : { commissionTransactionId: null }) },
+          data: { ...saleData, ...(mode === 'confirm' ? {} : { editedAt: new Date(), editedById: userId }), ...(keepCommission ? {} : { commissionTransactionId: null }) },
         });
       } else {
         created = await tx.sale.create({ data: { dealershipId, contractNumber, ...saleData } });
@@ -468,14 +493,14 @@ export class SalesService {
       await tx.vehicle.update({
         where: { id: dto.vehicleId },
         // Km informado na venda atualiza o cadastro da moto (o contrato usa ele)
-        data: { status: 'sold', ...(dto.vehicleKm != null ? { km: dto.vehicleKm } : {}) },
+        data: { status: presale ? 'presale' : 'sold', ...(dto.vehicleKm != null ? { km: dto.vehicleKm } : {}) },
       });
 
       const saleLabel = `Venda ${contractNumber}: ${vehicle.brand} ${vehicle.model} ${vehicle.year} — ${customer.name}`;
 
       if (payments.length === 0) {
         // Venda sem formas detalhadas: uma receita com o valor cheio (como antes)
-        await tx.financialTransaction.create({
+        await ftx.create({
           data: {
             dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
             type: 'revenue', category: 'Venda de veículo', amount: dto.price, date: soldAt,
@@ -492,7 +517,7 @@ export class SalesService {
           if (p.method === 'deposit' && reservation) {
             // O sinal já entrou no caixa na reserva: só passa a fazer parte da venda
             if (reservation.financialTransactionId) {
-              await tx.financialTransaction.updateMany({
+              await ftx.updateMany({
                 where: { id: reservation.financialTransactionId, dealershipId },
                 data: { saleId: created.id, category: 'Venda de veículo - Sinal', description: `${saleLabel} (sinal pago na reserva)` },
               });
@@ -501,20 +526,22 @@ export class SalesService {
           } else {
             const financingPaid = p.financingStatus === 'paid';
             const later = RECEIVED_LATER.includes(p.method) && !financingPaid;
-            const depositedAt = financingPaid ? p.receivedAt ?? soldAt : soldAt;
-            const t = await tx.financialTransaction.create({
+            // Data informada na forma de pagamento (PIX, dinheiro, cartão...) vale no Financeiro; financiamento usa a do depósito
+            const payDate = p.paymentDate && !FINANCING_METHODS.includes(p.method) ? p.paymentDate : soldAt;
+            const depositedAt = financingPaid ? p.receivedAt ?? soldAt : payDate;
+            const t = await ftx.create({
               data: {
                 dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
                 type: 'revenue', category: `Venda de veículo - ${name}`,
                 // Restante de entrada: a receber no vencimento combinado
-                amount: p.amount, date: p.method === 'down_rest' && p.paymentDate ? p.paymentDate : soldAt,
+                amount: p.amount, date: payDate,
                 paid: !later, paidAt: later ? null : depositedAt,
                 description: `${saleLabel} (${name}${p.bank ? ` - ${p.bank}` : ''}${p.installments && p.installments > 1 ? ` em ${p.installments}x` : ''})`,
               },
             });
             financialTransactionId = t.id;
             if (p.returnAmount > 0) {
-              const r = await tx.financialTransaction.create({
+              const r = await ftx.create({
                 data: {
                   dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
                   type: 'revenue', category: 'Retorno de financiamento', amount: p.returnAmount, date: soldAt,
@@ -536,7 +563,7 @@ export class SalesService {
 
           // Taxa da maquininha vira uma despesa
           if (p.feeAmount > 0) {
-            await tx.financialTransaction.create({
+            await ftx.create({
               data: {
                 dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
                 type: 'expense', category: 'Taxa de cartão',
@@ -549,7 +576,7 @@ export class SalesService {
 
         // A parte paga com veículo também conta como receita da venda
         if (tradeInValue > 0) {
-          await tx.financialTransaction.create({
+          await ftx.create({
             data: {
               dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
               type: 'revenue', category: 'Venda de veículo - Troca', amount: tradeInValue, date: soldAt, paidAt: soldAt,
@@ -561,7 +588,7 @@ export class SalesService {
 
       // Taxa de alienação: promissória própria, fica a receber até o vencimento (fora do preço do veículo)
       if (alienationFee > 0 && !paidAlienation) {
-        await tx.financialTransaction.create({
+        await ftx.create({
           data: {
             dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
             type: 'revenue', category: 'Taxa de alienação', amount: alienationFee, date: alienationDueDate ?? soldAt,
@@ -574,7 +601,7 @@ export class SalesService {
       // Despesas da venda
       for (const e of expenses) {
         const date = e.date ?? soldAt;
-        const t = await tx.financialTransaction.create({
+        const t = await ftx.create({
           data: {
             dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
             type: 'expense', category: EXPENSE_CATEGORY[e.kind], amount: e.amount, date,
@@ -587,8 +614,8 @@ export class SalesService {
       }
 
       // Comissão do vendedor: fica a pagar no Financeiro (a já paga continua como está)
-      if (commissionAmount > 0 && !keepCommission) {
-        const t = await tx.financialTransaction.create({
+      if (commissionAmount > 0 && !keepCommission && !presale) {
+        const t = await ftx.create({
           data: {
             dealershipId, saleId: created.id, vehicleId: dto.vehicleId,
             type: 'expense', category: 'Comissão de vendedor', amount: commissionAmount, date: soldAt, paid: false,
@@ -653,6 +680,8 @@ export class SalesService {
                 ...(Number(oldTrade.price) === Number(oldTrade.cost) ? { price: t.evaluation } : {}),
                 tradeInValue: t.credit,
                 tradeInDebts: t.debts.length ? t.debts : Prisma.DbNull,
+                documentOwnerName: opt(t.documentOwnerName, (x) => x?.trim() || null) as string | null | undefined,
+                tradeInNotes: opt(t.notes, (x) => x?.trim() || null) as string | null | undefined,
               },
             })
           : await tx.vehicle.create({
@@ -661,7 +690,8 @@ export class SalesService {
             createdById: userId,
             tradeInSaleId: created.id,
             type: t.type,
-            status: 'available',
+            // Na pré-venda o veículo da troca fica reservado até confirmar
+            status: presale ? 'reserved' : 'available',
             brand: t.brand.trim(),
             model: t.model.trim(),
             version: t.version?.trim() || null,
@@ -680,6 +710,8 @@ export class SalesService {
             price: t.evaluation,
             tradeInValue: t.credit,
             tradeInDebts: t.debts.length ? t.debts : Prisma.DbNull,
+            documentOwnerName: t.documentOwnerName?.trim() || null,
+            tradeInNotes: t.notes?.trim() || null,
             description: `Entrou na troca da venda ${contractNumber} (cliente ${customerFirstName}).`
               + (t.debts.length ? ` Avaliação ${brl(t.evaluation)} com débitos de ${t.debts.map((d) => `${d.label} ${brl(d.amount)}`).join(', ')} descontados: abatido na venda ${brl(t.credit)}.` : ''),
             optionals: [],
@@ -687,7 +719,7 @@ export class SalesService {
         });
         const tradeName = `${tradeVehicle.brand} ${tradeVehicle.model} ${tradeVehicle.year}${tradeVehicle.plate ? ` (${tradeVehicle.plate})` : ''}`;
 
-        await tx.financialTransaction.create({
+        await ftx.create({
           data: {
             dealershipId,
             saleId: created.id,
@@ -706,7 +738,7 @@ export class SalesService {
         for (const d of t.debts) {
           const paidIdx = paidPool.findIndex((x) => Math.abs(Number(x.amount) - d.amount) < 0.005 && (x.description ?? '').startsWith(d.label));
           if (paidIdx >= 0) { paidPool.splice(paidIdx, 1); continue; }
-          await tx.financialTransaction.create({
+          await ftx.create({
             data: {
               dealershipId,
               saleId: created.id,
@@ -722,12 +754,26 @@ export class SalesService {
         }
       }
 
+      // Confirmação: os veículos da troca entram de vez no estoque
+      if (!presale) await tx.vehicle.updateMany({ where: { tradeInSaleId: created.id, status: 'reserved' }, data: { status: 'available' } });
+
       return created;
     });
 
     // Veículos da troca entraram no estoque: podem ser o que algum cliente procura
-    const trades = await this.prisma.vehicle.findMany({ where: { tradeInSaleId: sale.id }, select: { id: true } });
-    for (const t of trades) await scanWishesForVehicle(this.prisma, t.id).catch(() => 0);
+    const trades = await this.prisma.vehicle.findMany({ where: { tradeInSaleId: sale.id }, select: { id: true }, orderBy: { createdAt: 'asc' } });
+    if (!presale) for (const t of trades) await scanWishesForVehicle(this.prisma, t.id).catch(() => 0);
+    // Pré-venda: guarda os dados (com os veículos da troca já criados) para a confirmação refazer a venda
+    if (presale) {
+      const data = JSON.parse(JSON.stringify(dto)) as ReplaceSaleDto;
+      const known = new Set((data.tradeIns ?? []).map((t) => t.id).filter(Boolean));
+      const fresh = trades.map((t) => t.id).filter((id) => !known.has(id));
+      for (const t of data.tradeIns ?? []) if (!t.id) t.id = fresh.shift();
+      delete data.keepPromissoryNotes; delete data.presale;
+      // A confirmação é feita pelo dono/admin: o vendedor (e a comissão) continua o da pré-venda
+      data.sellerId = sale.sellerId;
+      await this.prisma.sale.update({ where: { id: sale.id }, data: { presaleData: data as unknown as Prisma.InputJsonValue } });
+    }
 
     const result = await this.prisma.sale.findUnique({ where: { id: sale.id }, include: SALE_INCLUDE });
     return isSeller(actor) ? saleForSeller(result) : result;
@@ -909,6 +955,35 @@ export class SalesService {
   }
 
   /** Financiamentos que ainda não foram pagos pelo banco */
+  /** Pré-venda → venda: o dono/admin recebeu o contrato. Refaz a venda com os dados guardados, mantendo as promissórias impressas. */
+  async confirm(dealershipId: string, id: string, actor: AuthenticatedUser) {
+    const sale = await this.prisma.sale.findFirst({ where: { id, dealershipId }, select: { status: true, presaleData: true, sellerId: true } });
+    if (!sale) throw new NotFoundException('Venda não encontrada');
+    if (sale.status !== 'presale') throw new BadRequestException(sale.status === 'canceled' ? 'Esta pré-venda foi cancelada.' : 'Esta venda já foi confirmada.');
+    if (!sale.presaleData) throw new BadRequestException('Dados da pré-venda não encontrados. Edite a venda e salve de novo.');
+    const dto = sale.presaleData as unknown as ReplaceSaleDto;
+    dto.keepPromissoryNotes = true;
+    dto.sellerId = dto.sellerId ?? sale.sellerId;
+    return this.saveSale(dealershipId, actor.userId, dto, actor, id, 'confirm');
+  }
+
+  /** Pré-vendas em aberto e as que passaram do prazo de entrega do contrato */
+  async presales(dealershipId: string, actor?: AuthenticatedUser) {
+    const shop = await this.prisma.dealership.findUnique({ where: { id: dealershipId }, select: { presaleDeadlineDays: true } });
+    const days = shop?.presaleDeadlineDays ?? 3;
+    const items = await this.prisma.sale.findMany({
+      where: { dealershipId, status: 'presale', ...(isSeller(actor) ? { sellerId: actor!.userId } : {}) },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, contractNumber: true, createdAt: true, soldAt: true, price: true, seller: { select: { id: true, name: true } }, customer: { select: { name: true } }, vehicle: { select: { brand: true, model: true, year: true, plate: true } } },
+    });
+    const now = Date.now();
+    const out = items.map((s) => {
+      const age = Math.floor((now - (s.createdAt ?? s.soldAt).getTime()) / 864e5);
+      return { ...s, price: Number(s.price), days: age, overdue: age > days };
+    });
+    return { deadlineDays: days, count: out.length, overdue: out.filter((s) => s.overdue).length, items: out };
+  }
+
   async financingPending(dealershipId: string, actor?: AuthenticatedUser) {
     const items = await this.prisma.salePayment.findMany({
       where: {
@@ -1024,7 +1099,7 @@ export class SalesService {
           ...(commissionPaid ? {} : { commissionAmount: 0, commissionTransactionId: null }),
         },
       });
-      if (sale.vehicle.status === 'sold') {
+      if (sale.vehicle.status === 'sold' || sale.vehicle.status === 'presale') {
         await tx.vehicle.update({ where: { id: sale.vehicleId }, data: { status: 'available' } });
       }
       // CRM: o lead que tinha virado esta venda passa para "Perdidos"
@@ -1092,6 +1167,7 @@ export class SalesService {
     else if (sellerId) where.sellerId = sellerId;
 
     const canceledCount = await this.prisma.sale.count({ where: { ...where, status: 'canceled' } });
+    const presaleCount = await this.prisma.sale.count({ where: { ...where, status: 'presale' } });
     const sales = await this.prisma.sale.findMany({ where: { ...where, status: 'active' } });
     const totalRevenue = sales.reduce((sum, s) => sum + Number(s.price), 0);
     const totalCost = sales.reduce((sum, s) => sum + Number(s.cost), 0);
@@ -1107,8 +1183,8 @@ export class SalesService {
     const hatTricks = tricks.reduce((t, x) => t + x.count, 0);
     const hatTrickBonus = Math.round(tricks.reduce((t, x) => t + x.bonus, 0) * 100) / 100;
     // Vendedor: só quantidade, valor vendido e a própria comissão
-    if (isSeller(actor)) return { count: sales.length, totalRevenue, totalCost: null, totalProfit: null, avgMargin: null, totalCommission, hatTricks, hatTrickBonus, canceledCount };
-    return { count: sales.length, totalRevenue, totalCost, totalProfit, avgMargin, totalCommission, hatTricks, hatTrickBonus, canceledCount, sellers };
+    if (isSeller(actor)) return { count: sales.length, totalRevenue, totalCost: null, totalProfit: null, avgMargin: null, totalCommission, hatTricks, hatTrickBonus, canceledCount, presaleCount };
+    return { count: sales.length, totalRevenue, totalCost, totalProfit, avgMargin, totalCommission, hatTricks, hatTrickBonus, canceledCount, presaleCount, sellers };
   }
 
   // Só owner/admin podem editar — proteção feita no controller via @Roles

@@ -34,6 +34,8 @@ export interface TradeInInput {
   brand: string; model: string; version?: string;
   year: number; manufactureYear?: number;
   color?: string; plate?: string; chassis?: string; renavam?: string; fuel?: string;
+  /** Em nome de quem está o documento e observações */
+  documentOwnerName?: string; notes?: string;
   km?: number; engineCc?: number;
   value: number; // valor da avaliação (custo no estoque)
   /** Débitos descontados da avaliação (multas, IPVA...). Abatido na venda = avaliação − débitos */
@@ -57,6 +59,8 @@ export interface CreateSaleFullInput {
   payments?: SalePaymentInput[];
   /** Dono/admin liberou a venda com entrada abaixo do mínimo */
   allowBelowMinDownPayment?: boolean;
+  /** true = pré-venda (aguarda o contrato); false = venda direta (dono/admin) */
+  presale?: boolean;
   expenses?: SaleExpenseInput[];
   commissionAmount?: number;
   warrantyDays?: number;
@@ -102,6 +106,7 @@ export interface SaleTradeInItem {
   tradeInValue?: number | string | null; tradeInDebts?: TradeInDebt[] | null;
   manufactureYear?: number | null; color?: string | null; chassis?: string | null; renavam?: string | null; km?: number | null; createdAt?: string;
   type?: string; version?: string | null; fuel?: string | null; engineCc?: number | null;
+  documentOwnerName?: string | null; tradeInNotes?: string | null;
 }
 
 /** Venda com as formas de pagamento e os veículos da troca */
@@ -110,7 +115,7 @@ export type SaleFull = Sale & {
   tradeIns?: SaleTradeInItem[];
   payments?: SalePaymentItem[];
   expenses?: SaleExpenseItem[];
-  status?: "active" | "canceled";
+  status?: "active" | "canceled" | "presale";
   canceledAt?: string | null; cancelReason?: string | null; refundAmount?: number | string;
   sellerId?: string;
   commissionRate?: number | string | null; commissionAmount?: number | string; commissionPaidAt?: string | null;
@@ -152,6 +157,15 @@ export interface FinancingPendingItem {
 export const getFinancingPending = () =>
   request<{ items: FinancingPendingItem[]; analysis: number; approved: number; rejected: number; waitingAmount: number }>("/sales/financing-pending");
 export const getAfterSales = () => request<{ items: AfterSaleItem[]; overdue: number; dueSoon: number }>("/sales/after-sales");
+
+/** Pré-vendas aguardando o contrato (com o prazo da loja) */
+export interface PresaleItem {
+  id: string; contractNumber: string | null; createdAt: string; soldAt: string; price: number; days: number; overdue: boolean;
+  seller: { id: string; name: string }; customer: { name: string }; vehicle: { brand: string; model: string; year: number; plate: string | null };
+}
+export const getPresales = () => request<{ deadlineDays: number; count: number; overdue: number; items: PresaleItem[] }>("/sales/presales");
+/** Dono/admin recebeu o contrato: a pré-venda vira venda */
+export const confirmSale = (id: string) => request<SaleFull>(`/sales/${id}/confirm`, { method: "POST" });
 
 // ---------- Reservas ----------
 export interface Reservation {

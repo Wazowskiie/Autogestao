@@ -30,7 +30,7 @@ test('Venda com troca + PIX + dinheiro + cartão com taxa', async () => {
   Object.assign(actor, { userId: owner.id, dealershipId: shop.id });
   const sale = await sales.create(shop.id, owner.id, {
     vehicleId: vehicle.id, customerId: customer.id, price: 28000, cost: 25000,
-    tradeIns: [{ type: 'moto', brand: 'Honda', model: 'CG 160', year: 2020, value: 8000 }],
+    tradeIns: [{ chassis: '9C2KC0810KR000001', renavam: '01234567890', documentOwnerName: 'Dono do documento', type: 'moto', brand: 'Honda', model: 'CG 160', year: 2020, value: 8000 }],
     payments: [{ method: 'pix', amount: 5000 }, { method: 'cash', amount: 3000 }, { method: 'card_credit', amount: 12000, installments: 10, feePercent: 3 }],
   }, actor);
   assert.equal(sale.payments.length, 3);
@@ -72,7 +72,7 @@ test('Documentos da venda: contrato com número, troca, pagamentos e promissóri
   const v = await prisma.vehicle.create({ data: { dealershipId: shop.id, brand: 'Honda', model: 'CG 160 Fan', year: 2024, price: 21000, cost: 17000, plate: 'ABC1D23', chassis: '9C2KC2210RR000001', renavam: '01234567890' } });
   const s = await sales.create(shop.id, owner.id, {
     vehicleId: v.id, customerId: customer.id, price: 21000, cost: 17000,
-    tradeIns: [{ type: 'moto', brand: 'Yamaha', model: 'Factor 150', year: 2018, plate: 'XYZ9A87', value: 4000 }],
+    tradeIns: [{ chassis: '9C2KC0810KR000001', renavam: '01234567890', documentOwnerName: 'Dono do documento', type: 'moto', brand: 'Yamaha', model: 'Factor 150', year: 2018, plate: 'XYZ9A87', value: 4000 }],
     payments: [{ method: 'pix', amount: 6000 }, { method: 'promissory', amount: 11000 }],
   }, actor);
   await prisma.promissoryNote.createMany({ data: [1, 2].map((n) => ({ dealershipId: shop.id, saleId: s.id, customerId: customer.id, installmentNumber: n, totalInstallments: 2, amount: 9075, dueDate: new Date(Date.UTC(2026, 10 + n, 19, 12)) })) });

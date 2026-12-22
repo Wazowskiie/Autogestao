@@ -10,7 +10,7 @@ import { maskMoney, moneyInputText, parseMoney } from "../../lib/money";
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const day = (iso: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("pt-BR", { timeZone: "UTC" }) : "—");
 const lastDay = (ym: string) => { const [y, m] = ym.split("-").map(Number); return `${ym}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`; };
-const STATUS: Record<string, string> = { available: "Em estoque", reserved: "Reservado", sold: "Vendido" };
+const STATUS: Record<string, string> = { available: "Em estoque", reserved: "Reservado", sold: "Vendido", presale: "Pré-venda" };
 
 const card = { background: "#fff", borderRadius: 12, border: "0.5px solid rgba(0,0,0,0.08)" } as const;
 const input = { background: "#F4F6F9", border: "0.5px solid rgba(0,0,0,0.08)", fontSize: 13 } as const;

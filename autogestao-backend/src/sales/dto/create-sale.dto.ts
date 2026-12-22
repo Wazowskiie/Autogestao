@@ -135,6 +135,9 @@ export class TradeInDto {
   @IsOptional() @IsString() plate?: string;
   @IsOptional() @IsString() chassis?: string;
   @IsOptional() @IsString() renavam?: string;
+  // Em nome de quem está o documento do veículo (obrigatório no veículo novo na troca, junto com chassi e renavam)
+  @IsOptional() @IsString() @MaxLength(150) documentOwnerName?: string;
+  @IsOptional() @IsString() @MaxLength(1000) notes?: string;
   @IsOptional() @IsString() fuel?: string;
   @IsOptional() @IsInt() @Min(0) @Type(() => Number) km?: number;
   @IsOptional() @IsInt() @Min(0) @Type(() => Number) engineCc?: number;
@@ -190,6 +193,11 @@ export class CreateSaleDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  // false = dono/admin registra direto como venda (contrato já entregue). Vendedor sempre registra pré-venda.
+  @IsOptional()
+  @IsBoolean()
+  presale?: boolean;
 
   // Dono/admin confirmou a venda mesmo com entrada abaixo do mínimo da loja
   @IsOptional()

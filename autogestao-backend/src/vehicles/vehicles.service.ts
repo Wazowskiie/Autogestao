@@ -84,7 +84,7 @@ export class VehiclesService {
 
     const where: Prisma.VehicleWhereInput = {
       dealershipId,
-      ...(query.status ? { status: query.status } : query.inStock ? { status: { in: ['available', 'reserved'] } } : {}),
+      ...(query.status ? { status: query.status } : query.inStock ? { status: { in: ['available', 'reserved', 'presale'] } } : {}),
       ...(query.type ? { type: query.type } : {}),
       ...(query.search?.trim() ? { AND: vehicleSearchTerms(query.search) } : {}),
     };
