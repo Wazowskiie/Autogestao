@@ -49,7 +49,7 @@ export class ReportsService {
     const p = reportPeriod(from, to);
     const t = typeFilter(type);
     const sales = await this.prisma.sale.findMany({
-      where: { dealershipId, soldAt: { gte: p.start, lte: p.end }, ...(t.type ? { vehicle: { type: t.type } } : {}) },
+      where: { dealershipId, soldAt: { gte: p.start, lte: p.end }, status: { not: 'presale' }, ...(t.type ? { vehicle: { type: t.type } } : {}) },
       orderBy: { soldAt: 'asc' },
       select: {
         id: true, soldAt: true, contractNumber: true, price: true, cost: true, profit: true, commissionAmount: true, tradeInValue: true,
@@ -71,7 +71,7 @@ export class ReportsService {
       price: num(s.price), cost: num(s.cost), vehicleExpenses: expBy.get(s.vehicle.id) ?? 0,
       tradeIn: num(s.tradeInValue), commission: num(s.commissionAmount), profit: num(s.profit),
     }));
-    const active = rows.filter((r) => r.status !== 'canceled');
+    const active = rows.filter((r) => r.status === 'active');
     const sum = (f: (r: (typeof rows)[number]) => number) => r2(active.reduce((t, r) => t + f(r), 0));
     return {
       period: { from: p.from, to: p.to },
@@ -97,7 +97,7 @@ export class ReportsService {
     const t = typeFilter(type);
     const today = new Date(); today.setUTCHours(0, 0, 0, 0);
     const notes = await this.prisma.promissoryNote.findMany({
-      where: { dealershipId, sale: { status: { not: 'canceled' }, ...(t.type ? { vehicle: { type: t.type } } : {}) } },
+      where: { dealershipId, sale: { status: 'active', ...(t.type ? { vehicle: { type: t.type } } : {}) } },
       select: {
         id: true, amount: true, dueDate: true, paid: true, paidAt: true, installmentNumber: true, totalInstallments: true,
         customer: { select: { id: true, name: true, phone: true } },

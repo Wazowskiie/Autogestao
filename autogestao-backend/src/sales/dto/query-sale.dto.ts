@@ -19,8 +19,8 @@ export class QuerySaleDto {
   sellerId?: string;
 
   @IsOptional()
-  @IsIn(['active', 'canceled'])
-  status?: 'active' | 'canceled';
+  @IsIn(['active', 'canceled', 'presale'])
+  status?: 'active' | 'canceled' | 'presale';
 
   @IsOptional()
   @Type(() => Number)

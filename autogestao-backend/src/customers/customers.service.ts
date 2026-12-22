@@ -128,7 +128,7 @@ export class CustomersService {
       // Atraso: cada parcela paga com data → dias depois do vencimento
       const paidDated = ns.filter((n) => n.paid && n.paidAt);
       const late = paidDated.map((n) => daysBetween(n.dueDate, n.paidAt!)).filter((d) => d > 0);
-      if (x.status !== 'canceled') { allLate.push(...late); paidWithDate += paidDated.length; }
+      if (x.status === 'active') { allLate.push(...late); paidWithDate += paidDated.length; }
       const expectedEnd = ns.length ? new Date(Math.max(...ns.map((n) => n.dueDate.getTime()))) : null;
       const allPaid = ns.length > 0 && open.length === 0;
       const paidOffAt = allPaid && paidDated.length === ns.length ? new Date(Math.max(...ns.map((n) => n.paidAt!.getTime()))) : null;
@@ -154,7 +154,7 @@ export class CustomersService {
         } : null,
       };
     });
-    const active = salesOut.filter((x) => x.status !== 'canceled');
+    const active = salesOut.filter((x) => x.status === 'active');
     return {
       summary: {
         purchases: active.length,

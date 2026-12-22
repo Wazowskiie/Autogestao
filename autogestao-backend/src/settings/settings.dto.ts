@@ -32,6 +32,8 @@ export class UpdateDealershipDto {
   @IsOptional() @trim() @IsString() @MaxLength(10) zip?: string;
   // Entrada mínima nas promissórias (%); null remove o mínimo
   @IsOptional() @IsNumber({}, { message: 'Entrada mínima inválida' }) @Min(0) @Max(100, { message: 'A entrada mínima vai até 100%' }) @Type(() => Number) minDownPaymentPercent?: number | null;
+  // Prazo (dias) para o vendedor entregar o contrato da pré-venda
+  @IsOptional() @IsInt({ message: 'Prazo inválido' }) @Min(1, { message: 'O prazo mínimo é 1 dia' }) @Max(60, { message: 'O prazo vai até 60 dias' }) @Type(() => Number) presaleDeadlineDays?: number;
   // Comissão igual para todos os vendedores; null volta a usar a do cadastro de cada vendedor
   @IsOptional() @ValidateNested() @Type(() => CommissionRulesDto) commissionRules?: CommissionRulesDto | null;
   // Hat-trick: bônus por dia com 3 vendas do mesmo vendedor (0 = desligado)

@@ -99,7 +99,8 @@ export class PromissoryNotesService {
     const pageSize = query.pageSize ?? 50;
 
     // Vendedor: só as promissórias das vendas dele (lista e resumo)
-    const scope: any = { dealershipId, ...(isSeller(actor) ? { sale: { sellerId: actor!.userId } } : {}) };
+    // Pré-venda fica fora (só aparece ao abrir a própria venda, para imprimir)
+    const scope: any = { dealershipId, sale: { ...(isSeller(actor) ? { sellerId: actor!.userId } : {}), ...(query.saleId ? {} : { status: { not: 'presale' } }) } };
     const where: any = { ...scope };
 
     if (query.saleId) where.saleId = query.saleId;
@@ -181,7 +182,7 @@ export class PromissoryNotesService {
     const paidTo = new Date(toEnd.getTime() + 3 * 3_600_000);
 
     const notes = await this.prisma.promissoryNote.findMany({
-      where: { dealershipId },
+      where: { dealershipId, sale: { status: { not: 'presale' } } },
       select: {
         id: true, saleId: true, amount: true, dueDate: true, paid: true, paidAt: true,
         installmentNumber: true, totalInstallments: true,
@@ -289,6 +290,8 @@ export class PromissoryNotesService {
     });
     if (!note) throw new NotFoundException('Promissória não encontrada');
     if (note.paid) throw new BadRequestException('Esta promissória já foi baixada');
+    const sale = await this.prisma.sale.findUnique({ where: { id: note.saleId }, select: { status: true } });
+    if (sale?.status === 'presale') throw new BadRequestException('Esta venda ainda está em pré-venda. Confirme a venda antes de dar baixa nas parcelas.');
 
     return this.prisma.promissoryNote.update({
       where: { id },

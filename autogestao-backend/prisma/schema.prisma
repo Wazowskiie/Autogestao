@@ -18,6 +18,7 @@ enum VehicleStatus {
   available
   reserved
   sold
+  presale
 }
 
 enum VehicleType {
@@ -68,6 +69,8 @@ model Dealership {
   // WhatsApp e redes sociais: { whatsapp, instagram, facebook, tiktok, youtube, website }
   socialLinks           Json?    @map("social_links")
   minDownPaymentPercent Decimal? @db.Decimal(5, 2) @map("min_down_payment_percent")
+  // Prazo (dias) para o vendedor entregar o contrato da pré-venda
+  presaleDeadlineDays   Int      @default(3) @map("presale_deadline_days")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -217,6 +220,9 @@ model Vehicle {
   // Veículo da troca: valor abatido na venda (avaliação − débitos) e os débitos descontados
   tradeInValue    Decimal?      @map("trade_in_value") @db.Decimal(12, 2)
   tradeInDebts    Json?         @map("trade_in_debts")
+  // Veículo da troca: em nome de quem está o documento e observações
+  documentOwnerName String?     @map("document_owner_name")
+  tradeInNotes    String?       @map("trade_in_notes")
   createdAt       DateTime      @default(now()) @map("created_at")
   updatedAt       DateTime      @updatedAt @map("updated_at")
   financialTransactions FinancialTransaction[]
@@ -362,8 +368,12 @@ model Sale {
   // Última edição completa da venda (dono/administrador)
   editedAt       DateTime? @map("edited_at")
   editedById     String?   @map("edited_by_id")
-  // active | canceled (distrato)
+  // presale (aguardando o contrato) | active | canceled (distrato)
   status         String   @default("active")
+  // Pré-venda: dados da venda para a confirmação; quem confirmou e quando
+  presaleData    Json?     @map("presale_data")
+  confirmedAt    DateTime? @map("confirmed_at")
+  confirmedById  String?   @map("confirmed_by_id")
   canceledAt     DateTime? @map("canceled_at")
   cancelReason   String?  @map("cancel_reason")
   refundAmount   Decimal  @default(0) @db.Decimal(12, 2) @map("refund_amount")

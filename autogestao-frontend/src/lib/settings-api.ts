@@ -12,6 +12,8 @@ export interface StoreInfo {
   commissionRules?: CommissionRules | null;
   /** Hat-trick: bônus por dia com 3 vendas do mesmo vendedor (0 = desligado) */
   hatTrickBonus?: number;
+  /** Prazo (dias) para entregar o contrato da pré-venda */
+  presaleDeadlineDays?: number;
   socialLinks?: SocialLinks;
 }
 /** Promissória: entrada a partir de promissoryHighMinDown% paga promissoryHigh; abaixo, promissoryLow */

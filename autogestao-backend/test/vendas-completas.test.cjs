@@ -132,7 +132,7 @@ test('Cancelamento (distrato): histórico fica, veículo volta e pode ser vendid
   const v = await mkVehicle(28000, 22000);
   const s = await sales.create(shop.id, owner.id, {
     vehicleId: v.id, customerId: cust.id, sellerId: seller.id, price: 28000, cost: 22000,
-    tradeIns: [{ type: 'moto', brand: 'Yamaha', model: 'Factor', year: 2019, value: 6000 }],
+    tradeIns: [{ chassis: '9C2KC0810KR000001', renavam: '01234567890', documentOwnerName: 'Dono do documento', type: 'moto', brand: 'Yamaha', model: 'Factor', year: 2019, value: 6000 }],
     payments: [{ method: 'pix', amount: 7000 }, { method: 'promissory', amount: 15000 }],
   }, ownerActor);
   await prisma.promissoryNote.createMany({ data: [1, 2, 3].map((n) => ({ dealershipId: shop.id, saleId: s.id, customerId: cust.id, installmentNumber: n, totalInstallments: 3, amount: 5000, dueDate: new Date(Date.UTC(2026, 10 + n, 10, 12)), paid: n === 1, paidAt: n === 1 ? new Date() : null })) });

@@ -445,7 +445,7 @@ export class AssistantToolsService {
     const days = Math.min(Math.max(Math.floor(n(a.dias)) || 7, 1), 90);
     const notes = await this.prisma.promissoryNote.findMany({
       where: {
-        dealershipId: u.dealershipId,
+        dealershipId: u.dealershipId, sale: { status: { not: 'presale' } },
         paid: false,
         dueDate: overdue ? { lt: now } : { gte: now, lt: new Date(now.getTime() + days * 86_400_000) },
       },
@@ -569,8 +569,8 @@ export class AssistantToolsService {
       this.prisma.sale.aggregate({ where: { ...saleWhere, soldAt: range }, _count: { _all: true }, _sum: { price: true, profit: true } }),
       this.prisma.sale.count({ where: saleWhere }),
       this.prisma.lead.groupBy({ by: ['stage'], where: leadWhere, _count: { _all: true } }),
-      manager ? this.prisma.promissoryNote.findMany({ where: { dealershipId: d, paid: false }, select: { saleId: true, amount: true } }) : Promise.resolve([]),
-      manager ? this.prisma.promissoryNote.aggregate({ where: { dealershipId: d, paid: false, dueDate: { lt: todayRangeBR().start } }, _count: { _all: true }, _sum: { amount: true } }) : Promise.resolve(null),
+      manager ? this.prisma.promissoryNote.findMany({ where: { dealershipId: d, sale: { status: { not: 'presale' } }, paid: false }, select: { saleId: true, amount: true } }) : Promise.resolve([]),
+      manager ? this.prisma.promissoryNote.aggregate({ where: { dealershipId: d, sale: { status: { not: 'presale' } }, paid: false, dueDate: { lt: todayRangeBR().start } }, _count: { _all: true }, _sum: { amount: true } }) : Promise.resolve(null),
       this.prisma.part.count({ where: { dealershipId: d } }),
       this.prisma.part.count({ where: { dealershipId: d, stockQty: { lte: 2 } } }),
       this.prisma.user.groupBy({ by: ['role'], where: { dealershipId: d, active: true }, _count: { _all: true } }),

@@ -260,6 +260,7 @@ export function Inventory() {
           <option value="all">Todos os status</option>
           <option value="available">Disponível</option>
           <option value="reserved">Reservado</option>
+          <option value="presale">Pré-venda</option>
           <option value="sold">Vendido</option>
         </select>
         <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value as api.VehicleType | "all")}
@@ -1135,8 +1136,11 @@ function VehicleFormModal({ initial, onClose, onSaved }: { initial: api.Vehicle 
           {/* Status (edição) */}
           {initial && (
             <Field label="Status">
-              <select value={status} onChange={(e) => setStatus(e.target.value as api.VehicleStatus)}
+              {/* Em pré-venda: a situação muda pela venda (confirmar ou cancelar), não aqui */}
+              <select value={status} onChange={(e) => setStatus(e.target.value as api.VehicleStatus)} disabled={status === "presale"}
+                title={status === "presale" ? "Em pré-venda: confirme ou cancele a venda em Vendas" : undefined}
                 className="w-full rounded-lg px-3 py-2.5" style={selectStyle}>
+                {status === "presale" && <option value="presale">Pré-venda (aguardando o contrato)</option>}
                 <option value="available">Disponível</option>
                 <option value="reserved">Reservado</option>
                 <option value="sold">Vendido</option>

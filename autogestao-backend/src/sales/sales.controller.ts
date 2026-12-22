@@ -37,6 +37,19 @@ export class SalesController {
   }
 
   /** Dados para imprimir o contrato de venda e as notas promissórias */
+  /** Pré-vendas aguardando o contrato (vendedor vê só as dele) */
+  @Get('presales')
+  presales(@CurrentUser() user: AuthenticatedUser) {
+    return this.salesService.presales(user.dealershipId, user);
+  }
+
+  /** Dono/admin recebeu o contrato: a pré-venda vira venda */
+  @Roles('owner', 'admin')
+  @Post(':id/confirm')
+  confirm(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.salesService.confirm(user.dealershipId, id, user);
+  }
+
   @Get(':id/documents')
   documents(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.salesService.documents(user.dealershipId, id, user);

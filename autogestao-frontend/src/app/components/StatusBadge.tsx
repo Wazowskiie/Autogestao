@@ -6,6 +6,7 @@ interface StatusBadgeProps {
 const statusConfig: Record<string, { label: string; bg: string; color: string }> = {
   available:       { label: "Disponível",       bg: "#EAF3DE", color: "#27500A" },
   reserved:        { label: "Reservado",         bg: "#EDE9FE", color: "#5B21B6" },
+  presale:         { label: "Pré-venda",         bg: "#FFEDD5", color: "#C2410C" },
   sold:            { label: "Vendido",           bg: "#F3F4F6", color: "#6B7280" },
   "0km":           { label: "0 km",             bg: "#EAF3DE", color: "#27500A" },
   used:            { label: "Seminovo",          bg: "#FEF3C7", color: "#92400E" },

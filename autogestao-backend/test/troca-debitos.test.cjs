@@ -27,7 +27,7 @@ after(async () => { if (prisma) await prisma.$disconnect(); if (server) await se
 
 const moto = (model) => prisma.vehicle.create({ data: { dealershipId: shop.id, brand: 'Honda', model, year: 2025, type: 'moto', price: 20000, cost: 15000 } });
 const actor = () => ({ userId: owner.id, dealershipId: shop.id, role: 'owner' });
-const trade = (extra = {}) => ({ type: 'moto', brand: 'Yamaha', model: 'Factor', year: 2018, plate: 'ABC1D23', value: 7000, ...extra });
+const trade = (extra = {}) => ({ chassis: '9C2KC0810KR000001', renavam: '01234567890', documentOwnerName: 'Dono do documento', type: 'moto', brand: 'Yamaha', model: 'Factor', year: 2018, plate: 'ABC1D23', value: 7000, ...extra });
 
 test('troca de R$ 7.000 com R$ 1.000 de multas abate R$ 6.000 e deixa as multas a pagar', async () => {
   const v = await moto('CG 160');
