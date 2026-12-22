@@ -704,6 +704,8 @@ model VehicleExpense {
   description            String
   supplier               String?
   requester              String?
+  /// Nº do pedido (OS) da oficina
+  orderNumber            String?  @map("order_number")
   amount                 Decimal  @db.Decimal(12, 2)
   status                 String   @default("pending")
   addToCost              Boolean  @default(true) @map("add_to_cost")

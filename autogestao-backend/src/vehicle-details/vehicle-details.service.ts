@@ -279,6 +279,7 @@ export class VehicleDetailsService {
     const createdByName = await this.userName(userId);
     const date = toDate(dto.date) ?? new Date();
     const status = dto.kind === 'budget' ? 'pending' : dto.status ?? 'pending';
+    const orderNumber = dto.orderNumber?.trim() || null;
 
     await this.prisma.$transaction(async (tx) => {
       const financialTransactionId =
@@ -287,14 +288,14 @@ export class VehicleDetailsService {
           : await this.createFinancial(tx, dealershipId, vehicleId, {
               type: dto.kind === 'revenue' ? 'revenue' : 'expense',
               amount: dto.amount, date, paid: status === 'paid',
-              description: `${dto.description} - ${this.label(vehicle)}`,
+              description: `${dto.description}${orderNumber ? ` (OS ${orderNumber})` : ''} - ${this.label(vehicle)}`,
             });
 
       await tx.vehicleExpense.create({
         data: {
           dealershipId, vehicleId, kind: dto.kind, date,
           description: dto.description.trim(),
-          supplier: dto.supplier ?? null, requester: dto.requester ?? null,
+          supplier: dto.supplier ?? null, orderNumber, requester: dto.requester ?? null,
           amount: dto.amount, status,
           addToCost: dto.kind === 'expense' ? dto.addToCost ?? true : false,
           financialTransactionId, createdByName,
@@ -324,7 +325,9 @@ export class VehicleDetailsService {
         where: { id: expenseId },
         data: {
           description: dto.description?.trim(), amount: dto.amount, date: toDate(dto.date),
-          supplier: dto.supplier, requester: dto.requester, status: dto.status,
+          supplier: dto.supplier,
+          orderNumber: dto.orderNumber === undefined ? undefined : dto.orderNumber.trim() || null,
+          requester: dto.requester, status: dto.status,
           addToCost: isBudget ? undefined : dto.addToCost,
         },
       });
@@ -335,7 +338,7 @@ export class VehicleDetailsService {
           where: { id: updated.financialTransactionId, dealershipId },
           data: {
             amount: updated.amount, date: updated.date,
-            description: `${updated.description} - ${this.label(vehicle)}`,
+            description: `${updated.description}${updated.orderNumber ? ` (OS ${updated.orderNumber})` : ''} - ${this.label(vehicle)}`,
             paid: updated.status === 'paid',
             paidAt: updated.status === 'paid' ? new Date() : null,
           },
@@ -358,12 +361,12 @@ export class VehicleDetailsService {
       await tx.vehicleExpense.update({ where: { id: budget.id }, data: { status: 'approved' } });
       const financialTransactionId = await this.createFinancial(tx, dealershipId, vehicleId, {
         type: 'expense', amount: num(budget.amount), date: new Date(), paid: false,
-        description: `${budget.description} - ${this.label(vehicle)}`,
+        description: `${budget.description}${budget.orderNumber ? ` (OS ${budget.orderNumber})` : ''} - ${this.label(vehicle)}`,
       });
       await tx.vehicleExpense.create({
         data: {
           dealershipId, vehicleId, kind: 'expense', date: new Date(),
-          description: budget.description, supplier: budget.supplier, requester: budget.requester,
+          description: budget.description, supplier: budget.supplier, orderNumber: budget.orderNumber, requester: budget.requester,
           amount: budget.amount, status: 'pending', addToCost: true,
           financialTransactionId, createdByName: budget.createdByName,
         },

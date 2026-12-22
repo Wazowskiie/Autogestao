@@ -811,10 +811,11 @@ function ExpensesTab({ v, onChanged }: { v: { id: string }; onChanged?: () => vo
 
       <div>
         <SectionTitle>Orçamentos</SectionTitle>
-        <Table head={["Data", "Solicitante", "Descrição", "Fornecedor", "Valor", "Situação", ""]} empty="Nenhum orçamento.">
+        <Table head={["Data", "Nº da OS", "Solicitante", "Descrição", "Fornecedor", "Valor", "Situação", ""]} empty="Nenhum orçamento.">
           {d.budgets.map((b) => (
             <tr key={b.id}>
               <td style={td}>{dateBR(b.date)}</td>
+              <td style={td}>{b.orderNumber ?? "—"}</td>
               <td style={td}>{b.requester ?? b.createdByName ?? "—"}</td>
               <td style={td}>{b.description}</td>
               <td style={td}>{b.supplier ?? "—"}</td>
@@ -837,10 +838,11 @@ function ExpensesTab({ v, onChanged }: { v: { id: string }; onChanged?: () => vo
 
       <div>
         <SectionTitle>Lançamentos</SectionTitle>
-        <Table head={["Data", "Usuário", "Tipo", "Fornecedor", "Descrição", "Soma ao custo", "Status", "Valor", ""]} empty="Nenhum lançamento.">
+        <Table head={["Data", "Nº da OS", "Usuário", "Tipo", "Fornecedor", "Descrição", "Soma ao custo", "Status", "Valor", ""]} empty="Nenhum lançamento.">
           {d.entries.map((e) => (
             <tr key={e.id}>
               <td style={td}>{dateBR(e.date)}</td>
+              <td style={td}>{e.orderNumber ?? "—"}</td>
               <td style={td}>{e.createdByName ?? "—"}</td>
               <td style={td}>{e.kind === "revenue" ? "Receita" : "Despesa"}</td>
               <td style={td}>{e.supplier ?? "—"}</td>
@@ -884,7 +886,7 @@ function ExpensesTab({ v, onChanged }: { v: { id: string }; onChanged?: () => vo
 }
 
 function ExpenseForm({ v, onCancel, onSaved }: { v: { id: string }; onCancel: () => void; onSaved: (r: dv.ExpensesResponse) => void }) {
-  const [f, setF] = useState({ kind: "expense" as dv.ExpenseKind, date: today(), description: "", supplier: "", amount: "", status: "pending" as "pending" | "paid", addToCost: true });
+  const [f, setF] = useState({ kind: "expense" as dv.ExpenseKind, date: today(), orderNumber: "", description: "", supplier: "", amount: "", status: "pending" as "pending" | "paid", addToCost: true });
   const action = useAction();
 
   const save = () => action.run("save", async () => {
@@ -894,6 +896,7 @@ function ExpenseForm({ v, onCancel, onSaved }: { v: { id: string }; onCancel: ()
     onSaved(await dv.createExpense(v.id, {
       kind: f.kind, date: f.date, description: f.description, amount,
       supplier: f.supplier || undefined,
+      orderNumber: f.orderNumber.trim() || undefined,
       status: f.kind === "budget" ? undefined : f.status,
       addToCost: f.kind === "expense" ? f.addToCost : undefined,
     }));
@@ -902,7 +905,8 @@ function ExpenseForm({ v, onCancel, onSaved }: { v: { id: string }; onCancel: ()
   return (
     <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, padding: 16, background: C.stripe }}>
       {action.error && <Alert>{action.error}</Alert>}
-      <Grid cols={3}>
+      {/* Um campo embaixo do outro */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
         <Field label="Tipo">
           <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as dv.ExpenseKind })} style={inputStyle}>
             <option value="expense">Despesa (gasto com o veículo)</option>
@@ -910,9 +914,10 @@ function ExpenseForm({ v, onCancel, onSaved }: { v: { id: string }; onCancel: ()
             <option value="budget">Orçamento (ainda não aprovado)</option>
           </select>
         </Field>
+        <Field label="Nº do pedido (OS)"><input value={f.orderNumber} onChange={(e) => setF({ ...f, orderNumber: e.target.value })} placeholder="Ex: 1234" maxLength={40} style={inputStyle} /></Field>
         <Field label="Data"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} style={inputStyle} /></Field>
         <Field label="Valor"><input value={f.amount} onChange={(e) => setF({ ...f, amount: maskMoney(e.target.value) })} inputMode="decimal" placeholder="Ex: 350,00" style={inputStyle} /></Field>
-        <Field label="Descrição" span><input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Ex: Troca de pneus, polimento, revisão" style={inputStyle} /></Field>
+        <Field label="Descrição"><input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="Ex: Troca de pneus, polimento, revisão" style={inputStyle} /></Field>
         <Field label="Fornecedor"><input value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} placeholder="Ex: Oficina do João" style={inputStyle} /></Field>
         {f.kind !== "budget" && (
           <Field label="Situação">
@@ -921,7 +926,7 @@ function ExpenseForm({ v, onCancel, onSaved }: { v: { id: string }; onCancel: ()
             </select>
           </Field>
         )}
-      </Grid>
+      </div>
       {f.kind === "expense" && (
         <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12, fontSize: 13, color: C.text, cursor: "pointer" }}>
           <input type="checkbox" checked={f.addToCost} onChange={(e) => setF({ ...f, addToCost: e.target.checked })} />

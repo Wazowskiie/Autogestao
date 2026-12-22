@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { IsDateString, IsIn, IsNumber, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { IsDateString, IsIn, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 import { Type } from 'class-transformer';
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -12,6 +12,7 @@ class CostExpenseDto {
   @IsNumber({}, { message: 'Valor inválido' }) @Min(0.01, { message: 'Informe o valor' }) @Type(() => Number) amount: number;
   @IsOptional() @IsDateString({}, { message: 'Data inválida' }) date?: string;
   @IsOptional() @IsString() supplier?: string;
+  @IsOptional() @IsString() @MaxLength(40) orderNumber?: string;
   @IsOptional() @IsIn(['pending', 'paid']) status?: 'pending' | 'paid';
 }
 class UpdateCostExpenseDto {
@@ -19,6 +20,7 @@ class UpdateCostExpenseDto {
   @IsOptional() @IsNumber({}, { message: 'Valor inválido' }) @Min(0.01, { message: 'Informe o valor' }) @Type(() => Number) amount?: number;
   @IsOptional() @IsDateString({}, { message: 'Data inválida' }) date?: string;
   @IsOptional() @IsString() supplier?: string;
+  @IsOptional() @IsString() @MaxLength(40) orderNumber?: string;
   @IsOptional() @IsIn(['pending', 'paid']) status?: 'pending' | 'paid';
 }
 

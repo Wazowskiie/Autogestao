@@ -20,12 +20,12 @@ export class VehicleCostsService {
     });
     const s = (q.search ?? '').trim().toLowerCase();
     const sk = plateKey(q.search);
-    const groups = new Map<string, { vehicle: (typeof items)[number]['vehicle']; items: { id: string; date: Date; description: string; supplier: string | null; amount: number; status: string }[]; total: number }>();
+    const groups = new Map<string, { vehicle: (typeof items)[number]['vehicle']; items: { id: string; date: Date; description: string; supplier: string | null; orderNumber: string | null; amount: number; status: string }[]; total: number }>();
     for (const e of items) {
       const v = e.vehicle;
-      if (s && !(`${v.brand} ${v.model} ${v.version ?? ''}`.toLowerCase().includes(s) || (sk.length >= 3 && plateKey(v.plate).includes(sk)) || e.description.toLowerCase().includes(s))) continue;
+      if (s && !(`${v.brand} ${v.model} ${v.version ?? ''}`.toLowerCase().includes(s) || (sk.length >= 3 && plateKey(v.plate).includes(sk)) || e.description.toLowerCase().includes(s) || (e.orderNumber ?? '').toLowerCase().includes(s))) continue;
       const g = groups.get(v.id) ?? { vehicle: v, items: [], total: 0 };
-      g.items.push({ id: e.id, date: e.date, description: e.description, supplier: e.supplier, amount: Number(e.amount), status: e.status });
+      g.items.push({ id: e.id, date: e.date, description: e.description, supplier: e.supplier, orderNumber: e.orderNumber, amount: Number(e.amount), status: e.status });
       g.total = Math.round((g.total + Number(e.amount)) * 100) / 100;
       groups.set(v.id, g);
     }

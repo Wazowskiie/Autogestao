@@ -96,7 +96,7 @@ function SystemTab({ search }: { search: string }) {
             {open.has(g.vehicle.id) && (
               <>
                 <ItemsTable rows={g.items.map((i) => ({
-                  key: i.id, date: day(i.date), desc: i.description, extra: [i.supplier, i.status === "pending" ? "a pagar" : null].filter(Boolean).join(" · "), amount: i.amount,
+                  key: i.id, date: day(i.date), desc: i.description, extra: [i.orderNumber ? `OS ${i.orderNumber}` : null, i.supplier, i.status === "pending" ? "a pagar" : null].filter(Boolean).join(" · "), amount: i.amount,
                   actions: (
                     <span className="inline-flex gap-1">
                       <button title="Editar" onClick={() => setForm({ vehicle: g.vehicle, expense: i })} className="p-1 rounded" style={{ color: "#6B7280", background: "#F4F6F9" }}><Edit2 size={12} /></button>
@@ -205,6 +205,7 @@ function ExpenseForm({ state, onClose, onSaved }: { state: FormState; onClose: (
   const [date, setDate] = useState(state.expense ? state.expense.date.slice(0, 10) : todayIso());
   const [description, setDescription] = useState(state.expense?.description ?? "");
   const [supplier, setSupplier] = useState(state.expense?.supplier ?? "");
+  const [orderNumber, setOrderNumber] = useState(state.expense?.orderNumber ?? "");
   const [amount, setAmount] = useState(state.expense ? moneyInputText(state.expense.amount) : "");
   const [status, setStatus] = useState<"paid" | "pending">(state.expense?.status === "pending" ? "pending" : "paid");
   const [saving, setSaving] = useState(false);
@@ -221,7 +222,7 @@ function ExpenseForm({ state, onClose, onSaved }: { state: FormState; onClose: (
     if (!description.trim()) return setError("Informe a descrição.");
     if (!(value > 0)) return setError("Informe o valor.");
     setSaving(true); setError(null);
-    const body = { description: description.trim(), amount: value, date, supplier: supplier.trim() || undefined, status };
+    const body = { description: description.trim(), amount: value, date, supplier: supplier.trim() || undefined, orderNumber: editing ? orderNumber.trim() : orderNumber.trim() || undefined, status };
     try {
       if (state.expense) await vc.updateCostExpense(vehicle.id, state.expense.id, body);
       else await vc.createCostExpense(vehicle.id, body);
@@ -260,20 +261,18 @@ function ExpenseForm({ state, onClose, onSaved }: { state: FormState; onClose: (
               </>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label><span style={label}>Data</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} /></label>
-            <label><span style={label}>Valor (R$)</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(maskMoney(e.target.value))} placeholder="0,00" style={field} /></label>
-          </div>
+          {/* Um campo embaixo do outro */}
+          <label><span style={label}>Nº do pedido (OS)</span><input value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} placeholder="Ex: 1234" maxLength={40} style={field} /></label>
+          <label><span style={label}>Data</span><input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={field} /></label>
+          <label><span style={label}>Valor (R$)</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(maskMoney(e.target.value))} placeholder="0,00" style={field} /></label>
           <label><span style={label}>Descrição</span><input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ex.: Pintura, Taxas DETRAN, Gasolina" style={field} /></label>
-          <div className="grid grid-cols-2 gap-3">
-            <label><span style={label}>Fornecedor (opcional)</span><input value={supplier} onChange={(e) => setSupplier(e.target.value)} style={field} /></label>
-            <label><span style={label}>Situação</span>
-              <select value={status} onChange={(e) => setStatus(e.target.value as "paid" | "pending")} style={field}>
-                <option value="paid">Pago</option>
-                <option value="pending">A pagar</option>
-              </select>
-            </label>
-          </div>
+          <label><span style={label}>Fornecedor (opcional)</span><input value={supplier} onChange={(e) => setSupplier(e.target.value)} style={field} /></label>
+          <label><span style={label}>Situação</span>
+            <select value={status} onChange={(e) => setStatus(e.target.value as "paid" | "pending")} style={field}>
+              <option value="paid">Pago</option>
+              <option value="pending">A pagar</option>
+            </select>
+          </label>
           <p style={{ fontSize: 11, color: "#6B7280" }}>O gasto soma no custo do veículo, entra no Financeiro e, se o veículo já foi vendido, no lucro da venda.</p>
           {error && <p style={{ fontSize: 13, color: "#B91C1C" }}>{error}</p>}
         </div>

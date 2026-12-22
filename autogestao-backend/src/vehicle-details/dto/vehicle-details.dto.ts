@@ -64,6 +64,7 @@ export class CreateExpenseDto {
   @IsNumber({}, { message: 'Valor inválido' }) @Min(0) @Type(() => Number) amount: number;
   @IsOptional() @emptyToUndefined() @IsDateString({}, { message: 'Data inválida' }) date?: string;
   @IsOptional() @emptyToUndefined() @IsString() supplier?: string;
+  @IsOptional() @emptyToUndefined() @IsString() @MaxLength(40) orderNumber?: string;
   @IsOptional() @emptyToUndefined() @IsString() requester?: string;
   @IsOptional() @IsIn(['pending', 'paid']) status?: 'pending' | 'paid';
   @IsOptional() @IsBoolean() addToCost?: boolean;
@@ -74,6 +75,7 @@ export class UpdateExpenseDto {
   @IsOptional() @IsNumber() @Min(0) @Type(() => Number) amount?: number;
   @IsOptional() @IsDateString() date?: string;
   @IsOptional() @IsString() supplier?: string;
+  @IsOptional() @IsString() @MaxLength(40) orderNumber?: string;
   @IsOptional() @IsString() requester?: string;
   @IsOptional() @IsIn(['pending', 'paid', 'approved', 'rejected']) status?: string;
   @IsOptional() @IsBoolean() addToCost?: boolean;

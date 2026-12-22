@@ -75,6 +75,25 @@ test('lançamento na ficha da moto vendida: entra, muda e sai do lucro; "não so
   assert.equal(await profitOf(sale.id), 3000);
 });
 
+test('Nº da OS fica no gasto, no orçamento aprovado e no Financeiro', async () => {
+  const v = await moto('OSS1A23');
+  const r = await vd.createExpense(shop.id, v.id, owner.id, { kind: 'expense', description: 'Revisão', amount: 200, status: 'pending', orderNumber: ' 1234 ' });
+  const e = r.entries.find((x) => x.description === 'Revisão');
+  assert.equal(e.orderNumber, '1234');
+  const tx = await prisma.financialTransaction.findUnique({ where: { id: e.financialTransactionId } });
+  assert.match(tx.description, /Revisão \(OS 1234\)/);
+  await vd.updateExpense(shop.id, v.id, e.id, { orderNumber: '5678' });
+  assert.match((await prisma.financialTransaction.findUnique({ where: { id: e.financialTransactionId } })).description, /OS 5678/);
+  await vd.updateExpense(shop.id, v.id, e.id, { orderNumber: '' });
+  assert.equal((await prisma.vehicleExpense.findUnique({ where: { id: e.id } })).orderNumber, null);
+  // Orçamento com OS: ao aprovar, a despesa leva o número
+  const b = await vd.createExpense(shop.id, v.id, owner.id, { kind: 'budget', description: 'Pintura', amount: 500, orderNumber: '900' });
+  const budget = b.budgets?.find((x) => x.description === 'Pintura') ?? (await prisma.vehicleExpense.findFirst({ where: { vehicleId: v.id, kind: 'budget' } }));
+  await vd.approveBudget(shop.id, v.id, budget.id);
+  const approved = await prisma.vehicleExpense.findFirst({ where: { vehicleId: v.id, kind: 'expense', description: 'Pintura' } });
+  assert.equal(approved.orderNumber, '900');
+});
+
 test('vendedor não recebe os gastos da moto', async () => {
   const v = await moto('DDD4D44');
   await vd.createExpense(shop.id, v.id, owner.id, { kind: 'expense', description: 'Peça', amount: 100, status: 'paid' });
