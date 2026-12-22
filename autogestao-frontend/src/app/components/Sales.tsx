@@ -173,6 +173,8 @@ export function Sales() {
   const [period, setPeriod] = useState<Period>(() => monthPeriod(currentMonth()));
   // Filtro por vendedor (dono/admin)
   const [sellerFilter, setSellerFilter] = useState("");
+  // Situação: todas, pré-vendas (aguardando o contrato), confirmadas ou canceladas
+  const [statusFilter, setStatusFilter] = useState<"" | "presale" | "active" | "canceled">("");
   const [sellerOptions, setSellerOptions] = useState<{ id: string; name: string; count: number }[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -202,7 +204,7 @@ export function Sales() {
     setError(null);
     try {
       const [res, sum] = await Promise.all([
-        api.listSales({ from: period.from, to: period.to, pageSize: PAGE, sellerId: sellerFilter || undefined }),
+        api.listSales({ from: period.from, to: period.to, pageSize: PAGE, sellerId: sellerFilter || undefined, status: statusFilter || undefined }),
         api.getSaleSummary(period, sellerFilter || undefined),
       ]);
       if (sum.sellers) setSellerOptions(sum.sellers);
@@ -217,7 +219,7 @@ export function Sales() {
     } finally {
       setLoading(false);
     }
-  }, [period, sellerFilter]);
+  }, [period, sellerFilter, statusFilter]);
 
   useEffect(() => { fetchSales(); }, [fetchSales]);
 
@@ -225,7 +227,7 @@ export function Sales() {
   const loadMore = async () => {
     setLoadingMore(true);
     try {
-      const res = await api.listSales({ from: period.from, to: period.to, pageSize: PAGE, page: Math.floor(sales.length / PAGE) + 1, sellerId: sellerFilter || undefined });
+      const res = await api.listSales({ from: period.from, to: period.to, pageSize: PAGE, page: Math.floor(sales.length / PAGE) + 1, sellerId: sellerFilter || undefined, status: statusFilter || undefined });
       setSales((prev) => [...prev, ...res.items.filter((x) => !prev.some((p) => p.id === x.id))]);
     } catch (e) { window.alert(e instanceof Error ? e.message : "Erro ao carregar mais vendas"); }
     finally { setLoadingMore(false); }
@@ -273,7 +275,7 @@ export function Sales() {
         {summary && (
           <div className={`grid ${isSeller ? "grid-cols-3" : "grid-cols-4"} gap-4 mb-4`}>
             {[
-              { label: summary.canceledCount ? `${isSeller ? "Minhas vendas" : "Vendas"} · ${summary.canceledCount} cancelada${summary.canceledCount > 1 ? "s" : ""}` : isSeller ? "Minhas vendas" : "Vendas", value: String(summary.count), color: "#185FA5" },
+              { label: [isSeller ? "Minhas vendas" : "Vendas", summary.presaleCount ? `${summary.presaleCount} em pré-venda` : "", summary.canceledCount ? `${summary.canceledCount} cancelada${summary.canceledCount > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · "), value: String(summary.count), color: "#185FA5" },
               { label: isSeller ? "Valor vendido" : "Receita", value: currency(summary.totalRevenue), color: "#27500A" },
               ...(isSeller
                 ? [{ label: summary.hatTricks ? `Minha comissão · ${summary.hatTricks} hat-trick${summary.hatTricks > 1 ? "s" : ""}` : "Minha comissão", value: currency(Number(summary.totalCommission ?? 0) + Number(summary.hatTrickBonus ?? 0)), color: "#7C3AED" }]
@@ -334,6 +336,13 @@ export function Sales() {
             <input placeholder="Buscar por cliente, veículo, placa ou nº do contrato..." value={search}
               onChange={(e) => setSearch(e.target.value)} className="flex-1 bg-transparent outline-none" style={{ fontSize: 13 }} />
           </div>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="rounded-lg px-3 py-2"
+            style={{ background: statusFilter ? (statusFilter === "presale" ? "#FFEDD5" : "#EBF2FA") : "#F4F6F9", color: statusFilter === "presale" ? "#C2410C" : statusFilter ? "#185FA5" : undefined, fontWeight: statusFilter ? 600 : 400, fontSize: 13, border: "none" }}>
+            <option value="">Todas as situações</option>
+            <option value="presale">Pré-vendas (aguardando contrato){presales?.count ? ` (${presales.count})` : ""}</option>
+            <option value="active">Vendas confirmadas</option>
+            <option value="canceled">Canceladas</option>
+          </select>
           {!isSeller && (
             <select value={sellerFilter} onChange={(e) => setSellerFilter(e.target.value)} className="rounded-lg px-3 py-2"
               style={{ background: sellerFilter ? "#EBF2FA" : "#F4F6F9", color: sellerFilter ? "#185FA5" : undefined, fontWeight: sellerFilter ? 600 : 400, fontSize: 13, border: "none", maxWidth: 280 }}>

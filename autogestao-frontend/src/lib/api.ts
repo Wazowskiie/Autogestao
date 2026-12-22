@@ -233,7 +233,7 @@ export interface Sale {
   tradeIns?: SaleTradeIn[];
 }
 export interface SaleListResponse { items: Sale[]; total: number; page: number; pageSize: number; }
-export interface SaleSummary { count: number; totalRevenue: number; totalCost: number; totalProfit: number; avgMargin: number; totalCommission?: number; canceledCount?: number; /** dias com 3 vendas ou mais do mesmo vendedor */ hatTricks?: number; hatTrickBonus?: number; /** quem vendeu no período (dono/admin) */ sellers?: { id: string; name: string; count: number }[]; }
+export interface SaleSummary { count: number; totalRevenue: number; totalCost: number; totalProfit: number; avgMargin: number; totalCommission?: number; canceledCount?: number; /** vendas aguardando o contrato */ presaleCount?: number; /** dias com 3 vendas ou mais do mesmo vendedor */ hatTricks?: number; hatTrickBonus?: number; /** quem vendeu no período (dono/admin) */ sellers?: { id: string; name: string; count: number }[]; }
 export interface TradeInInput {
   type: VehicleType; brand: string; model: string; version?: string;
   year: number; manufactureYear?: number; color?: string; plate?: string;
@@ -252,9 +252,10 @@ export interface UpdateSaleInput { notes?: string; paymentMethod?: string; }
 export type PeriodArg = string | { from: string; to: string };
 const periodParams = (p?: PeriodArg) => !p ? "" : typeof p === "string" ? `month=${p}` : `from=${p.from}&to=${p.to}`;
 
-export function listSales(params: { month?: string; from?: string; to?: string; page?: number; pageSize?: number; sellerId?: string } = {}) {
+export function listSales(params: { month?: string; from?: string; to?: string; page?: number; pageSize?: number; sellerId?: string; status?: "active" | "presale" | "canceled" } = {}) {
   const query = new URLSearchParams();
   if (params.sellerId) query.set("sellerId", params.sellerId);
+  if (params.status) query.set("status", params.status);
   if (params.month) query.set("month", params.month);
   if (params.from) query.set("from", params.from);
   if (params.to) query.set("to", params.to);
