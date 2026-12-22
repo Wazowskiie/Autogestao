@@ -325,7 +325,7 @@ export class VehicleDetailsService {
         where: { id: expenseId },
         data: {
           description: dto.description?.trim(), amount: dto.amount, date: toDate(dto.date),
-          supplier: dto.supplier,
+          supplier: dto.supplier === undefined ? undefined : dto.supplier.trim() || null,
           orderNumber: dto.orderNumber === undefined ? undefined : dto.orderNumber.trim() || null,
           requester: dto.requester, status: dto.status,
           addToCost: isBudget ? undefined : dto.addToCost,

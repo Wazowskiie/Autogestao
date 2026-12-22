@@ -799,6 +799,8 @@ function ExpensesTab({ v, onChanged }: { v: { id: string }; onChanged?: () => vo
   const setData = (r: dv.ExpensesResponse) => { setLoaded(r); onChanged?.(); };
   const action = useAction();
   const [showForm, setShowForm] = useState(false);
+  // Lançamento ou orçamento sendo editado (mesmo depois de lançado)
+  const [editing, setEditing] = useState<dv.VehicleExpense | null>(null);
 
   if (loading && !data) return <Loading />;
   if (error && !data) return <Alert>{error}</Alert>;
@@ -806,9 +808,10 @@ function ExpensesTab({ v, onChanged }: { v: { id: string }; onChanged?: () => vo
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <div><Btn variant="success" onClick={() => setShowForm(true)}>Incluir <Plus size={15} /></Btn></div>
+      <div><Btn variant="success" onClick={() => { setEditing(null); setShowForm(true); }}>Incluir <Plus size={15} /></Btn></div>
       {action.error && <Alert>{action.error}</Alert>}
-      {showForm && <ExpenseForm v={v} onCancel={() => setShowForm(false)} onSaved={(r) => { setData(r); setShowForm(false); }} />}
+      {showForm && !editing && <ExpenseForm v={v} onCancel={() => setShowForm(false)} onSaved={(r) => { setData(r); setShowForm(false); }} />}
+      {editing && <ExpenseForm key={editing.id} v={v} expense={editing} onCancel={() => setEditing(null)} onSaved={(r) => { setData(r); setEditing(null); }} />}
 
       <div>
         <SectionTitle>Orçamentos</SectionTitle>
@@ -827,6 +830,9 @@ function ExpensesTab({ v, onChanged }: { v: { id: string }; onChanged?: () => vo
                   <Btn small variant="success" disabled={!!action.busy} onClick={() => action.run(`ap-${b.id}`, async () => setData(await dv.approveBudget(v.id, b.id)))}><Check size={13} /> Aprovar</Btn>{" "}
                   <Btn small variant="soft" disabled={!!action.busy} onClick={() => action.run(`rj-${b.id}`, async () => setData(await dv.updateExpense(v.id, b.id, { status: "rejected" })))}>Recusar</Btn>
                 </>}
+                {b.status !== "approved" && (
+                  <IconBtn title="Editar" color={C.muted} onClick={() => { setShowForm(false); setEditing(b); }}><Pencil size={15} /></IconBtn>
+                )}
                 <IconBtn title="Excluir" color={C.red} onClick={() => {
                   if (window.confirm("Excluir este orçamento?")) action.run(`del-${b.id}`, async () => setData(await dv.deleteExpense(v.id, b.id)));
                 }}><Trash2 size={16} /></IconBtn>
@@ -860,6 +866,7 @@ function ExpensesTab({ v, onChanged }: { v: { id: string }; onChanged?: () => vo
                 {e.kind === "revenue" ? "" : "- "}{money(e.amount)}
               </td>
               <td style={td}>
+                <IconBtn title="Editar" color={C.muted} onClick={() => { setShowForm(false); setEditing(e); }}><Pencil size={15} /></IconBtn>
                 <IconBtn title="Excluir" color={C.red} onClick={() => {
                   if (window.confirm("Excluir este lançamento? Ele também sai do Financeiro.")) action.run(`del-${e.id}`, async () => setData(await dv.deleteExpense(v.id, e.id)));
                 }}><Trash2 size={16} /></IconBtn>
@@ -886,14 +893,30 @@ function ExpensesTab({ v, onChanged }: { v: { id: string }; onChanged?: () => vo
   );
 }
 
-function ExpenseForm({ v, onCancel, onSaved }: { v: { id: string }; onCancel: () => void; onSaved: (r: dv.ExpensesResponse) => void }) {
-  const [f, setF] = useState({ kind: "expense" as dv.ExpenseKind, date: today(), orderNumber: "", description: "", supplier: "", amount: "", status: "pending" as "pending" | "paid", addToCost: true });
+function ExpenseForm({ v, expense, onCancel, onSaved }: { v: { id: string }; expense?: dv.VehicleExpense; onCancel: () => void; onSaved: (r: dv.ExpensesResponse) => void }) {
+  const [f, setF] = useState(() => expense
+    ? {
+        kind: expense.kind, date: expense.date.slice(0, 10), orderNumber: expense.orderNumber ?? "", description: expense.description,
+        supplier: expense.supplier ?? "", amount: moneyInputText(Number(expense.amount)),
+        status: (expense.status === "paid" ? "paid" : "pending") as "pending" | "paid", addToCost: expense.addToCost,
+      }
+    : { kind: "expense" as dv.ExpenseKind, date: today(), orderNumber: "", description: "", supplier: "", amount: "", status: "pending" as "pending" | "paid", addToCost: true });
   const action = useAction();
 
   const save = () => action.run("save", async () => {
     const amount = parseBRL(f.amount);
     if (!f.description.trim()) throw new Error("Informe a descrição.");
     if (Number.isNaN(amount) || amount <= 0) throw new Error("Valor inválido. Ex: 350 ou 1.250,00");
+    if (expense) {
+      // Edição: o tipo não muda; orçamento mantém a situação dele (pendente/aprovado/recusado)
+      onSaved(await dv.updateExpense(v.id, expense.id, {
+        date: f.date, description: f.description.trim(), amount,
+        supplier: f.supplier.trim(), orderNumber: f.orderNumber.trim(),
+        ...(expense.kind === "budget" ? {} : { status: f.status }),
+        ...(expense.kind === "expense" ? { addToCost: f.addToCost } : {}),
+      }));
+      return;
+    }
     onSaved(await dv.createExpense(v.id, {
       kind: f.kind, date: f.date, description: f.description, amount,
       supplier: f.supplier || undefined,
@@ -904,12 +927,13 @@ function ExpenseForm({ v, onCancel, onSaved }: { v: { id: string }; onCancel: ()
   });
 
   return (
-    <div style={{ border: `1px solid ${C.border}`, borderRadius: 10, padding: 16, background: C.stripe }}>
+    <div style={{ border: `1px solid ${expense ? "#93C5FD" : C.border}`, borderRadius: 10, padding: 16, background: C.stripe }}>
+      {expense && <p style={{ fontSize: 13, fontWeight: 600, color: "#1D4ED8", margin: "0 0 10px" }}>Editando: {expense.description}</p>}
       {action.error && <Alert>{action.error}</Alert>}
       {/* Um campo embaixo do outro */}
       <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 560 }}>
         <Field label="Tipo">
-          <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as dv.ExpenseKind })} style={inputStyle}>
+          <select value={f.kind} disabled={!!expense} onChange={(e) => setF({ ...f, kind: e.target.value as dv.ExpenseKind })} style={inputStyle}>
             <option value="expense">Despesa (gasto com o veículo)</option>
             <option value="revenue">Receita (dinheiro que entrou)</option>
             <option value="budget">Orçamento (ainda não aprovado)</option>

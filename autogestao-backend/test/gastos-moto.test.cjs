@@ -85,6 +85,13 @@ test('Nº da OS fica no gasto, no orçamento aprovado e no Financeiro', async ()
   await vd.updateExpense(shop.id, v.id, e.id, { orderNumber: '5678' });
   assert.match((await prisma.financialTransaction.findUnique({ where: { id: e.financialTransactionId } })).description, /OS 5678/);
   await vd.updateExpense(shop.id, v.id, e.id, { orderNumber: '' });
+  // Editar depois de lançado: descrição, valor, data e fornecedor (vazio limpa)
+  await vd.updateExpense(shop.id, v.id, e.id, { description: 'Revisão + pneu', amount: 380, date: '2026-12-21', supplier: 'Oficina' });
+  await vd.updateExpense(shop.id, v.id, e.id, { supplier: '' });
+  const ed = await prisma.vehicleExpense.findUnique({ where: { id: e.id } });
+  assert.deepEqual([ed.description, Number(ed.amount), ed.date.toISOString().slice(0, 10), ed.supplier], ['Revisão + pneu', 380, '2026-12-21', null]);
+  const edTx = await prisma.financialTransaction.findUnique({ where: { id: e.financialTransactionId } });
+  assert.equal(Number(edTx.amount), 380);
   assert.equal((await prisma.vehicleExpense.findUnique({ where: { id: e.id } })).orderNumber, null);
   // Orçamento com OS: ao aprovar, a despesa leva o número
   const b = await vd.createExpense(shop.id, v.id, owner.id, { kind: 'budget', description: 'Pintura', amount: 500, orderNumber: '900' });
