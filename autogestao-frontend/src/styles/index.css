@@ -31,4 +31,8 @@
 .assistant-fab:hover .assistant-fab-label, .assistant-fab:focus-visible .assistant-fab-label { max-width: 120px; opacity: 1; padding-right: 16px; }
 @media print { .assistant-fab { display: none !important; } }
 /* Folga no fim de cada tela, para o botão do Assistente não ficar em cima da última linha ou dos botões */
-.app-content > div > .overflow-auto, .app-content > div > .overflow-y-auto, .app-content > .overflow-auto, .app-content > .overflow-y-auto { padding-bottom: 72px; }
+/* Só na área que rola de fato: se a tela tem uma rolagem dentro da outra, a de fora não ganha folga (senão a tabela é cortada) */
+.app-content > div > .overflow-auto:not(:has(.overflow-auto, .overflow-y-auto)),
+.app-content > div > .overflow-y-auto:not(:has(.overflow-auto, .overflow-y-auto)),
+.app-content > .overflow-auto:not(:has(.overflow-auto, .overflow-y-auto)),
+.app-content > .overflow-y-auto:not(:has(.overflow-auto, .overflow-y-auto)) { padding-bottom: 72px; }
