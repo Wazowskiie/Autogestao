@@ -78,7 +78,7 @@ export interface SalePaymentItem {
 }
 
 /** Gasto lançado na moto (oficina, peças...) que entra no lucro da venda */
-export interface VehicleCostItem { id: string; date: string; description: string; supplier: string | null; amount: number | string; status: string; createdByName: string | null }
+export interface VehicleCostItem { id: string; date: string; description: string; supplier: string | null; orderNumber?: string | null; amount: number | string; status: string; createdByName: string | null }
 /** Gastos lançados na moto da venda (vêm junto com o veículo; o vendedor não recebe) */
 export const vehicleCostsOf = (sale: { vehicle?: unknown }): VehicleCostItem[] =>
   ((sale.vehicle as { expenses?: VehicleCostItem[] } | undefined)?.expenses) ?? [];

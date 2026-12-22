@@ -61,7 +61,7 @@ export interface RenaveInfo {
 export type ExpenseKind = "budget" | "expense" | "revenue";
 export interface VehicleExpense {
   id: string; kind: ExpenseKind; date: string; description: string;
-  supplier: string | null; requester: string | null; amount: Money;
+  supplier: string | null; orderNumber?: string | null; requester: string | null; amount: Money;
   status: "pending" | "paid" | "approved" | "rejected";
   addToCost: boolean; financialTransactionId: string | null; createdByName: string | null;
 }
@@ -72,7 +72,7 @@ export interface ExpensesResponse {
 }
 export interface ExpenseInput {
   kind: ExpenseKind; description: string; amount: number; date?: string;
-  supplier?: string; requester?: string; status?: "pending" | "paid"; addToCost?: boolean;
+  supplier?: string; orderNumber?: string; requester?: string; status?: "pending" | "paid"; addToCost?: boolean;
 }
 
 export interface Acquisition {

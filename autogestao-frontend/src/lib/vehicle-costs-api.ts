@@ -1,7 +1,7 @@
 import { request } from "./api";
 
 export interface CostVehicle { id: string; brand: string; model: string; version: string | null; year: number; plate: string | null; type: string; status: string }
-export interface CostGroup { vehicle: CostVehicle; items: { id: string; date: string; description: string; supplier: string | null; amount: number; status: string }[]; total: number }
+export interface CostGroup { vehicle: CostVehicle; items: { id: string; date: string; description: string; supplier: string | null; orderNumber?: string | null; amount: number; status: string }[]; total: number }
 export interface CostSheet { id: string; group: string; title: string; plate: string | null; items: { date: string | null; desc: string; amount: number }[]; total: number }
 
 const qs = (o: Record<string, string | undefined>) => {
@@ -18,7 +18,7 @@ export function listCostArchive(q: { search?: string; group?: string }) {
   return request<{ sheets: CostSheet[]; groups: string[]; total: number }>(`/vehicle-costs/archive${qs(q)}`);
 }
 
-export interface CostExpenseInput { description: string; amount: number; date?: string; supplier?: string; status?: "pending" | "paid" }
+export interface CostExpenseInput { description: string; amount: number; date?: string; supplier?: string; orderNumber?: string; status?: "pending" | "paid" }
 export function searchCostVehicles(search: string) {
   return request<CostVehicle[]>(`/vehicle-costs/vehicles${qs({ search })}`);
 }
