@@ -310,7 +310,7 @@ export function Sales() {
             style={{ background: presales.overdue ? "#FEF2F2" : "#FFF7ED", border: `1px solid ${presales.overdue ? "#FECACA" : "#FED7AA"}`, fontSize: 13, color: presales.overdue ? "#991B1B" : "#9A3412" }}>
             <FileText size={14} />
             <span className="flex-1">
-              <b>Pré-vendas:</b> {presales.count} aguardando o contrato
+              <b>Pré-vendas:</b> {presales.count} aguardando o vendedor entregar o contrato assinado
               {presales.overdue ? ` · ${presales.overdue} passou do prazo de ${presales.deadlineDays} dia${presales.deadlineDays > 1 ? "s" : ""}` : ` · prazo de ${presales.deadlineDays} dia${presales.deadlineDays > 1 ? "s" : ""}`}
             </span>
             <span style={{ fontWeight: 600 }}>Ver lista</span>
@@ -392,7 +392,7 @@ export function Sales() {
                       </span>
                       {canceled && <span style={{ display: "block", marginTop: 4, fontSize: 10, fontWeight: 600, color: "#DC2626" }}>CANCELADA</span>}
                       {isPre && (
-                        <span title="Aguardando o contrato assinado" style={{ display: "block", marginTop: 4, fontSize: 10, fontWeight: 700, color: pre?.overdue ? "#DC2626" : "#C2410C" }}>
+                        <span title="Aguardando o vendedor entregar no escritório o contrato assinado pelo cliente" style={{ display: "block", marginTop: 4, fontSize: 10, fontWeight: 700, color: pre?.overdue ? "#DC2626" : "#C2410C" }}>
                           PRÉ-VENDA{pre ? ` · ${pre.days} dia${pre.days === 1 ? "" : "s"}` : ""}{pre?.overdue ? " · ATRASADA" : ""}
                         </span>
                       )}
@@ -460,7 +460,7 @@ export function Sales() {
           <div className="bg-white rounded-2xl w-full flex flex-col" style={{ maxWidth: 820, maxHeight: "88vh" }}>
             <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "0.5px solid rgba(0,0,0,0.08)" }}>
               <div>
-                <h3 style={{ fontSize: 17, fontWeight: 600 }}>Pré-vendas aguardando o contrato</h3>
+                <h3 style={{ fontSize: 17, fontWeight: 600 }}>Pré-vendas: aguardando o vendedor entregar o contrato assinado</h3>
                 <p style={{ fontSize: 12, color: "#6B7280" }}>Prazo para entregar o contrato: {presales.deadlineDays} dia{presales.deadlineDays > 1 ? "s" : ""} (muda em Configurações → Promissórias e comissão)</p>
               </div>
               <button onClick={() => setShowPresales(false)} className="p-1.5 rounded-lg hover:bg-gray-100"><X size={18} /></button>
@@ -699,7 +699,7 @@ function SaleDetailsModal({
                 {v?.plate && <span>· {v.plate}</span>}
                 <span>· {sale.customer.name}</span>
                 {isCanceled ? <Badge bg={VC.redBg} fg={VC.red}>Cancelada</Badge>
-                  : sale.status === "presale" ? <Badge bg="#FFEDD5" fg="#C2410C">Pré-venda · aguardando o contrato</Badge>
+                  : sale.status === "presale" ? <Badge bg="#FFEDD5" fg="#C2410C">Pré-venda · aguardando o vendedor entregar o contrato assinado</Badge>
                   : <Badge bg={VC.greenBg} fg={VC.green}>Vendido</Badge>}
               </div>
             )}
