@@ -116,8 +116,8 @@ export class VehiclesService {
       where: { id, dealershipId },
       include: {
         photos: true,
-        // Venda ativa (para os impressos de saída no "Dados do veículo")
-        sales: { where: { status: 'active' }, select: { id: true, contractNumber: true }, orderBy: { soldAt: 'desc' }, take: 1 },
+        // Venda ativa ou em pré-venda (aba Saída e impressos: o vendedor precisa do contrato antes da confirmação)
+        sales: { where: { status: { in: ['active', 'presale'] } }, select: { id: true, contractNumber: true, status: true }, orderBy: { soldAt: 'desc' }, take: 1 },
       },
     });
 

@@ -7,6 +7,7 @@ const { PrismaPg } = require('@prisma/adapter-pg');
 const { SalesService } = require('../dist/src/sales/sales.service');
 const { PromissoryNotesService } = require('../dist/src/promissory-notes/promissory-notes.service');
 const { ReportsService } = require('../dist/src/reports/reports.service');
+const { VehiclesService } = require('../dist/src/vehicles/vehicles.service');
 
 let db, server, prisma, sales, notes, reports, shop, owner, seller, cust;
 const as = (u) => ({ userId: u.id, dealershipId: shop.id, role: u.role });
@@ -62,6 +63,9 @@ test('Pré-venda: moto em pré-venda, sem financeiro, comissão nem promissória
   assert.equal((await sales.summary(shop.id, undefined, as(owner))).count, 0);
   assert.equal((await sales.summary(shop.id, undefined, as(owner))).presaleCount, 1);
   assert.equal((await reports.sales(shop.id, '2000-01-01', '2100-12-31')).rows.length, 0);
+  // Ficha do veículo (aba Saída) mostra a pré-venda, para o escritório e o vendedor verem o contrato
+  const ficha = await new VehiclesService(prisma).findOne(shop.id, v.id);
+  assert.deepEqual([ficha.sales[0].id, ficha.sales[0].status], [s.id, 'presale']);
   // Outro vendedor não consegue vender a mesma moto
   await assert.rejects(sales.create(shop.id, owner.id, { vehicleId: v.id, customerId: cust.id, price: 20000, cost: 15000, payments: [{ method: 'pix', amount: 20000 }] }, as(owner)), /pré-venda/);
   // Lista de pré-vendas com prazo
