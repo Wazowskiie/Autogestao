@@ -1326,8 +1326,8 @@ function ExitTab({ v, onOpenVehicle }: { v: VehicleFull; onOpenVehicle: (id: str
       {sale.status === "canceled" && <Alert>Esta venda foi cancelada (distrato){sale.cancelReason ? `: ${sale.cancelReason}` : "."}</Alert>}
       {sale.status === "presale" && (
         <div style={{ background: "#FFF7ED", border: "1px solid #FED7AA", borderRadius: 10, padding: "10px 14px", fontSize: 13, color: "#9A3412" }}>
-          <b>Pré-venda{sale.contractNumber ? ` ${sale.contractNumber}` : ""}:</b> aguardando o contrato assinado. Os impressos abaixo já podem ser usados.
-          A venda só conta no faturamento, na comissão e nas promissórias quando o dono ou o administrador confirmar em Vendas.
+          <b>Pré-venda{sale.contractNumber ? ` ${sale.contractNumber}` : ""}:</b> aguardando o vendedor entregar no escritório o contrato assinado pelo cliente (contrato impresso, em papel).
+          Imprima o contrato e as promissórias aqui embaixo. Quando o contrato chegar, o dono ou o administrador confirma a venda em Vendas.
         </div>
       )}
 
