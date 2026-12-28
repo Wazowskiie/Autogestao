@@ -83,7 +83,7 @@ export class SalePaymentDto {
   installmentAmount?: number;
 
   // Data em que o pagamento foi feito (vazio = data da venda). Restante de entrada: vencimento
-  @IsOptional() @IsDateString()
+  @IsOptional() @IsDateString({}, { message: 'A data de uma forma de pagamento está errada ou incompleta (confira o ano).' })
   paymentDate?: string;
 
   // Financiamento: banco, situação da ficha e retorno (comissão que o banco paga à loja)

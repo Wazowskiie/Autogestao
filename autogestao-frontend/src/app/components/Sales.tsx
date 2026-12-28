@@ -953,6 +953,13 @@ function rememberFee(method: string, value: string) {
   try { if (value) localStorage.setItem(`fee_${method}`, value); } catch { /* sem problema */ }
 }
 
+// Data do <input type="date">: aceita só AAAA-MM-DD com ano razoável (digitar o ano com 5 dígitos gera "20266-...")
+function validDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const y = Number(v.slice(0, 4));
+  return y >= 2000 && y <= 2100 && !Number.isNaN(new Date(v + "T12:00:00").getTime());
+}
+
 interface PaymentForm { key: number; method: sapi.SalePaymentMethod; amount: string; installments: string; feePercent: string; bank?: string; returnAmount?: string; installmentAmount?: string; paymentDate?: string; financingStatus?: sapi.FinancingStatus; receivedAt?: string }
 interface ExpenseForm { key: number; description: string; amount: string; paid: boolean; kind?: sapi.SaleExpenseKind; date?: string }
 // Itens comuns da promoção do mês (a loja pode digitar outros)
@@ -1451,6 +1458,11 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
     if (commissionText !== null && !(Number.isFinite(parseBRL(commissionText)) && parseBRL(commissionText) >= 0)) { setError("Valor da comissão inválido."); return; }
     if (payments.filter(p => p.method === "promissory").length > 1) { setError("Use só uma linha de promissórias."); return; }
     if (payments.some(p => p.method === "down_rest" && !p.paymentDate)) { setError("Informe o vencimento do restante de entrada."); return; }
+    const badDate = payments.findIndex(p => p.paymentDate && !validDate(p.paymentDate));
+    if (badDate >= 0) {
+      setError(`A data da ${badDate + 1}ª forma de pagamento está errada ou incompleta (confira o ano). Corrija ou apague a data.`);
+      return;
+    }
     if (Math.abs(remaining) >= 0.01) {
       setError(remaining > 0
         ? `O pagamento não fecha: faltam ${currency(remaining)}.`
@@ -1976,7 +1988,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                       {!["card_credit", "down_rest", "deposit", "promissory"].includes(p.method) && (
                         <div style={{ width: 150 }}>
                           <label style={smallLabel}>{isFinancing(p.method) ? "Data da ficha" : "Data"}</label>
-                          <input type="date" value={p.paymentDate ?? ""} onChange={(e) => updatePayment(p.key, { paymentDate: e.target.value })}
+                          <input type="date" min="2000-01-01" max="2100-12-31" value={p.paymentDate ?? ""} onChange={(e) => updatePayment(p.key, { paymentDate: e.target.value })}
                             className="w-full rounded-lg px-2 py-2" style={{ ...inputStyle, background: "#fff" }} />
                         </div>
                       )}
@@ -1996,7 +2008,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                         </div>
                         <div>
                           <label style={smallLabel}>Data em que passou o cartão</label>
-                          <input type="date" value={p.paymentDate ?? ""} onChange={(e) => updatePayment(p.key, { paymentDate: e.target.value })}
+                          <input type="date" min="2000-01-01" max="2100-12-31" value={p.paymentDate ?? ""} onChange={(e) => updatePayment(p.key, { paymentDate: e.target.value })}
                             className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
                         </div>
                         {num(p.installmentAmount ?? "") > 0 && Number(p.installments) > 0 && (
@@ -2010,7 +2022,7 @@ export function NewSaleModal({ onClose, onSaved, prefill, editSale, existingNote
                       <div className="grid grid-cols-2 gap-2 mt-2">
                         <div>
                           <label style={smallLabel}>Vencimento (quando o cliente vai pagar) *</label>
-                          <input type="date" value={p.paymentDate ?? ""} onChange={(e) => updatePayment(p.key, { paymentDate: e.target.value })}
+                          <input type="date" min="2000-01-01" max="2100-12-31" value={p.paymentDate ?? ""} onChange={(e) => updatePayment(p.key, { paymentDate: e.target.value })}
                             className="w-full rounded-lg px-3 py-2" style={{ ...inputStyle, background: "#fff" }} />
                         </div>
                         <p style={{ fontSize: 11, color: "#6B7280", alignSelf: "end" }}>
