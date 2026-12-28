@@ -9,6 +9,8 @@ export class CrmQueryDto {
   @IsOptional() @IsIn(Object.values(LeadTemperature)) temperature?: string;
   @IsOptional() @IsUUID() assignedSellerId?: string;
   @IsOptional() @Transform(booleanQuery) @IsBoolean() unassigned?: boolean;
+  // Fila: leads sem responsável que qualquer vendedor pode pegar
+  @IsOptional() @Transform(booleanQuery) @IsBoolean() queue?: boolean;
   @IsOptional() @Transform(booleanQuery) @IsBoolean() archived?: boolean;
   @IsOptional() @Transform(booleanQuery) @IsBoolean() overdue?: boolean;
   @IsOptional() @Transform(booleanQuery) @IsBoolean() unattended?: boolean;

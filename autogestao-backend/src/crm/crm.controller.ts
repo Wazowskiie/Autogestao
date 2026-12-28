@@ -16,6 +16,8 @@ export class CrmController {
   @Get('options') options(@CurrentUser() u:AuthenticatedUser,@Query('search') search?:string){return this.service.options(u,search);}
   @Get('export') export(@CurrentUser() u:AuthenticatedUser,@Query() q:CrmQueryDto){return this.service.exportCsv(u,q);}
   @Post('leads') create(@CurrentUser() u:AuthenticatedUser,@Body() dto:CrmLeadDto){return this.service.create(u,dto);}
+  @Post('leads/:id/claim') claim(@CurrentUser() u:AuthenticatedUser,@Param('id',ParseUUIDPipe) id:string){return this.service.claim(u,id);}
+  @Roles('owner','admin') @Post('leads/distribute') distribute(@CurrentUser() u:AuthenticatedUser){return this.service.distribute(u);}
   @Get('leads/:id') detail(@CurrentUser() u:AuthenticatedUser,@Param('id',ParseUUIDPipe) id:string){return this.service.detail(u,id);}
   @Patch('leads/:id') update(@CurrentUser() u:AuthenticatedUser,@Param('id',ParseUUIDPipe) id:string,@Body() dto:CrmLeadDto){return this.service.update(u,id,dto);}
   @Patch('leads/:id/contact') contact(@CurrentUser() u:AuthenticatedUser,@Param('id',ParseUUIDPipe) id:string,@Body() dto:CrmContactDto){return this.service.contact(u,id,dto);}

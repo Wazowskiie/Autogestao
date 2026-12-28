@@ -10,16 +10,20 @@ export interface CrmLead extends Lead {
   _count?: { whatsappMessages: number };
 }
 export interface TradeIn {type?:string;plate?:string;brand?:string;model?:string;year?:number;km?:number;color?:string;expectedValue?:number;evaluatedValue?:number;notes?:string;}
-export interface CrmFilters { search?:string;stage?:string;source?:string;temperature?:string;assignedSellerId?:string;unassigned?:boolean;overdue?:boolean;archived?:boolean;unattended?:boolean;from?:string;to?:string; }
+export interface CrmFilters { search?:string;stage?:string;source?:string;temperature?:string;assignedSellerId?:string;unassigned?:boolean;/** fila: leads sem vendedor que qualquer um pode pegar */queue?:boolean;overdue?:boolean;archived?:boolean;unattended?:boolean;from?:string;to?:string; }
 export interface Page<T> {items:T[];total:number;page:number;pageSize:number;}
 export interface Column {stage:LeadStage;items:CrmLead[];total:number;page:number;}
 export interface CrmOptions {customers:{id:string;name:string;phone:string|null;email:string|null}[];vehicles:{id:string;brand:string;model:string;year:number;plate?:string|null;status:string}[];staff:{id:string;name:string;role:string}[];}
-export interface CrmSummary {slaHours:number;unattended:number;total:number;overdueTasks:number;unassigned:number;won:number;conversionRate:number;pipelineValue:number;stages:{stage:LeadStage;count:number;value:number}[];}
+export interface CrmSummary {slaHours:number;unattended:number;/** leads abertos sem vendedor (fila) */queue?:number;total:number;overdueTasks:number;unassigned:number;won:number;conversionRate:number;pipelineValue:number;stages:{stage:LeadStage;count:number;value:number}[];}
 export interface CrmActivity {id:string;kind:string;content:string;occurredAt:string;user:{id:string;name:string}|null;metadata?:Record<string,unknown>;}
 export interface CrmTask {id:string;leadId:string;title:string;notes:string|null;status:'open'|'done'|'canceled';priority:'low'|'normal'|'high';dueAt:string;remindAt:string|null;assignedUserId:string|null;autoFollowup:boolean;lead:{id:string;stage:LeadStage;customer:{name:string}|null};assignedUser:{id:string;name:string}|null;}
 export interface LeadInput {customerId?:string;customerName?:string;customerPhone?:string;customerEmail?:string;vehicleId?:string|null;assignedSellerId?:string|null;stage?:LeadStage;source?:string|null;temperature?:string|null;budget?:number|null;paymentIntent?:string|null;nextActionDate?:string|null;nextActionNote?:string|null;notes?:string|null;lostReason?:string|null;tags?:string[];}
 export interface TaskInput {title:string;notes?:string|null;dueAt:string;remindAt?:string|null;assignedUserId?:string|null;priority?:string;}
 export function query(params:Record<string,unknown>) {const q=new URLSearchParams();Object.entries(params).forEach(([key,v])=>{if(v!==undefined&&v!==null&&v!=='')q.set(key,String(v));});return q.toString();}
+/** Pega um lead da fila (fica com quem clicou) */
+export const claimLead=(id:string)=>request<{success:boolean}>(`/crm/leads/${id}/claim`,{method:'POST'});
+/** Dono/admin: divide os leads sem responsável entre os vendedores */
+export const distributeLeads=()=>request<{distributed:number;sellers:{id:string;name:string;count:number}[]}>('/crm/leads/distribute',{method:'POST'});
 export const getBoard=(filters:CrmFilters)=>request<{columns:Column[]}>(`/crm/board?${query(filters as Record<string,unknown>)}`);
 export const getLeads=(filters:CrmFilters,page=1,pageSize=30)=>request<Page<CrmLead>>(`/crm/leads?${query({...filters,page,pageSize})}`);
 export const getSummary=(filters:CrmFilters)=>request<CrmSummary>(`/crm/summary?${query(filters as Record<string,unknown>)}`);

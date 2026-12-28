@@ -107,6 +107,8 @@ model Dealership {
   adListings AdListing[]
   crmTemplates CrmMessageTemplate[]
   whatsappAccount WhatsappAccount?
+  metaPage        MetaPage?
+  socialMessages  SocialMessage[]
   saleSignatures SaleSignature[]
 
   @@map("dealerships")
@@ -330,6 +332,7 @@ model Lead {
   sale             Sale? @relation("CrmLeadSale", fields: [saleId], references: [id], onDelete: SetNull)
   activities       CrmActivity[]
   tasks            CrmTask[]
+  socialMessages   SocialMessage[]
 
   dealership       Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
   customer         Customer?  @relation(fields: [customerId], references: [id])
@@ -1154,4 +1157,48 @@ model VehicleCostSheet {
   @@index([dealershipId, position])
   @@index([dealershipId, plate])
   @@map("vehicle_cost_sheets")
+}
+
+/// Página do Facebook da loja (e o Instagram profissional ligado a ela)
+model MetaPage {
+  id                String    @id @default(uuid())
+  dealershipId      String    @unique @map("dealership_id")
+  pageId            String    @unique @map("page_id")
+  pageName          String?   @map("page_name")
+  instagramId       String?   @unique @map("instagram_id")
+  instagramUsername String?   @map("instagram_username")
+  accessTokenEnc    String    @map("access_token_enc")
+  // Chave secreta do app da Meta; sem ela vale META_APP_SECRET do .env
+  appSecretEnc      String?   @map("app_secret_enc")
+  verifyToken       String    @unique @map("verify_token")
+  // pending | connected | error
+  status            String    @default("pending")
+  lastError         String?   @map("last_error")
+  lastWebhookAt     DateTime? @map("last_webhook_at")
+  connectedAt       DateTime? @map("connected_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  dealership        Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  @@map("meta_pages")
+}
+
+/// Mensagem do Messenger/Instagram ou lead de formulário de anúncio recebido
+model SocialMessage {
+  id           String   @id @default(uuid())
+  dealershipId String   @map("dealership_id")
+  // messenger | instagram | leadgen
+  platform     String
+  // id da mensagem (mid) ou "leadgen:<id>" — não duplica quando a Meta reenvia
+  externalId   String   @unique @map("external_id")
+  senderId     String   @map("sender_id")
+  customerId   String?  @map("customer_id")
+  leadId       String?  @map("lead_id")
+  direction    String   @default("in")
+  body         String?
+  sentAt       DateTime @default(now()) @map("sent_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  dealership   Dealership @relation(fields: [dealershipId], references: [id], onDelete: Cascade)
+  lead         Lead?      @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  @@index([dealershipId, platform, senderId])
+  @@map("social_messages")
 }
