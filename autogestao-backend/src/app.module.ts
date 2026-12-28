@@ -35,6 +35,7 @@ import { AssistantModule } from './assistant/assistant.module';
 import { SettingsModule } from './settings/settings.module';
 import { PlansModule } from './plans/plans.module';
 import { ReportsModule } from './reports/reports.module';
+import { MetaModule } from './meta/meta.module';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { ReportsModule } from './reports/reports.module';
     SellersModule,
     FinancialModule,
     ReportsModule,
+    MetaModule,
     PromissoryNotesModule,
     PartsModule,
     WorkshopModule,

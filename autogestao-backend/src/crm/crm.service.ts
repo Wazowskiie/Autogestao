@@ -31,7 +31,10 @@ export class CrmService {
   }
   private where(u: AuthenticatedUser, q: CrmQueryDto, slaHours = 2): Prisma.LeadWhereInput {
     if (q.from && q.to && new Date(q.from) > new Date(q.to)) throw new BadRequestException('A data inicial deve ser anterior à final');
-    const where: Prisma.LeadWhereInput = { ...this.scope(u), archivedAt: q.archived ? { not: null } : null };
+    // Fila: todos os leads abertos sem responsável da loja (o vendedor vê para poder pegar)
+    const where: Prisma.LeadWhereInput = q.queue
+      ? { ...this.queueWhere(u.dealershipId) }
+      : { ...this.scope(u), archivedAt: q.archived ? { not: null } : null };
     if (q.stage) where.stage = q.stage as LeadStage;
     if (q.source) where.source = q.source;
     if (q.temperature) where.temperature = q.temperature;
@@ -54,6 +57,50 @@ export class CrmService {
     }
     return where;
   }
+  queueWhere(dealershipId: string): Prisma.LeadWhereInput {
+    return { dealershipId, assignedSellerId: null, archivedAt: null, stage: { in: ['new', 'contacted', 'negotiating'] } };
+  }
+
+  /** Vendedor (ou gestor) pega um lead da fila. Se outro pegou antes, avisa. */
+  async claim(u: AuthenticatedUser, id: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.lead.updateMany({ where: { id, ...this.queueWhere(u.dealershipId) }, data: { assignedSellerId: u.userId } });
+      if (!r.count) {
+        const lead = await tx.lead.findFirst({ where: { id, dealershipId: u.dealershipId }, select: { assignedSeller: { select: { name: true } } } });
+        if (!lead) throw new NotFoundException('Lead não encontrado');
+        throw new ConflictException(lead.assignedSeller ? `${lead.assignedSeller.name} já pegou este lead.` : 'Este lead não está mais na fila.');
+      }
+      // As tarefas abertas sem responsável (ex.: "Responder fulano") vão junto
+      await tx.crmTask.updateMany({ where: { leadId: id, status: 'open', assignedUserId: null }, data: { assignedUserId: u.userId } });
+      await tx.crmActivity.create({ data: { dealershipId: u.dealershipId, leadId: id, userId: u.userId, kind: 'assigned', content: 'Pegou o lead da fila' } });
+      return { success: true };
+    });
+  }
+
+  /** Dono/admin: divide os leads abertos sem responsável entre os vendedores ativos, em rodízio */
+  async distribute(u: AuthenticatedUser) {
+    this.manager(u);
+    return this.prisma.$transaction(async (tx) => {
+      const sellers = await tx.user.findMany({ where: { dealershipId: u.dealershipId, role: 'seller', active: true }, select: { id: true, name: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+      if (!sellers.length) throw new BadRequestException('Não há vendedores ativos para receber os leads.');
+      const leads = await tx.lead.findMany({ where: this.queueWhere(u.dealershipId), select: { id: true }, orderBy: { createdAt: 'asc' } });
+      const settings = await getSettings(tx, u.dealershipId);
+      let i = Math.max(0, sellers.findIndex((s) => s.id === settings.lastAssignedSellerId) + 1);
+      const per = new Map(sellers.map((s) => [s.id, 0]));
+      for (const l of leads) {
+        const seller = sellers[i % sellers.length]; i++;
+        await tx.lead.update({ where: { id: l.id }, data: { assignedSellerId: seller.id } });
+        await tx.crmTask.updateMany({ where: { leadId: l.id, status: 'open', assignedUserId: null }, data: { assignedUserId: seller.id } });
+        await tx.crmActivity.create({ data: { dealershipId: u.dealershipId, leadId: l.id, userId: u.userId, kind: 'assigned', content: `Distribuído para ${seller.name}` } });
+        per.set(seller.id, (per.get(seller.id) ?? 0) + 1);
+      }
+      if (leads.length) {
+        await tx.dealership.update({ where: { id: u.dealershipId }, data: { crmSettings: { ...settings, lastAssignedSellerId: sellers[(i - 1) % sellers.length].id } as unknown as Prisma.InputJsonValue } });
+      }
+      return { distributed: leads.length, sellers: sellers.map((s) => ({ id: s.id, name: s.name, count: per.get(s.id) ?? 0 })) };
+    }, { timeout: 60000 });
+  }
+
   unattendedWhere(slaHours: number): Prisma.LeadWhereInput {
     return { stage: 'new', firstContactAt: null, lastContactAt: null, createdAt: { lt: new Date(Date.now() - slaHours * 3600000) } };
   }
@@ -94,7 +141,8 @@ export class CrmService {
       this.prisma.lead.count({ where: { AND: [where, { stage: 'won' }] } }),
       this.prisma.lead.aggregate({ where: { AND: [where, { stage: { in: ['new','contacted','negotiating'] } }] }, _sum: { budget: true } }),
     ]);
-    return { slaHours, unattended: unattendedCount, total: count, overdueTasks: overdue, unassigned, won, conversionRate: count ? Math.round(won/count*1000)/10 : 0,
+    const queue = await this.prisma.lead.count({ where: this.queueWhere(u.dealershipId) });
+    return { slaHours, unattended: unattendedCount, queue, total: count, overdueTasks: overdue, unassigned, won, conversionRate: count ? Math.round(won/count*1000)/10 : 0,
       pipelineValue: Number(active._sum.budget ?? 0), stages: stages.map(s => ({ stage: s.stage, count: s._count, value: Number(s._sum?.budget ?? 0) })) };
   }
   private async locked(tx: Tx, u: AuthenticatedUser, id: string) {

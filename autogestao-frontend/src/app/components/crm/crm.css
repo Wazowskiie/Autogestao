@@ -40,3 +40,11 @@
 .crm-wa-input{display:flex;gap:8px;align-items:flex-end}.crm-wa-input textarea{flex:1;font:inherit;font-size:13px;border:1px solid #d5dfeb;border-radius:10px;padding:9px 11px;resize:none;outline:none}.crm-wa-input button{height:42px;width:46px;border-radius:10px !important}
 .crm-wa-closed{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff7e6;border-radius:10px;padding:10px 12px;font-size:12px;color:#8a4b06;flex-wrap:wrap}
 .crm-wa-new{display:inline-flex;align-items:center;font-size:11px;font-weight:700;color:#15803d;background:#dcfce7;border-radius:6px;padding:2px 7px;margin:2px 0 4px}
+
+/* Fila de leads sem vendedor */
+.crm-alert.queue{background:#EFF6FF;border-color:#BFDBFE;color:#1E3A8A;cursor:default}
+.crm-alert-actions{display:flex;gap:8px;margin-left:auto}
+.crm-alert-actions button{border:1px solid #BFDBFE;background:#fff;color:#1D4ED8;border-radius:8px;padding:6px 12px;font-weight:600;font-size:13px;cursor:pointer}
+.crm-alert-actions button.primary{background:#185FA5;border-color:#185FA5;color:#fff}
+.crm-claim{border:0;background:#185FA5;color:#fff;border-radius:7px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.crm-claim:disabled{opacity:.6;cursor:default}

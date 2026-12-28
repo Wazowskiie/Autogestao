@@ -7,6 +7,7 @@ import {
 import { ReportsTab } from "./ReportsTab";
 import * as s from "../../lib/settings-api";
 import * as wa from "../../lib/whatsapp-api";
+import * as meta from "../../lib/meta-api";
 import { launchEmbeddedSignup, loadSdk } from "../../lib/meta-embedded-signup";
 import { useAuth } from "../../lib/auth-context";
 import { usePlan } from "../../lib/plan-context";
@@ -620,6 +621,7 @@ function IntegrationsTab({ data, onNavigate, onGo, has }: {
   return (
     <div className="flex flex-col gap-4">
     <WhatsappCard />
+    <MetaCard />
     <div style={card}>
       <SectionTitle title="Integrações" subtitle="O que está ligado no sistema. Chaves secretas ficam só no servidor, nunca aparecem aqui." />
       <div className="flex flex-col">
@@ -635,6 +637,81 @@ function IntegrationsTab({ data, onNavigate, onGo, has }: {
         ))}
       </div>
     </div>
+    </div>
+  );
+}
+
+// Facebook e Instagram: lead do formulário dos anúncios e mensagem do direct viram lead no CRM
+function MetaCard() {
+  const [p, setP] = useState<meta.MetaPageInfo | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [pageId, setPageId] = useState(""), [token, setToken] = useState(""), [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false), [copied, setCopied] = useState("");
+  const n = useNotice();
+  const load = () => meta.getMetaPage().then((x) => { setP(x); setPageId(x.pageId ?? ""); if (!x.pageId) setEditing(true); }).catch((e) => n.show("error", msg(e)));
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const copy = async (label: string, v?: string) => { if (!v) return; try { await navigator.clipboard.writeText(v); setCopied(label); setTimeout(() => setCopied(""), 1500); } catch { n.show("error", "Não foi possível copiar."); } };
+  const save = async () => {
+    setBusy(true);
+    try {
+      const r = await meta.connectMetaPage({ pageId: pageId.trim(), accessToken: token.trim() || undefined, appSecret: secret.trim() || undefined });
+      setP(r); setToken(""); setSecret("");
+      if (r.connected) { setEditing(false); n.show("ok", `Página ${r.pageName ?? ""} conectada${r.instagramUsername ? ` (Instagram @${r.instagramUsername})` : ""}. Falta só cadastrar o webhook no painel da Meta.`); }
+      else n.show("error", r.lastError ?? "Não foi possível conectar. Confira os dados.");
+    } catch (e) { n.show("error", msg(e)); } finally { setBusy(false); }
+  };
+  const remove = async () => { if (!confirm("Desconectar o Facebook/Instagram? Os leads que já chegaram continuam no CRM.")) return; try { await meta.removeMetaPage(); setPageId(""); await load(); } catch (e) { n.show("error", msg(e)); } };
+  const status = !p?.pageId ? ["Não conectado", "#9CA3AF"] : p.status === "connected" ? ["Conectado", "#10B981"] : p.status === "error" ? ["Com erro", "#DC2626"] : ["Aguardando", "#F59E0B"];
+  const row = (label: string, value?: string, key?: string) => value ? (
+    <div className="flex items-center gap-2" style={{ fontSize: 12, marginTop: 6 }}>
+      <span style={{ color: "#6B7280", minWidth: 150 }}>{label}</span>
+      <code style={{ background: "#F3F4F6", borderRadius: 6, padding: "3px 8px", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value}</code>
+      <button onClick={() => copy(key ?? label, value)} style={{ ...ghostBtn, padding: "3px 10px", fontSize: 12 }}>{copied === (key ?? label) ? "Copiado" : "Copiar"}</button>
+    </div>
+  ) : null;
+  return (
+    <div style={card}>
+      {n.el}
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <SectionTitle title="Facebook e Instagram" subtitle="Quem preencher o formulário de um anúncio ou mandar mensagem no direct da página/Instagram vira lead no CRM, com o vendedor do rodízio. As respostas são feitas pelo Instagram/Messenger." />
+        <span className="flex items-center gap-2" style={{ fontSize: 13, fontWeight: 600, color: status[1] }}><span style={{ width: 9, height: 9, borderRadius: 99, background: status[1] }} />{status[0]}</span>
+      </div>
+      {p?.pageId && p.status === "connected" && (
+        <div className="rounded-lg px-3 py-2 mb-3" style={{ background: "#ECFDF5", fontSize: 13, color: "#065F46" }}>
+          <b>{p.pageName ?? `Página ${p.pageId}`}</b>{p.instagramUsername ? ` · Instagram @${p.instagramUsername}` : " · sem Instagram profissional ligado à página"}
+          {p.lastWebhookAt ? ` · último aviso da Meta em ${new Date(p.lastWebhookAt).toLocaleString("pt-BR")}` : " · a Meta ainda não mandou nenhum aviso (cadastre o webhook)"}
+        </div>
+      )}
+      {p?.lastError && p.status !== "connected" && <div className="rounded-lg px-3 py-2 mb-3" style={{ background: "#FEF2F2", fontSize: 13, color: "#991B1B" }}>{p.lastError}</div>}
+      {editing ? (
+        <div className="flex flex-col gap-3" style={{ maxWidth: 560 }}>
+          <label style={{ fontSize: 12, color: "#6B7280" }}>ID da página do Facebook
+            <input value={pageId} onChange={(e) => setPageId(e.target.value.replace(/\D/g, ""))} placeholder="Ex.: 104567890123456" style={{ ...inputStyle, marginTop: 4 }} /></label>
+          <label style={{ fontSize: 12, color: "#6B7280" }}>Token de acesso da página (permanente){p?.pageId ? " — deixe vazio para manter o atual" : ""}
+            <input value={token} onChange={(e) => setToken(e.target.value)} type="password" autoComplete="off" placeholder="EAAG..." style={{ ...inputStyle, marginTop: 4 }} /></label>
+          {!p?.hasGlobalSecret && (
+            <label style={{ fontSize: 12, color: "#6B7280" }}>Chave secreta do app (App secret){p?.hasAppSecret ? " — deixe vazio para manter a atual" : ""}
+              <input value={secret} onChange={(e) => setSecret(e.target.value)} type="password" autoComplete="off" style={{ ...inputStyle, marginTop: 4 }} /></label>
+          )}
+          <div className="flex gap-2">
+            <button onClick={save} disabled={busy || !pageId} style={{ ...primaryBtn, opacity: busy || !pageId ? 0.6 : 1 }}>{busy ? "Conectando..." : "Conectar e testar"}</button>
+            {p?.pageId && <button onClick={() => setEditing(false)} style={ghostBtn}>Cancelar</button>}
+          </div>
+        </div>
+      ) : (
+        <div className="flex gap-2 flex-wrap">
+          <button onClick={() => setEditing(true)} style={ghostBtn}>Trocar página ou token</button>
+          <button onClick={remove} style={{ ...ghostBtn, color: "#DC2626" }}>Desconectar</button>
+        </div>
+      )}
+      {p?.pageId && (
+        <div className="rounded-lg px-3 py-3 mt-4" style={{ background: "#F9FAFB", border: "1px solid rgba(0,0,0,0.06)" }}>
+          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 2 }}>Webhook no painel da Meta (app → Webhooks → objetos "Page" e "Instagram")</div>
+          {row("URL de retorno", p.webhookUrl, "url")}
+          {!p.usesGlobalToken && row("Token de verificação", p.verifyToken, "verify")}
+          <div style={{ fontSize: 12, color: "#6B7280", marginTop: 8 }}>Em "Page" marque <b>leadgen</b> e <b>messages</b>; em "Instagram" marque <b>messages</b>.</div>
+        </div>
+      )}
     </div>
   );
 }

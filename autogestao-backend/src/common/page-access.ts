@@ -20,6 +20,10 @@ const API_PAGES: Record<string, [PageId[], PageId[]]> = {
   customers: [['customers', 'sales', 'inventory', 'leads', 'promissory'], ['renave']],
   chat: [['chat'], []],
   whatsapp: [['leads', 'chat', 'settings'], []],
+  // Facebook/Instagram da loja (configuração em Configurações → Integrações)
+  meta: [['settings'], []],
+  // Configurações → Relatórios
+  reports: [['settings'], []],
   'promissory-notes': [['promissory', 'sales'], []],
   parts: [['parts'], []],
   renave: [['renave', 'inventory', 'sales'], []],

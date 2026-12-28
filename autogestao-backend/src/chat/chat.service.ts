@@ -1,3 +1,4 @@
+import { pickNextSeller } from '../crm/crm-helpers';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
 import { PlansService } from '../plans/plans.service';
 import { createHash, randomBytes, randomUUID } from 'crypto';
@@ -104,7 +105,7 @@ export class ChatService {
       const recent = await tx.chatMessage.findMany({ where: { conversationId: c.id, role: 'user' }, orderBy: { createdAt: 'asc' }, take: 12 });
       const notes = `Interesse registrado pelo chat do site. Conversa: ${c.id}\n` + recent.map(m => m.content).join('\n').slice(0, 3000);
       let lead = await tx.lead.findFirst({ where: { dealershipId: c.dealershipId, customerId: customer.id, source: 'site', archivedAt: null, ...(c.assignedUserId?{assignedSellerId:c.assignedUserId}:{}), stage: { in: ['new', 'contacted', 'negotiating'] } }, orderBy: { createdAt: 'desc' } });
-      if (!lead) lead = await tx.lead.create({ data: { dealershipId: c.dealershipId, customerId: customer.id, vehicleId: dto.vehicleId, assignedSellerId: c.assignedUserId, source: 'site', notes, stage: 'new' } });
+      if (!lead) lead = await tx.lead.create({ data: { dealershipId: c.dealershipId, customerId: customer.id, vehicleId: dto.vehicleId, assignedSellerId: c.assignedUserId ?? await pickNextSeller(tx, c.dealershipId), source: 'site', notes, stage: 'new' } });
       else lead = await tx.lead.update({ where: { id: lead.id }, data: { notes: ((lead.notes ?? '') + '\n\n' + notes).slice(-6000), ...(dto.vehicleId ? { vehicleId: dto.vehicleId } : {}) } });
       await tx.chatConversation.update({ where: { id: c.id }, data: { customerId: customer.id, leadId: lead.id, assignedUserId: lead.assignedSellerId } });
       await tx.crmActivity.create({data:{dealershipId:c.dealershipId,leadId:lead.id,kind:'chat',content:'Interesse registrado pelo chat do site',metadata:{conversationId:c.id}}});
